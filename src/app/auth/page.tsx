@@ -43,7 +43,7 @@ export default function AuthPage() {
       <div className="hava-card rounded-[28px] p-6 sm:p-8 space-y-6 shadow-xl">
         <div className="text-center space-y-1">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#0e1e2e] text-sky-400 font-extrabold text-xl">
-            H
+            S
           </div>
           <h1 className="text-2xl font-bold">
             {mode === "login"

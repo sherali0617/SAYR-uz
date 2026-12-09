@@ -751,13 +751,13 @@ export const DEMO_USER: UserProfile = {
 
 export const DEMO_ADMIN: UserProfile = {
   id: "admin-1",
-  username: "hava_admin",
-  fullName: "HAVA Boshqaruvchi",
-  avatarUrl: "HA",
+  username: "sayr_admin",
+  fullName: "SAYR Boshqaruvchi",
+  avatarUrl: "SA",
   bio: {
-    uz: "HAVA platformasi bosh muharriri va administratori.",
-    ru: "Главный редактор и администратор платформы HAVA.",
-    en: "Chief curator and administrator of HAVA Uzbekistan.",
+    uz: "SAYR platformasi bosh muharriri va administratori.",
+    ru: "Главный редактор и администратор платформы SAYR.",
+    en: "Chief curator and administrator of SAYR Uzbekistan.",
   },
   homeCity: "Toshkent",
   travelNote: "Yangi manzillar, turlar va reklamalarni boshqaramiz.",

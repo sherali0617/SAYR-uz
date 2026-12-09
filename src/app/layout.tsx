@@ -25,7 +25,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "HAVA — Uzbekistan Winter Travel Discovery Platform",
+  title: "SAYR — Uzbekistan Winter Travel Discovery Platform",
   description:
     "Discover Uzbekistan's finest snowy peaks, Tashkent landmarks, travel stories, interactive map, and community chats.",
 };

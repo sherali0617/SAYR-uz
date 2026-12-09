@@ -96,10 +96,10 @@ export function HavaAiConcierge() {
           <div>
             <div className="text-sm sm:text-base font-bold">
               {locale === "uz"
-                ? "HAVA AI: Bugun qayerga borsam?"
+                ? "SAYR AI: Bugun qayerga borsam?"
                 : locale === "ru"
-                ? "HAVA AI: Куда поехать сегодня?"
-                : "HAVA AI: Where should I go today?"}
+                ? "SAYR AI: Куда поехать сегодня?"
+                : "SAYR AI: Where should I go today?"}
             </div>
             <div className="text-xs opacity-65">
               {locale === "uz"
@@ -141,7 +141,7 @@ export function HavaAiConcierge() {
                     <Sparkles className="h-4 w-4" />
                   </span>
                   <div>
-                    <h2 className="text-base font-bold">HAVA AI Concierge</h2>
+                    <h2 className="text-base font-bold">SAYR AI Concierge</h2>
                     <p className="text-[11px] opacity-65">
                       {locale === "uz"
                         ? "Shaxsiy sayohat maslahatchingiz"

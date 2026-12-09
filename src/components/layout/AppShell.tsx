@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Snowflake className="h-4 w-4" />
             </span>
             <span className="font-display text-lg font-extrabold tracking-tight">
-              HA<span className="text-sky-400">VA</span>
+              SA<span className="text-sky-400">YR</span>
             </span>
           </Link>
 
@@ -257,7 +257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="flex items-center gap-2 font-display text-xl font-extrabold">
                 <Snowflake className="h-5 w-5 text-sky-400" />
                 <span>
-                  HA<span className="text-sky-400">VA</span>
+                  SA<span className="text-sky-400">YR</span>
                 </span>
                 <span className="ml-2 rounded-full border border-white/15 px-2.5 py-0.5 text-[10px] font-medium text-sky-300">
                   {supabaseConnected
@@ -286,7 +286,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="mx-auto max-w-7xl px-6 py-4 flex items-center justify-between text-[11px] text-white/50">
-            <span>© 2026 HAVA Uzbekistan</span>
+            <span>© 2026 SAYR Uzbekistan</span>
             <span>{t.footer.phase}</span>
           </div>
         </footer>

@@ -136,7 +136,7 @@ export const dictionaries = {
       loginToChat: "Xabar yozish uchun tizimga kiring (yoki Demo tugmasini bosing)",
     },
     reels: {
-      title: "HAVA Reels",
+      title: "SAYR Reels",
       subtitle: "Algoritm siz uchun tanlagan vertikal sayohat videolari",
       uploadReel: "Video joylash",
       next: "Keyingi",
@@ -195,7 +195,7 @@ export const dictionaries = {
       tooLarge: "Hajmi 50MB dan kichik bo‘lishi kerak.",
     },
     auth: {
-      loginTitle: "HAVA’ga kirish",
+      loginTitle: "SAYR’ga kirish",
       signupTitle: "Ro‘yxatdan o‘tish",
       forgotTitle: "Parolni tiklash",
       email: "Email",
@@ -369,7 +369,7 @@ export const dictionaries = {
       loginToChat: "Войдите, чтобы писать в чат (или выберите Демо-вход)",
     },
     reels: {
-      title: "HAVA Reels",
+      title: "SAYR Reels",
       subtitle: "Вертикальные видео, подобранные алгоритмом для вас",
       uploadReel: "Загрузить видео",
       next: "Далее",
@@ -428,7 +428,7 @@ export const dictionaries = {
       tooLarge: "Размер файла до 50MB.",
     },
     auth: {
-      loginTitle: "Вход в HAVA",
+      loginTitle: "Вход в SAYR",
       signupTitle: "Регистрация",
       forgotTitle: "Сброс пароля",
       email: "Email",
@@ -602,7 +602,7 @@ export const dictionaries = {
       loginToChat: "Sign in to send messages (or use Demo Switch)",
     },
     reels: {
-      title: "HAVA Reels",
+      title: "SAYR Reels",
       subtitle: "Vertical travel stories ranked for you",
       uploadReel: "Post Video",
       next: "Next",
@@ -661,7 +661,7 @@ export const dictionaries = {
       tooLarge: "Max file size is 50MB.",
     },
     auth: {
-      loginTitle: "Sign in to HAVA",
+      loginTitle: "Sign in to SAYR",
       signupTitle: "Create Account",
       forgotTitle: "Reset Password",
       email: "Email",

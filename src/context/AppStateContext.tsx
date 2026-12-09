@@ -274,7 +274,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             profile?.username ||
             user.email?.split("@")[0] ||
             "traveler",
-          fullName: profile?.full_name || "HAVA Sayohatchi",
+          fullName: profile?.full_name || "SAYR Sayohatchi",
           avatarUrl:
             profile?.avatar_url ||
             (profile?.full_name?.[0] || "H").toUpperCase(),
@@ -375,7 +375,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             return {
               id: String(tRow.id),
               organizerId: String(tRow.organizer_id),
-              organizerName: prof?.full_name || "HAVA Tour",
+              organizerName: prof?.full_name || "SAYR Tour",
               organizerUsername: prof?.username || "hava_tour",
               organizerPhone: String(tRow.organizer_phone || ""),
               destinationSlug: String(tRow.destination_slug),
