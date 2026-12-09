@@ -8,6 +8,7 @@
 }
 
 :root {
+  --hava-season-glow: rgba(186, 230, 253, 0.24);
   --hava-bg: #f4f7f9;
   --hava-surface: #ffffff;
   --hava-navy: #0e1e2e;
@@ -39,12 +40,24 @@ html[data-theme="night"] {
   --hava-gold: #fbbf24;
 }
 
+html[data-season="spring"] { --hava-season-glow: rgba(134, 239, 172, 0.24); }
+html[data-season="summer"] { --hava-season-glow: rgba(125, 211, 252, 0.24); }
+html[data-season="autumn"] { --hava-season-glow: rgba(251, 191, 36, 0.20); }
+html[data-season="winter"] { --hava-season-glow: rgba(186, 230, 253, 0.25); }
+
+html[data-theme="night"][data-season="spring"] { --hava-season-glow: rgba(34, 197, 94, 0.10); }
+html[data-theme="night"][data-season="summer"] { --hava-season-glow: rgba(14, 165, 233, 0.11); }
+html[data-theme="night"][data-season="autumn"] { --hava-season-glow: rgba(217, 119, 6, 0.10); }
+html[data-theme="night"][data-season="winter"] { --hava-season-glow: rgba(56, 189, 248, 0.12); }
+
 html {
   scroll-behavior: smooth;
 }
 
 body {
   background-color: var(--hava-bg);
+  background-image: radial-gradient(ellipse at 12% 0%, var(--hava-season-glow) 0%, transparent 48%);
+  background-attachment: fixed;
   color: var(--hava-text);
   font-family: var(--font-outfit), system-ui, sans-serif;
   transition: background-color 0.35s ease, color 0.3s ease;

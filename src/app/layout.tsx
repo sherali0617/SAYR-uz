@@ -25,9 +25,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "HAVA — Uzbekistan Winter Travel Discovery Platform",
+  title: "HAVA — Uzbekistan Travel & Community Platform",
   description:
-    "Discover Uzbekistan's finest snowy peaks, Tashkent landmarks, travel stories, interactive map, and community chats.",
+    "Discover beautiful places, share travel photos and videos, connect with travelers, and explore tours across Uzbekistan.",
 };
 
 export default function RootLayout({
@@ -39,6 +39,7 @@ export default function RootLayout({
     <html
       lang="uz"
       data-theme="day"
+      data-season="winter"
       className={`${outfit.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col selection:bg-sky-500/25">
