@@ -404,39 +404,42 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     loadSupabaseSessionAndData();
   }, [supabase]);
 
-  // Uploaded Winter Theme Music Player (/public/audio/winter-theme.mp4)
-  const winterAudioRef = useRef<HTMLVideoElement | null>(null);
+  // Official YouTube Track: Dean Martin – Let It Snow! Let It Snow! Let It Snow! (Rnil5LyK_B0)
+  const ytIframeRef = useRef<HTMLIFrameElement | null>(null);
+
+  const sendYtCommand = useCallback(
+    (func: "playVideo" | "pauseVideo" | "setVolume", args: unknown[] = []) => {
+      try {
+        ytIframeRef.current?.contentWindow?.postMessage(
+          JSON.stringify({ event: "command", func, args }),
+          "https://www.youtube.com"
+        );
+      } catch {
+        // ignore postMessage errors
+      }
+    },
+    []
+  );
 
   const stopAmbientAudio = useCallback(() => {
-    if (winterAudioRef.current) {
-      winterAudioRef.current.pause();
-    }
+    sendYtCommand("pauseVideo");
     setMusicPlaying(false);
-  }, []);
+  }, [sendYtCommand]);
 
-  const startAmbientAudio = useCallback(async () => {
-    try {
-      const el = winterAudioRef.current;
-      if (!el) return;
-      el.volume = musicVolume;
-      el.muted = false;
-      await el.play();
-      setMusicPlaying(true);
-    } catch {
-      setMusicPlaying(false);
-    }
-  }, [musicVolume]);
+  const startAmbientAudio = useCallback(() => {
+    sendYtCommand("setVolume", [Math.round(musicVolume * 100)]);
+    sendYtCommand("playVideo");
+    setMusicPlaying(true);
+  }, [musicVolume, sendYtCommand]);
 
   const toggleMusic = () => {
     if (musicPlaying) stopAmbientAudio();
-    else void startAmbientAudio();
+    else startAmbientAudio();
   };
 
   const setMusicVolume = (vol: number) => {
     setMusicVolumeState(vol);
-    if (winterAudioRef.current) {
-      winterAudioRef.current.volume = vol;
-    }
+    sendYtCommand("setVolume", [Math.round(vol * 100)]);
   };
 
   useEffect(() => {
@@ -1059,16 +1062,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setMusicVolume,
       }}
     >
-      <video
-        ref={winterAudioRef}
-        src="/audio/winter-theme.mp4"
-        loop
-        playsInline
-        preload="metadata"
-        onPlay={() => setMusicPlaying(true)}
-        onPause={() => setMusicPlaying(false)}
-        onEnded={() => setMusicPlaying(false)}
-        className="hidden"
+      <iframe
+        ref={ytIframeRef}
+        title="Dean Martin - Let It Snow"
+        src="https://www.youtube.com/embed/Rnil5LyK_B0?enablejsapi=1&loop=1&playlist=Rnil5LyK_B0&playsinline=1&controls=0&rel=0"
+        allow="autoplay; encrypted-media"
+        className="pointer-events-none fixed bottom-0 right-0 h-px w-px opacity-0"
       />
       {children}
     </AppStateContext.Provider>

@@ -56,24 +56,29 @@ export function MusicCapsule() {
         <Volume2 className="h-3.5 w-3.5" />
       </button>
 
-      <AnimatePresence>
+        <AnimatePresence>
         {openVol && (
           <motion.div
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
-            className="absolute right-0 top-11 z-50 flex items-center gap-2 rounded-2xl border border-white/15 bg-[#0e1e2e] px-3 py-2 text-white shadow-xl"
+            className="absolute right-0 top-11 z-50 w-52 space-y-2 rounded-2xl border border-white/15 bg-[#0e1e2e] p-3 text-white shadow-xl"
           >
-            <span className="text-[11px] opacity-75">{t.controls.volume}</span>
-            <input
-              type="range"
-              min={0.05}
-              max={1}
-              step={0.05}
-              value={musicVolume}
-              onChange={(e) => setMusicVolume(Number(e.target.value))}
-              className="w-20 accent-amber-400 cursor-pointer"
-            />
+            <div className="text-[11px] font-semibold text-sky-300 truncate">
+              ❄️ Dean Martin — Let It Snow!
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] opacity-75">{t.controls.volume}</span>
+              <input
+                type="range"
+                min={0.05}
+                max={1}
+                step={0.05}
+                value={musicVolume}
+                onChange={(e) => setMusicVolume(Number(e.target.value))}
+                className="flex-1 accent-amber-400 cursor-pointer"
+              />
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
