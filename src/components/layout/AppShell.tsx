@@ -135,12 +135,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 setThemeMode(themeMode === "night" ? "day" : "night")
               }
               aria-label="Theme toggle"
-              className="relative flex h-7 w-13 items-center rounded-full bg-white/15 p-0.5 transition hover:bg-white/20"
+              className="relative flex h-7 w-[54px] items-center rounded-full bg-white/15 p-0.5 transition hover:bg-white/20"
             >
               <span
                 className={cn(
                   "flex h-6 w-6 items-center justify-center rounded-full bg-white text-slate-900 shadow transition-transform duration-300",
-                  themeMode === "night" ? "translate-x-6" : "translate-x-0"
+                  themeMode === "night" ? "translate-x-[26px]" : "translate-x-0"
                 )}
               >
                 {themeMode === "night" ? (

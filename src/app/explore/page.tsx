@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -84,6 +84,15 @@ function ExploreContent() {
   const [selectedMapDest, setSelectedMapDest] = useState<Destination | null>(
     destinations[0] ?? null
   );
+
+  useEffect(() => {
+    if (!activeModalDest) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveModalDest(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeModalDest]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

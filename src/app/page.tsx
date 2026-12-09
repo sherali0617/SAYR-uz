@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -49,6 +49,15 @@ export default function HomePage() {
   );
   const [commentText, setCommentText] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeStory) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveStory(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeStory]);
 
   const dailyPick =
     destinations.find((d) => d.id === dailyPickId) ?? destinations[0];
