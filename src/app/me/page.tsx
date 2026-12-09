@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
@@ -38,20 +38,6 @@ export default function ProfilePage() {
   } = useAppState();
 
   const [tab, setTab] = useState<ProfileTab>("visited");
-  const [editName, setEditName] = useState("");
-  const [editBio, setEditBio] = useState("");
-  const [editCity, setEditCity] = useState("");
-  const [editNote, setEditNote] = useState("");
-  const [savedMsg, setSavedMsg] = useState(false);
-
-  useEffect(() => {
-    if (currentUser) {
-      setEditName(currentUser.fullName);
-      setEditBio(pick(currentUser.bio));
-      setEditCity(currentUser.homeCity);
-      setEditNote(currentUser.travelNote);
-    }
-  }, [currentUser, pick]);
 
   if (role === "guest" || !currentUser) {
     return (
@@ -96,18 +82,6 @@ export default function ProfilePage() {
     { key: "saved", label: t.profile.tabs.saved, icon: Bookmark },
     { key: "settings", label: t.profile.tabs.settings, icon: Settings },
   ];
-
-  const handleSaveSettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateProfile(
-      editName || currentUser.fullName,
-      editBio,
-      editCity,
-      editNote
-    );
-    setSavedMsg(true);
-    setTimeout(() => setSavedMsg(false), 2000);
-  };
 
   return (
     <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6 space-y-6">
@@ -355,62 +329,106 @@ export default function ProfilePage() {
 
       {/* TAB 4: SETTINGS */}
       {tab === "settings" && (
-        <form
-          onSubmit={handleSaveSettings}
-          className="hava-card max-w-xl rounded-[26px] p-6 space-y-4"
-        >
-          <h3 className="text-lg font-bold">{t.profile.editProfile}</h3>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block space-y-1 text-xs">
-              <span className="opacity-70">{t.auth.fullName}</span>
-              <input
-                type="text"
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
-              />
-            </label>
-            <label className="block space-y-1 text-xs">
-              <span className="opacity-70">{t.profile.homeCityLabel}</span>
-              <input
-                type="text"
-                value={editCity}
-                onChange={(e) => setEditCity(e.target.value)}
-                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
-              />
-            </label>
-          </div>
-
-          <label className="block space-y-1 text-xs">
-            <span className="opacity-70">Bio</span>
-            <textarea
-              rows={2}
-              value={editBio}
-              onChange={(e) => setEditBio(e.target.value)}
-              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
-            />
-          </label>
-
-          <label className="block space-y-1 text-xs">
-            <span className="opacity-70">{t.profile.travelNoteLabel}</span>
-            <textarea
-              rows={3}
-              value={editNote}
-              onChange={(e) => setEditNote(e.target.value)}
-              placeholder={t.profile.travelNotePlaceholder}
-              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
-            />
-          </label>
-
-          <button
-            type="submit"
-            className="rounded-full bg-[#0e1e2e] px-6 py-2.5 text-xs font-bold text-white"
-          >
-            {savedMsg ? "✓" : t.profile.saveChanges}
-          </button>
-        </form>
+        <ProfileSettingsForm
+          key={currentUser.id}
+          initialName={currentUser.fullName}
+          initialBio={pick(currentUser.bio)}
+          initialCity={currentUser.homeCity}
+          initialNote={currentUser.travelNote}
+          onSave={updateProfile}
+        />
       )}
     </div>
+  );
+}
+
+function ProfileSettingsForm({
+  initialName,
+  initialBio,
+  initialCity,
+  initialNote,
+  onSave,
+}: {
+  initialName: string;
+  initialBio: string;
+  initialCity: string;
+  initialNote: string;
+  onSave: (
+    fullName: string,
+    bio: string,
+    homeCity: string,
+    travelNote: string
+  ) => Promise<void>;
+}) {
+  const { t } = useLanguage();
+  const [editName, setEditName] = useState(initialName);
+  const [editBio, setEditBio] = useState(initialBio);
+  const [editCity, setEditCity] = useState(initialCity);
+  const [editNote, setEditNote] = useState(initialNote);
+  const [savedMsg, setSavedMsg] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await onSave(editName || initialName, editBio, editCity, editNote);
+    setSavedMsg(true);
+    setTimeout(() => setSavedMsg(false), 2000);
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="hava-card max-w-xl rounded-[26px] p-6 space-y-4"
+    >
+      <h3 className="text-lg font-bold">{t.profile.editProfile}</h3>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block space-y-1 text-xs">
+          <span className="opacity-70">{t.auth.fullName}</span>
+          <input
+            type="text"
+            value={editName}
+            onChange={(e) => setEditName(e.target.value)}
+            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
+          />
+        </label>
+        <label className="block space-y-1 text-xs">
+          <span className="opacity-70">{t.profile.homeCityLabel}</span>
+          <input
+            type="text"
+            value={editCity}
+            onChange={(e) => setEditCity(e.target.value)}
+            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
+          />
+        </label>
+      </div>
+
+      <label className="block space-y-1 text-xs">
+        <span className="opacity-70">Bio</span>
+        <textarea
+          rows={2}
+          value={editBio}
+          onChange={(e) => setEditBio(e.target.value)}
+          className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
+        />
+      </label>
+
+      <label className="block space-y-1 text-xs">
+        <span className="opacity-70">{t.profile.travelNoteLabel}</span>
+        <textarea
+          rows={3}
+          value={editNote}
+          onChange={(e) => setEditNote(e.target.value)}
+          placeholder={t.profile.travelNotePlaceholder}
+          className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
+        />
+      </label>
+
+      <button
+        type="submit"
+        className="rounded-full bg-[#0e1e2e] px-6 py-2.5 text-xs font-bold text-white"
+      >
+        {savedMsg ? "✓" : t.profile.saveChanges}
+      </button>
+    </form>
   );
 }

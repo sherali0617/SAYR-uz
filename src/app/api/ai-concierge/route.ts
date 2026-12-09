@@ -14,8 +14,12 @@ interface ConciergeRequest {
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as ConciergeRequest;
-    const rawQuery = (body.query || "").trim();
-    const locale: Locale = body.locale || "uz";
+    const rawQuery =
+      typeof body?.query === "string" ? body.query.trim().slice(0, 300) : "";
+    const locale: Locale =
+      body?.locale === "uz" || body?.locale === "ru" || body?.locale === "en"
+        ? body.locale
+        : "uz";
     const q = rawQuery.toLowerCase();
 
     if (!rawQuery) {

@@ -238,7 +238,7 @@ export default function ToursPage() {
                   </button>
 
                   <a
-                    href={`tel:${tour.organizerPhone.replace(/\s+/g, "")}`}
+                    href={`tel:${tour.organizerPhone.replace(/[^\d+]/g, "")}`}
                     title={t.tours.callOrg}
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
                   >

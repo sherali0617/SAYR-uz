@@ -440,29 +440,31 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    try {
-      if (!supabaseConnected) {
-        const savedRole = localStorage.getItem(
-          "hava_demo_role"
-        ) as UserRole | null;
-        if (savedRole === "user") {
-          setRole("user");
-          setCurrentUser(DEMO_USER);
-        } else if (savedRole === "admin") {
-          setRole("admin");
-          setCurrentUser(DEMO_ADMIN);
+    queueMicrotask(() => {
+      try {
+        if (!supabaseConnected) {
+          const savedRole = localStorage.getItem(
+            "hava_demo_role"
+          ) as UserRole | null;
+          if (savedRole === "user") {
+            setRole("user");
+            setCurrentUser(DEMO_USER);
+          } else if (savedRole === "admin") {
+            setRole("admin");
+            setCurrentUser(DEMO_ADMIN);
+          }
         }
+        const savedTheme = localStorage.getItem("hava_theme") as
+          | "night"
+          | "day"
+          | null;
+        if (savedTheme === "day" || savedTheme === "night") {
+          setThemeMode(savedTheme);
+        }
+      } catch {
+        // ignore
       }
-      const savedTheme = localStorage.getItem("hava_theme") as
-        | "night"
-        | "day"
-        | null;
-      if (savedTheme === "day" || savedTheme === "night") {
-        setThemeMode(savedTheme);
-      }
-    } catch {
-      // ignore
-    }
+    });
   }, [supabaseConnected]);
 
   useEffect(() => {
@@ -1063,6 +1065,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         loop
         playsInline
         preload="metadata"
+        onPlay={() => setMusicPlaying(true)}
+        onPause={() => setMusicPlaying(false)}
+        onEnded={() => setMusicPlaying(false)}
         className="hidden"
       />
       {children}

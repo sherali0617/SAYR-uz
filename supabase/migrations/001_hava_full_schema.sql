@@ -198,6 +198,8 @@ create policy "Public profiles read" on public.profiles for select using (true);
 create policy "Users insert own profile" on public.profiles for insert with check (auth.uid() = id);
 create policy "Users update own profile" on public.profiles for update using (auth.uid() = id);
 
+create policy "Users read own admin role" on public.admin_roles for select using (auth.uid() = user_id);
+
 create policy "Public destinations read" on public.destinations for select using (true);
 create policy "Admins manage destinations" on public.destinations for all using (public.is_admin());
 
@@ -242,12 +244,71 @@ values ('hava-media', 'hava-media', true)
 on conflict (id) do nothing;
 
 create policy "Public media read" on storage.objects for select using (bucket_id = 'hava-media');
-create policy "Auth users upload media" on storage.objects for insert with check (
-  bucket_id = 'hava-media' and auth.role() = 'authenticated'
+create policy "Auth users upload own folder media" on storage.objects for insert with check (
+  bucket_id = 'hava-media' and auth.role() = 'authenticated' and auth.uid()::text = (storage.foldername(name))[1]
 );
 create policy "Users delete own media" on storage.objects for delete using (
   bucket_id = 'hava-media' and auth.uid()::text = (storage.foldername(name))[1]
 );
+
+-- ATOMIC TOUR SEAT DECREMENT ON BOOKING
+create or replace function public.handle_tour_booking_seats()
+returns trigger
+language plpgsql
+security definer
+as $$
+declare
+  available int;
+begin
+  select seats_left into available from public.tours where id = new.tour_id for update;
+  if available is null or available < new.seats then
+    raise exception 'Not enough seats remaining';
+  end if;
+  update public.tours set seats_left = seats_left - new.seats where id = new.tour_id;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_tour_booking_created on public.tour_bookings;
+create trigger on_tour_booking_created
+  before insert on public.tour_bookings
+  for each row execute procedure public.handle_tour_booking_seats();
+
+-- ATOMIC LIKES COUNTER TRIGGER
+create or replace function public.handle_likes_count()
+returns trigger
+language plpgsql
+security definer
+as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.target_type = 'post' then
+      update public.posts set likes_count = likes_count + 1 where id = new.target_id;
+    elsif new.target_type = 'reel' then
+      update public.reels set likes_count = likes_count + 1 where id = new.target_id;
+    end if;
+    return new;
+  elsif tg_op = 'DELETE' then
+    if old.target_type = 'post' then
+      update public.posts set likes_count = greatest(0, likes_count - 1) where id = old.target_id;
+    elsif old.target_type = 'reel' then
+      update public.reels set likes_count = greatest(0, likes_count - 1) where id = old.target_id;
+    end if;
+    return old;
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists on_like_added on public.likes;
+create trigger on_like_added
+  after insert on public.likes
+  for each row execute procedure public.handle_likes_count();
+
+drop trigger if exists on_like_removed on public.likes;
+create trigger on_like_removed
+  after delete on public.likes
+  for each row execute procedure public.handle_likes_count();
 
 -- AUTO-CREATE PROFILE ON SIGNUP TRIGGER
 create or replace function public.handle_new_user()
