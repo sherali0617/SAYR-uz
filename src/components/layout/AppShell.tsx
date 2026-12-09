@@ -85,7 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           {/* Center Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-5 text-sm font-medium">
+          <nav className="hidden md:flex items-center gap-3 lg:gap-5 text-xs lg:text-sm font-medium">
             {mainTabs.map((item) => {
               const active =
                 item.href === "/"
@@ -96,7 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "transition-colors",
+                    "transition-colors whitespace-nowrap",
                     active
                       ? "text-sky-400 font-semibold"
                       : "text-white/80 hover:text-white"
@@ -109,7 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               href="/chat"
               className={cn(
-                "transition-colors",
+                "hidden xl:inline transition-colors whitespace-nowrap",
                 pathname.startsWith("/chat")
                   ? "text-sky-400 font-semibold"
                   : "text-white/75 hover:text-white"
@@ -120,7 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               href="/map"
               className={cn(
-                "transition-colors",
+                "hidden xl:inline transition-colors whitespace-nowrap",
                 pathname.startsWith("/map")
                   ? "text-sky-400 font-semibold"
                   : "text-white/75 hover:text-white"
@@ -200,11 +200,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <MusicCapsule />
 
-            {/* Mobile Quick Chat Button */}
+            {/* Tablet/Mobile Quick Chat Button */}
             <Link
               href="/chat"
               aria-label={t.nav.chat}
-              className="lg:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-sky-300"
+              className="xl:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-sky-300"
             >
               <MessageCircle className="h-4 w-4" />
             </Link>
