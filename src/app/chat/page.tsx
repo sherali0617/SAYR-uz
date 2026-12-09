@@ -32,6 +32,7 @@ function ChatContent() {
   const rawTarget =
     searchParams.get("to") || searchParams.get("invite") || "";
   const targetUsername = rawTarget.trim().replace(/^@/, "");
+  const initialRoomParam = searchParams.get("room") || "";
 
   const { t, pick } = useLanguage();
   const {
@@ -44,20 +45,31 @@ function ChatContent() {
     chatRooms,
     chatMessages,
     destinations,
+    tours,
     sendChatMessage,
     inviteFriendToChat,
   } = useAppState();
 
-  const [chatScope, setChatScope] = useState<"friends" | "groups">("friends");
+  const [chatScope, setChatScope] = useState<"friends" | "groups">(
+    initialRoomParam && !targetUsername ? "groups" : "friends"
+  );
   const [friendQuery, setFriendQuery] = useState("");
   const [friendFilter, setFriendFilter] = useState<
     "all" | "online" | "following" | "organizer"
   >("all");
   const [selectedUsername, setSelectedUsername] = useState(targetUsername);
-  const [activeRoomId, setActiveRoomId] = useState(chatRooms[0]?.id || "");
-  const [mobileShowChat, setMobileShowChat] = useState(Boolean(targetUsername));
+  const [activeRoomId, setActiveRoomId] = useState(
+    initialRoomParam || chatRooms[0]?.id || ""
+  );
+  const [mobileShowChat, setMobileShowChat] = useState(
+    Boolean(targetUsername || initialRoomParam)
+  );
   const [message, setMessage] = useState("");
   const [attachedSlug, setAttachedSlug] = useState("");
+  const [replyTo, setReplyTo] = useState<{
+    author: string;
+    body: string;
+  } | null>(null);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [invitedUsernames, setInvitedUsernames] = useState<string[]>([]);
@@ -154,9 +166,13 @@ function ChatContent() {
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentThreadId) return;
-    if (sendChatMessage(currentThreadId, message, attachedSlug)) {
+    const finalText = replyTo
+      ? `↩️ @${replyTo.author}: "${replyTo.body.slice(0, 48)}"\n${message}`
+      : message;
+    if (sendChatMessage(currentThreadId, finalText, attachedSlug)) {
       setMessage("");
       setAttachedSlug("");
+      setReplyTo(null);
     }
   };
 
@@ -570,23 +586,52 @@ function ChatContent() {
                           @{m.authorUsername}
                         </div>
                       )}
-                      <p className="leading-relaxed">{m.body}</p>
+                      <p className="leading-relaxed whitespace-pre-line">{m.body}</p>
                       {linkedPlace && (
-                        <Link
-                          href={`/destinations/${linkedPlace.slug}`}
-                          className={cn(
-                            "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold",
-                            isMe
-                              ? "bg-white/15 text-[#95cde9]"
-                              : "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]"
-                          )}
-                        >
-                          <MapPin className="h-3 w-3" />
-                          {pick(linkedPlace.name)}
-                        </Link>
+                        <div className="flex flex-wrap gap-1.5">
+                          <Link
+                            href={`/destinations/${linkedPlace.slug}`}
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold",
+                              isMe
+                                ? "bg-white/15 text-[#95cde9]"
+                                : "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]"
+                            )}
+                          >
+                            <MapPin className="h-3 w-3" />
+                            {pick(linkedPlace.name)}
+                          </Link>
+                          <Link
+                            href={`/tours?place=${encodeURIComponent(linkedPlace.slug)}`}
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold",
+                              isMe
+                                ? "bg-[#dfb15b] text-slate-950"
+                                : "bg-[#dfb15b]/20 text-[#b8862d] dark:text-[#dfb15b]"
+                            )}
+                          >
+                            <Compass className="h-3 w-3" />
+                            Turlar
+                          </Link>
+                        </div>
                       )}
-                      <div className="font-num text-[10px] opacity-60 text-right">
-                        {m.createdAt}
+                      <div className="flex items-center justify-end gap-2 font-num text-[10px] opacity-60">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReplyTo({
+                              author: m.authorUsername,
+                              body: m.body,
+                            })
+                          }
+                          className="hover:opacity-100 underline"
+                        >
+                          Javob
+                        </button>
+                        <span>
+                          {m.createdAt}
+                          {isMe ? " ✓✓" : ""}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -609,18 +654,60 @@ function ChatContent() {
               </div>
             ) : (
               <form onSubmit={handleSend} className="space-y-2">
-                <select
-                  value={attachedSlug}
-                  onChange={(e) => setAttachedSlug(e.target.value)}
-                  className="max-w-[180px] rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-1.5 text-[11px] outline-none"
-                >
-                  <option value="">📍 {t.chat.noPlace}</option>
-                  {destinations.map((d) => (
-                    <option key={d.id} value={d.slug}>
-                      {pick(d.name)}
-                    </option>
-                  ))}
-                </select>
+                {replyTo && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border-l-2 border-[var(--hava-ice)] bg-[var(--hava-bg)] px-3 py-1.5 text-[11px]">
+                    <div className="truncate">
+                      <span className="font-bold text-[var(--hava-ice)] mr-1">
+                        @{replyTo.author}:
+                      </span>
+                      <span className="opacity-75">{replyTo.body}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReplyTo(null)}
+                      className="shrink-0 opacity-60 hover:opacity-100"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={attachedSlug}
+                    onChange={(e) => setAttachedSlug(e.target.value)}
+                    className="max-w-[170px] rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-1.5 text-[11px] outline-none"
+                  >
+                    <option value="">📍 {t.chat.noPlace}</option>
+                    {destinations.map((d) => (
+                      <option key={d.id} value={d.slug}>
+                        {pick(d.name)}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const tr = tours.find((item) => item.id === e.target.value);
+                      if (!tr) return;
+                      setAttachedSlug(tr.destinationSlug);
+                      setMessage((prev) =>
+                        prev.trim()
+                          ? `${prev} — ${pick(tr.title)} (${tr.priceUzs.toLocaleString("ru-RU")} so‘m)`
+                          : `${pick(tr.title)} (${tr.priceUzs.toLocaleString("ru-RU")} so‘m)ga boramizmi?`
+                      );
+                    }}
+                    className="max-w-[175px] rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-1.5 text-[11px] outline-none"
+                  >
+                    <option value="">🧭 Tur biriktirish</option>
+                    {tours.slice(0, 5).map((tr) => (
+                      <option key={tr.id} value={tr.id}>
+                        {pick(tr.title)} ({Math.round(tr.priceUzs / 1000)}K)
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
                 <div className="flex gap-2">
                   <input

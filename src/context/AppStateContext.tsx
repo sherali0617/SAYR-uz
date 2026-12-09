@@ -327,7 +327,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  const tours = useMemo(() => rankTours(rawTours), [rawTours]);
+  const tours = useMemo(
+    () =>
+      rankTours(rawTours, {
+        savedDestinationIds,
+        visitedDestinationIds,
+        likedPostIds,
+        likedReelIds,
+        followingUsernames,
+        chattedUsernames,
+        likedAuthorUsernames,
+        destinations,
+      }),
+    [
+      rawTours,
+      savedDestinationIds,
+      visitedDestinationIds,
+      likedPostIds,
+      likedReelIds,
+      followingUsernames,
+      chattedUsernames,
+      likedAuthorUsernames,
+      destinations,
+    ]
+  );
 
   // Sync live Supabase session & public tables when configured
   useEffect(() => {

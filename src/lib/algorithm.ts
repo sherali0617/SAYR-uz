@@ -152,12 +152,47 @@ export function rankFriendsForUser(
 }
 
 /**
- * Ranks group tours: Promoted ("Reklama") tours appear at the top slots,
- * followed by high-demand active tours sorted by remaining seats & freshness.
+ * Ranks group tours using Instagram-style user affinity + promotion placement:
+ * Promoted ("TOP") tours stay pinned cleanly, then tours matching destinations
+ * the user saved/visited/liked and organizers the user follows rise to the top.
  */
-export function rankTours(tours: TourItem[]): TourItem[] {
+export function rankTours(
+  tours: TourItem[],
+  signals?: UserAffinitySignals
+): TourItem[] {
+  if (!signals) {
+    return [...tours].sort((a, b) => {
+      if (a.isPromoted !== b.isPromoted) return a.isPromoted ? -1 : 1;
+      return (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0);
+    });
+  }
+
+  const preferredSlugs = new Set<string>();
+  const preferredCategories = new Set<string>();
+  for (const d of signals.destinations) {
+    if (
+      signals.savedDestinationIds.includes(d.id) ||
+      signals.visitedDestinationIds.includes(d.id)
+    ) {
+      preferredSlugs.add(d.slug);
+      preferredCategories.add(d.category);
+    }
+  }
+  const followed = new Set(signals.followingUsernames ?? []);
+  const chatted = new Set(signals.chattedUsernames ?? []);
+
   return [...tours].sort((a, b) => {
     if (a.isPromoted !== b.isPromoted) return a.isPromoted ? -1 : 1;
-    return (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0);
+    const scoreTour = (t: TourItem) => {
+      let s = 0;
+      if (preferredSlugs.has(t.destinationSlug)) s += 50;
+      const dest = signals.destinations.find((d) => d.slug === t.destinationSlug);
+      if (dest && preferredCategories.has(dest.category)) s += 25;
+      if (followed.has(t.organizerUsername)) s += 40;
+      if (chatted.has(t.organizerUsername)) s += 30;
+      s += Math.max(0, 10 - (t.seatsLeft > 0 ? 0 : 10));
+      return s * 1e12 + (t.createdAtMs ?? 0);
+    };
+    return scoreTour(b) - scoreTour(a);
   });
 }

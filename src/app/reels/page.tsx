@@ -8,6 +8,7 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
+  Compass,
   Flag,
   Heart,
   MapPin,
@@ -29,6 +30,7 @@ function ReelsContent() {
   const { t, pick } = useLanguage();
   const {
     reels,
+    tours,
     likedReelIds,
     followingUsernames,
     currentUser,
@@ -140,6 +142,9 @@ function ReelsContent() {
         {orderedReels.map((reel) => {
           const isLiked = likedReelIds.includes(reel.id);
           const isLandscape = Boolean(landscapeIds[reel.id]);
+          const matchingTour = tours.find(
+            (tr) => tr.destinationSlug === reel.destinationSlug
+          );
           return (
             <div
               key={reel.id}
@@ -326,13 +331,24 @@ function ReelsContent() {
                   {pick(reel.caption)}
                 </p>
 
-                <Link
-                  href={`/destinations/${reel.destinationSlug}`}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold backdrop-blur-md border border-white/20 hover:bg-white/25"
-                >
-                  <MapPin className="h-3 w-3 text-amber-300" />
-                  {pick(reel.destinationName)} • {t.reels.openPlace}
-                </Link>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Link
+                    href={`/destinations/${reel.destinationSlug}`}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold backdrop-blur-md border border-white/20 hover:bg-white/25"
+                  >
+                    <MapPin className="h-3 w-3 text-amber-300" />
+                    {pick(reel.destinationName)} • {t.reels.openPlace}
+                  </Link>
+                  {matchingTour && (
+                    <Link
+                      href={`/tours?place=${encodeURIComponent(reel.destinationSlug)}`}
+                      className="inline-flex items-center gap-1 rounded-full bg-[#dfb15b] px-2.5 py-1 text-[11px] font-bold text-slate-950 hover:opacity-90"
+                    >
+                      <Compass className="h-3 w-3" />
+                      {Math.round(matchingTour.priceUzs / 1000)}K tur
+                    </Link>
+                  )}
+                </div>
               </div>
             </div>
           );

@@ -48,13 +48,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     clearSafetyAlert,
   } = useAppState();
 
-  // Exact 5 main mobile tabs: 1-Home, 2-Qidiruv, 3-Reels, 4-Suhbatlar (Do'stlar/Onlayn), 5-Profil
+  // Instagram-exact 5 mobile bottom tabs: 1-Home, 2-Qidiruv, 3-Joylash (+), 4-Reels, 5-Profil
   const mainTabs = [
     { href: "/", label: t.nav.home, icon: Home },
     { href: "/explore", label: t.nav.explore, icon: Search },
+    { href: "/create", label: t.nav.create, icon: PlusSquare },
     { href: "/reels", label: t.nav.reels, icon: Film },
-    { href: "/chat", label: t.nav.chat, icon: MessageCircle, badgeDot: onlineCount > 0 },
     { href: "/me", label: t.nav.profile, icon: User },
+  ];
+
+  const desktopLinks = [
+    { href: "/", label: t.nav.home },
+    { href: "/explore", label: t.nav.explore },
+    { href: "/reels", label: t.nav.reels },
+    { href: "/tours", label: t.nav.tours },
+    { href: "/chat", label: t.nav.chat, badgeDot: onlineCount > 0 },
+    { href: "/map", label: t.nav.map },
   ];
 
   const activeTabIdx = Math.max(
@@ -91,7 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Center Desktop Nav Links */}
           <nav className="hidden md:flex items-center gap-3 lg:gap-5 text-xs lg:text-sm font-medium">
-            {mainTabs.map((item) => {
+            {desktopLinks.map((item) => {
               const active =
                 item.href === "/"
                   ? pathname === "/"
@@ -114,28 +123,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
               );
             })}
-            <Link
-              href="/tours"
-              className={cn(
-                "transition-colors whitespace-nowrap",
-                pathname.startsWith("/tours")
-                  ? "text-[#7ec4e8] font-semibold"
-                  : "text-white/80 hover:text-white"
-              )}
-            >
-              {t.nav.tours}
-            </Link>
-            <Link
-              href="/map"
-              className={cn(
-                "hidden xl:inline transition-colors whitespace-nowrap",
-                pathname.startsWith("/map")
-                  ? "text-[#7ec4e8] font-semibold"
-                  : "text-white/75 hover:text-white"
-              )}
-            >
-              {t.nav.map}
-            </Link>
           </nav>
 
           {/* Right Controls Cluster */}
@@ -212,18 +199,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               href="/tours"
               aria-label={t.nav.tours}
+              title={t.nav.tours}
               className="md:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#95cde9]"
             >
               <Compass className="h-4 w-4" />
             </Link>
 
-            {/* Mobile Quick Upload (+ / Instagram Create) */}
+            {/* Mobile Top-Right Messenger Button (Instagram DM placement + Online dot) */}
             <Link
-              href="/create"
-              aria-label={t.nav.create}
-              className="md:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white"
+              href="/chat"
+              aria-label={t.nav.chat}
+              title={t.nav.chat}
+              className="md:hidden relative flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white"
             >
-              <PlusSquare className="h-4 w-4" />
+              <MessageCircle className="h-4 w-4" />
+              {onlineCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-[#0c1b2a]" />
+              )}
             </Link>
 
             {role === "admin" && (
@@ -380,12 +372,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {active ? (
                   <span className="mt-6 h-1.5 w-1.5 rounded-full bg-[var(--hava-ice)]" />
                 ) : (
-                  <span className="relative">
-                    <Icon className="h-[20px] w-[20px] opacity-60 transition-all group-hover:opacity-100 group-hover:scale-105" />
-                    {item.badgeDot && (
-                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-[var(--hava-surface)]" />
-                    )}
-                  </span>
+                  <Icon className="h-[20px] w-[20px] opacity-60 transition-all group-hover:opacity-100 group-hover:scale-105" />
                 )}
               </Link>
             );

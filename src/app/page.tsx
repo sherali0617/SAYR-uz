@@ -440,6 +440,9 @@ export default function HomePage() {
               const linkedDest = destinations.find(
                 (d) => d.slug === post.destinationSlug
               );
+              const linkedTour = tours.find(
+                (tr) => tr.destinationSlug === post.destinationSlug
+              );
               const isLiked = likedPostIds.includes(post.id);
               const isSaved = linkedDest
                 ? savedDestinationIds.includes(linkedDest.id)
@@ -625,6 +628,18 @@ export default function HomePage() {
                         </span>
                         {pick(post.caption)}
                       </p>
+
+                      {linkedTour && (
+                        <Link
+                          href={`/tours?place=${encodeURIComponent(post.destinationSlug)}`}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--hava-ice)] hover:opacity-90 transition"
+                        >
+                          <Compass className="h-3 w-3 shrink-0" />
+                          <span>
+                            Tur: {linkedTour.priceUzs.toLocaleString("ru-RU")} so‘m →
+                          </span>
+                        </Link>
+                      )}
                     </div>
 
                     {openCommentPostId === post.id && (

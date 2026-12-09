@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Calendar,
@@ -20,20 +20,27 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { cn } from "@/lib/utils";
 
-export default function ToursPage() {
+function ToursContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialPlace = searchParams.get("place") || "";
+
   const { t, pick } = useLanguage();
   const {
     role,
+    currentUser,
     tours,
     destinations,
     bookedTourIds,
+    followingUsernames,
     bookTour,
     addTour,
     togglePromoteTour,
+    toggleFollowUser,
   } = useAppState();
 
   const [filter, setFilter] = useState<"all" | "promoted" | "budget">("all");
+  const [placeFilter, setPlaceFilter] = useState(initialPlace);
   const [showCreate, setShowCreate] = useState(false);
   const [bookingToast, setBookingToast] = useState("");
 
@@ -49,11 +56,12 @@ export default function ToursPage() {
 
   const visibleTours = useMemo(() => {
     return tours.filter((tour) => {
+      if (placeFilter && tour.destinationSlug !== placeFilter) return false;
       if (filter === "promoted") return tour.isPromoted;
       if (filter === "budget") return tour.priceUzs <= 400000;
       return true;
     });
-  }, [tours, filter]);
+  }, [tours, filter, placeFilter]);
 
   const handleBook = (tourId: string) => {
     if (role === "guest") {
@@ -143,6 +151,16 @@ export default function ToursPage() {
             {f.label}
           </button>
         ))}
+        {placeFilter && (
+          <button
+            type="button"
+            onClick={() => setPlaceFilter("")}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--hava-ice-soft)] px-3.5 py-2 text-xs font-bold text-[var(--hava-ice)]"
+          >
+            <span>Manzil bo‘yicha</span>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
 
       {bookingToast && (
@@ -196,6 +214,38 @@ export default function ToursPage() {
                   </span>
                 </div>
 
+                {/* Organizer & Destination Meta */}
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <Link
+                    href={`/chat?to=${encodeURIComponent(tour.organizerUsername)}`}
+                    className="font-bold text-[var(--hava-ice)] hover:underline truncate"
+                  >
+                    @{tour.organizerUsername}
+                  </Link>
+                  {currentUser?.username !== tour.organizerUsername && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (role === "guest") {
+                          router.push("/auth");
+                          return;
+                        }
+                        toggleFollowUser(tour.organizerUsername);
+                      }}
+                      className={cn(
+                        "rounded-full px-2.5 py-0.5 text-[10px] font-bold border transition",
+                        followingUsernames.includes(tour.organizerUsername)
+                          ? "border-[var(--hava-border)] opacity-75"
+                          : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                      )}
+                    >
+                      {followingUsernames.includes(tour.organizerUsername)
+                        ? "Obuna ✓"
+                        : "+ Obuna"}
+                    </button>
+                  )}
+                </div>
+
                 {/* Title & Description */}
                 <div className="space-y-1">
                   <h2 className="text-base font-bold leading-snug">
@@ -246,8 +296,8 @@ export default function ToursPage() {
                   </a>
 
                   <Link
-                    href="/chat"
-                    title={t.nav.chat}
+                    href={`/chat?to=${encodeURIComponent(tour.organizerUsername)}`}
+                    title="Tashkilotchiga yozish"
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--hava-border)] hover:bg-sky-500/10"
                   >
                     <MessageCircle className="h-4 w-4" />
@@ -390,5 +440,15 @@ export default function ToursPage() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+export default function ToursPage() {
+  return (
+    <Suspense
+      fallback={<div className="p-10 text-center text-xs opacity-65">Yuklanmoqda...</div>}
+    >
+      <ToursContent />
+    </Suspense>
   );
 }
