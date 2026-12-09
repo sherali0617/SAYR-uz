@@ -1,4 +1,4 @@
-import { createBrowserClient } from "@supabase/ssr";
+import { createSupabaseBrowserClient } from "./client";
 
 /**
  * Uploads a photo or video file directly to Supabase Storage (`hava-media` bucket)
@@ -10,10 +10,9 @@ export async function uploadMediaToSupabase(
   userId: string,
   folder: "posts" | "reels" | "tours" | "avatars"
 ): Promise<{ url: string | null; error: string | null }> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const supabase = createSupabaseBrowserClient();
 
-  if (!url || !key) {
+  if (!supabase) {
     // Graceful local fallback when Supabase env keys are not yet configured
     return { url: URL.createObjectURL(file), error: null };
   }
@@ -32,7 +31,6 @@ export async function uploadMediaToSupabase(
     return { url: null, error: "TOO_LARGE" };
   }
 
-  const supabase = createBrowserClient(url, key);
   const ext = file.name.split(".").pop() || "bin";
   const path = `${userId}/${folder}/${Date.now()}-${Math.random()
     .toString(36)
