@@ -48,11 +48,11 @@ export default function ChatPage() {
         <p className="text-xs sm:text-sm opacity-70">{t.chat.subtitle}</p>
       </div>
 
-      <div className="hava-card grid overflow-hidden rounded-[26px] md:grid-cols-12 min-h-[68vh]">
+      <div className="hava-card grid w-full overflow-hidden rounded-[26px] md:grid-cols-12 min-h-[68vh]">
         {/* Left Rooms List */}
         <div
           className={cn(
-            "md:col-span-4 border-r border-[var(--hava-border)] p-3 space-y-2",
+            "md:col-span-4 min-w-0 border-r border-[var(--hava-border)] p-3 space-y-2",
             mobileShowChat ? "hidden md:block" : "block"
           )}
         >
@@ -101,7 +101,7 @@ export default function ChatPage() {
         {/* Right Chat Thread */}
         <div
           className={cn(
-            "md:col-span-8 flex flex-col justify-between",
+            "md:col-span-8 min-w-0 flex flex-col justify-between",
             mobileShowChat ? "flex" : "hidden md:flex"
           )}
         >

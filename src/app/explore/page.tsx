@@ -499,6 +499,8 @@ function ExploreContent() {
             className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4 backdrop-blur-sm"
           >
             <motion.div
+              role="dialog"
+              aria-modal="true"
               initial={{ y: 50, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 50, opacity: 0 }}

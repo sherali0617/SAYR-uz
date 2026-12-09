@@ -101,6 +101,10 @@ body {
   font-family: var(--font-outfit), system-ui, sans-serif !important;
 }
 
+html[data-theme="night"] .leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(190deg) brightness(0.92) contrast(0.92);
+}
+
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   background: #0e1e2e !important;

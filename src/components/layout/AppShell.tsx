@@ -189,7 +189,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={cycleLocale}
-              className="sm:hidden rounded-full bg-sky-500 px-2.5 py-1 text-[11px] font-bold text-white"
+              className="sm:hidden shrink-0 whitespace-nowrap rounded-full bg-sky-500 px-2.5 py-1 text-[11px] font-bold text-white"
             >
               {locale.toUpperCase()} ⇄
             </button>
