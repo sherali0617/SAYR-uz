@@ -67,10 +67,16 @@ body {
 }
 
 .frost-glass {
-  background: var(--hava-glass);
-  backdrop-filter: blur(18px) saturate(150%);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  background: var(--hava-surface);
   border: 1px solid var(--hava-glass-border);
+}
+
+@media (min-width: 768px) {
+  .frost-glass {
+    background: var(--hava-glass);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
 }
 
 .hava-navy-panel {

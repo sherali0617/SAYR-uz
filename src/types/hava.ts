@@ -54,7 +54,20 @@ export interface UserProfile {
   homeCity: string;
   travelNote: string;
   role: Exclude<UserRole, "guest">;
+  accountType?: "traveler" | "organizer";
   followersCount: number;
+}
+
+export interface FriendContact {
+  id: string;
+  username: string;
+  fullName: string;
+  avatar: string;
+  city: string;
+  roleTag: "traveler" | "organizer";
+  isOnline: boolean;
+  lastSeen: string;
+  roomId: string;
 }
 
 export interface ReelItem {

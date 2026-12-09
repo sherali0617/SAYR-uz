@@ -30,46 +30,30 @@ function drawHexSnowflake(
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.strokeStyle = `rgba(${rgb}, ${opacity})`;
-  ctx.fillStyle = `rgba(${rgb}, ${opacity * 0.35})`;
   ctx.lineWidth = Math.max(0.9, radius * 0.12);
   ctx.lineCap = "round";
 
-  // 6 symmetrical crystal arms (60 degrees apart)
+  ctx.beginPath();
   for (let i = 0; i < 6; i++) {
-    ctx.rotate(Math.PI / 3);
-    ctx.beginPath();
+    const a = (i * Math.PI) / 3;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
     ctx.moveTo(0, 0);
-    ctx.lineTo(0, -radius);
-    ctx.stroke();
+    ctx.lineTo(cos * radius, sin * radius);
 
     if (detailed) {
-      // Side dendritic branches on each of the 6 arms
-      const branchStart = -radius * 0.52;
-      const branchLen = radius * 0.34;
-      ctx.beginPath();
-      ctx.moveTo(0, branchStart);
-      ctx.lineTo(-branchLen * 0.65, branchStart - branchLen * 0.65);
-      ctx.moveTo(0, branchStart);
-      ctx.lineTo(branchLen * 0.65, branchStart - branchLen * 0.65);
-      ctx.stroke();
+      const bx = cos * radius * 0.56;
+      const by = sin * radius * 0.56;
+      const bLen = radius * 0.32;
+      const a1 = a + 0.55;
+      const a2 = a - 0.55;
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(a1) * bLen, by + Math.sin(a1) * bLen);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(a2) * bLen, by + Math.sin(a2) * bLen);
     }
   }
-
-  // Tiny hexagonal core
-  if (detailed) {
-    const core = radius * 0.24;
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3;
-      const px = Math.cos(a) * core;
-      const py = Math.sin(a) * core;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fill();
-  }
-
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -77,10 +61,16 @@ export function WinterSnowCanvas() {
   const { snowEnabled, themeMode } = useAppState();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const pointerVxRef = useRef(0);
-  const scrollBoostRef = useRef(0);
 
   useEffect(() => {
     if (!snowEnabled) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -91,21 +81,22 @@ export function WinterSnowCanvas() {
     let height = (canvas.height = window.innerHeight);
 
     const isMobile = width < 768;
-    const count = isMobile ? 34 : 62;
+    const count = isMobile ? 14 : 34;
+    const frameInterval = isMobile ? 34 : 18;
 
     const flakes: HexFlake[] = Array.from({ length: count }, () => {
-      const detailed = Math.random() > 0.35;
-      const size = detailed ? 6 + Math.random() * 7 : 3.5 + Math.random() * 3.5;
+      const detailed = !isMobile && Math.random() > 0.4;
+      const size = detailed ? 6 + Math.random() * 6 : 3.5 + Math.random() * 4;
       return {
         x: Math.random() * width,
         y: Math.random() * height,
         size,
-        speedY: 0.45 + Math.random() * 0.9,
+        speedY: isMobile ? 0.55 + Math.random() * 0.75 : 0.45 + Math.random() * 0.85,
         speedX: (Math.random() - 0.35) * 0.3,
         angle: Math.random() * Math.PI * 2,
         spin: (Math.random() - 0.5) * 0.015,
         wobblePhase: Math.random() * Math.PI * 2,
-        opacity: detailed ? 0.45 + Math.random() * 0.4 : 0.3 + Math.random() * 0.25,
+        opacity: detailed ? 0.42 + Math.random() * 0.32 : 0.28 + Math.random() * 0.25,
         detailed,
       };
     });
@@ -115,35 +106,35 @@ export function WinterSnowCanvas() {
       height = canvas.height = window.innerHeight;
     };
 
-    let lastScrollY = window.scrollY;
-    const handleScroll = () => {
-      const dy = Math.abs(window.scrollY - lastScrollY);
-      lastScrollY = window.scrollY;
-      scrollBoostRef.current = Math.min(3.5, scrollBoostRef.current + dy * 0.03);
-    };
-
     const handleMouseMove = (e: MouseEvent) => {
+      if (isMobile) return;
       const nx = (e.clientX / Math.max(1, width) - 0.5) * 2;
-      pointerVxRef.current = nx * 0.7;
+      pointerVxRef.current = nx * 0.55;
     };
 
     window.addEventListener("resize", handleResize);
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    if (!isMobile) {
+      window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    }
 
     let t = 0;
-    const render = () => {
-      t += 0.016;
-      scrollBoostRef.current *= 0.93;
+    let lastDraw = 0;
+    const render = (now: number) => {
+      animId = requestAnimationFrame(render);
+      if (document.hidden) return;
+      if (now - lastDraw < frameInterval) return;
+      lastDraw = now;
+
+      t += 0.025;
       ctx.clearRect(0, 0, width, height);
 
-      const rgb = themeMode === "day" ? "2, 132, 199" : "224, 242, 254";
+      const rgb = themeMode === "day" ? "36, 106, 143" : "224, 242, 254";
 
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i];
         const drift = Math.sin(t + f.wobblePhase) * 0.35;
         f.x += f.speedX + drift + pointerVxRef.current * 0.45;
-        f.y += f.speedY + scrollBoostRef.current * 0.35;
+        f.y += f.speedY;
         f.angle += f.spin;
 
         if (f.y > height + 16) {
@@ -164,8 +155,6 @@ export function WinterSnowCanvas() {
           f.detailed
         );
       }
-
-      animId = requestAnimationFrame(render);
     };
 
     animId = requestAnimationFrame(render);
@@ -173,8 +162,9 @@ export function WinterSnowCanvas() {
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener("resize", handleResize);
-      window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("mousemove", handleMouseMove);
+      if (!isMobile) {
+        window.removeEventListener("mousemove", handleMouseMove);
+      }
     };
   }, [snowEnabled, themeMode]);
 

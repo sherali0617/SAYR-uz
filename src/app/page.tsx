@@ -248,6 +248,60 @@ export default function HomePage() {
       {/* 2.5. MINIMALIST HAVA AI CONCIERGE ("Qayerga borsam?") */}
       <HavaAiConcierge />
 
+      {/* 2.8. TRAVEL-FIRST WINTER TOURS STRIP (Immediately visible on Mobile & Desktop) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
+            <Compass className="h-4 w-4 text-[var(--hava-ice)]" />
+            {t.nav.tours}
+          </h2>
+          <Link
+            href="/tours"
+            className="text-xs font-semibold text-[var(--hava-ice)] hover:underline"
+          >
+            {t.home.viewAll} →
+          </Link>
+        </div>
+
+        <div className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1">
+          {tours.slice(0, 5).map((tour) => (
+            <Link
+              key={tour.id}
+              href="/tours"
+              className="hava-card shrink-0 w-[260px] sm:w-[290px] overflow-hidden rounded-[22px] flex flex-col"
+            >
+              <div className="relative h-32 overflow-hidden bg-slate-900">
+                <img
+                  src={tour.coverImage}
+                  alt={pick(tour.title)}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
+                {tour.isPromoted && (
+                  <span className="absolute top-2.5 left-2.5 rounded-full bg-[#dfb15b] px-2.5 py-0.5 text-[10px] font-bold text-slate-950">
+                    TOP
+                  </span>
+                )}
+                <span className="font-num absolute bottom-2.5 left-3 text-xs font-bold text-white">
+                  {tour.priceUzs.toLocaleString("ru-RU")} so‘m
+                </span>
+              </div>
+              <div className="p-3.5 space-y-1">
+                <div className="text-xs sm:text-sm font-bold line-clamp-1">
+                  {pick(tour.title)}
+                </div>
+                <div className="text-[11px] opacity-65 flex items-center justify-between">
+                  <span>{tour.departureDate}</span>
+                  <span className="font-num font-semibold text-[var(--hava-ice)]">
+                    {tour.seatsLeft} {t.tours.seatsLeft}
+                  </span>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {/* 3. ASYMMETRIC SPLIT FEATURE CARDS (Classic Nordic Navy vs Soft Glacial Mist) */}
       <section className="grid gap-4 md:grid-cols-2">
         <div className="hava-navy-panel rounded-[26px] p-6 sm:p-8 flex flex-col justify-between gap-6">

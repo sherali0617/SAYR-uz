@@ -15,6 +15,7 @@ import {
   INITIAL_CHAT_ROOMS,
   INITIAL_COMMENTS,
   INITIAL_DESTINATIONS,
+  INITIAL_FRIENDS,
   INITIAL_POSTS,
   INITIAL_REELS,
   INITIAL_REPORTS,
@@ -39,6 +40,7 @@ import {
   ChatRoom,
   CommentItem,
   Destination,
+  FriendContact,
   PostItem,
   ReelItem,
   ReportItem,
@@ -61,6 +63,8 @@ interface AppStateContextValue {
   reports: ReportItem[];
   chatRooms: ChatRoom[];
   chatMessages: ChatMessage[];
+  friends: FriendContact[];
+  onlineCount: number;
   savedDestinationIds: string[];
   visitedDestinationIds: string[];
   likedReelIds: string[];
@@ -90,7 +94,8 @@ interface AppStateContextValue {
     fullName: string,
     bioUz: string,
     homeCity: string,
-    travelNote: string
+    travelNote: string,
+    accountType?: "traveler" | "organizer"
   ) => Promise<void>;
 
   // Content & Engagement
@@ -223,7 +228,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [snowEnabled, setSnowEnabled] = useState(true);
   const [themeMode, setThemeMode] = useState<"night" | "day">("day");
   const [musicPlaying, setMusicPlaying] = useState(false);
+  const [musicMounted, setMusicMounted] = useState(false);
   const [musicVolume, setMusicVolumeState] = useState(0.35);
+  const [onlineUsernames, setOnlineUsernames] = useState<string[]>([
+    "alisher_uz",
+    "madina_travels",
+    "amirsoy_pro",
+  ]);
   const [safetyAlert, setSafetyAlert] = useState<string | null>(null);
   const clearSafetyAlert = useCallback(() => setSafetyAlert(null), []);
   const triggerSafetyAlert = useCallback((msg: string) => {
@@ -318,6 +329,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const googleName = meta.full_name || meta.name;
         const googlePic = meta.avatar_url || meta.picture;
         const isAdm = Boolean(adminRow);
+        let savedAccType: "traveler" | "organizer" =
+          meta.account_type === "organizer" ? "organizer" : "traveler";
+        try {
+          const localAcc = localStorage.getItem(`sayr_acc_type_${user.id}`);
+          if (localAcc === "organizer" || localAcc === "traveler") {
+            savedAccType = localAcc;
+          }
+        } catch {
+          // ignore
+        }
         setRole(isAdm ? "admin" : "user");
         setCurrentUser({
           id: user.id,
@@ -338,6 +359,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           homeCity: profile?.home_city || "Toshkent",
           travelNote: profile?.travel_note || "",
           role: isAdm ? "admin" : "user",
+          accountType: savedAccType,
           followersCount: profile?.followers_count ?? 0,
         });
 
@@ -591,10 +613,68 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [sendYtCommand]);
 
   const startAmbientAudio = useCallback(() => {
-    sendYtCommand("setVolume", [Math.round(musicVolume * 100)]);
-    sendYtCommand("playVideo");
+    setMusicMounted(true);
+    setTimeout(() => {
+      sendYtCommand("setVolume", [Math.round(musicVolume * 100)]);
+      sendYtCommand("playVideo");
+    }, 150);
     setMusicPlaying(true);
   }, [musicVolume, sendYtCommand]);
+
+  // Live Supabase Presence for online status in Friends Chat
+  useEffect(() => {
+    if (!supabase || !currentUser) return;
+    const channel = supabase.channel("sayr-online", {
+      config: { presence: { key: currentUser.username } },
+    });
+
+    channel
+      .on("presence", { event: "sync" }, () => {
+        const state = channel.presenceState();
+        const activeNames = Object.keys(state);
+        setOnlineUsernames(
+          Array.from(
+            new Set([
+              "alisher_uz",
+              "madina_travels",
+              "amirsoy_pro",
+              currentUser.username,
+              ...activeNames,
+            ])
+          )
+        );
+      })
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          await channel.track({
+            username: currentUser.username,
+            online_at: new Date().toISOString(),
+          });
+        }
+      });
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [supabase, currentUser]);
+
+  const friends = useMemo(
+    () =>
+      INITIAL_FRIENDS.map((f) => {
+        const isLiveOnline = onlineUsernames.includes(f.username);
+        return {
+          ...f,
+          isOnline: isLiveOnline || f.isOnline,
+          lastSeen: isLiveOnline || f.isOnline ? "Onlayn" : f.lastSeen,
+        };
+      }),
+    [onlineUsernames]
+  );
+
+  const onlineCount = useMemo(
+    () => friends.filter((f) => f.isOnline).length,
+    [friends]
+  );
 
   const toggleMusic = () => {
     if (musicPlaying) stopAmbientAudio();
@@ -792,7 +872,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     fullName: string,
     bioUz: string,
     homeCity: string,
-    travelNote: string
+    travelNote: string,
+    accountType?: "traveler" | "organizer"
   ) => {
     if (!currentUser) return;
     const modName = moderateText(fullName, { maxLength: 60 });
@@ -812,25 +893,36 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const cleanBio = modBio.sanitized;
     const cleanCity = modCity.sanitized || "Toshkent";
     const cleanNote = modNote.sanitized;
+    const nextType = accountType ?? currentUser.accountType ?? "traveler";
 
     setCurrentUser({
       ...currentUser,
       fullName: cleanName,
       homeCity: cleanCity,
       travelNote: cleanNote,
+      accountType: nextType,
       bio: { ...currentUser.bio, uz: cleanBio, ru: cleanBio, en: cleanBio },
     });
 
+    try {
+      localStorage.setItem(`sayr_acc_type_${currentUser.id}`, nextType);
+    } catch {
+      // ignore
+    }
+
     if (supabase) {
-      await supabase
-        .from("profiles")
-        .update({
-          full_name: cleanName,
-          bio: cleanBio,
-          home_city: cleanCity,
-          travel_note: cleanNote,
-        })
-        .eq("id", currentUser.id);
+      await Promise.all([
+        supabase
+          .from("profiles")
+          .update({
+            full_name: cleanName,
+            bio: cleanBio,
+            home_city: cleanCity,
+            travel_note: cleanNote,
+          })
+          .eq("id", currentUser.id),
+        supabase.auth.updateUser({ data: { account_type: nextType } }),
+      ]);
     }
   };
 
@@ -1426,6 +1518,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         reports,
         chatRooms,
         chatMessages,
+        friends,
+        onlineCount,
         savedDestinationIds,
         visitedDestinationIds,
         likedReelIds,
@@ -1469,13 +1563,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setMusicVolume,
       }}
     >
-      <iframe
-        ref={ytIframeRef}
-        title="Dean Martin - Let It Snow"
-        src="https://www.youtube.com/embed/Rnil5LyK_B0?enablejsapi=1&loop=1&playlist=Rnil5LyK_B0&playsinline=1&controls=0&rel=0"
-        allow="autoplay; encrypted-media"
-        className="pointer-events-none fixed bottom-0 right-0 h-px w-px opacity-0"
-      />
+      {musicMounted && (
+        <iframe
+          ref={ytIframeRef}
+          title="Dean Martin - Let It Snow"
+          src="https://www.youtube.com/embed/Rnil5LyK_B0?enablejsapi=1&autoplay=1&loop=1&playlist=Rnil5LyK_B0&playsinline=1&controls=0&rel=0"
+          allow="autoplay; encrypted-media"
+          className="pointer-events-none fixed bottom-0 right-0 h-px w-px opacity-0"
+        />
+      )}
       {children}
     </AppStateContext.Provider>
   );

@@ -20,7 +20,7 @@ import { useAppState } from "@/context/AppStateContext";
 import { DestinationCard } from "@/components/destinations/DestinationCard";
 import { cn } from "@/lib/utils";
 
-type ProfileTab = "visited" | "posts" | "saved" | "settings";
+type ProfileTab = "visited" | "posts" | "tours" | "saved" | "settings";
 
 export default function ProfilePage() {
   const { t, pick } = useLanguage();
@@ -30,6 +30,7 @@ export default function ProfilePage() {
     destinations,
     posts,
     reels,
+    tours,
     savedDestinationIds,
     visitedDestinationIds,
     toggleVisitedDestination,
@@ -37,6 +38,7 @@ export default function ProfilePage() {
     logout,
   } = useAppState();
 
+  const isOrganizer = currentUser?.accountType === "organizer";
   const [tab, setTab] = useState<ProfileTab>("visited");
 
   if (role === "guest" || !currentUser) {
@@ -75,9 +77,17 @@ export default function ProfilePage() {
   const visitedDests = destinations.filter((d) =>
     visitedDestinationIds.includes(d.id)
   );
+  const userTours = tours.filter(
+    (tr) =>
+      tr.organizerId === currentUser.id ||
+      tr.organizerUsername === currentUser.username
+  );
 
   const tabs: { key: ProfileTab; label: string; icon: React.ElementType }[] = [
-    { key: "visited", label: t.profile.tabs.visited, icon: Compass },
+    ...(isOrganizer
+      ? [{ key: "tours" as const, label: "Mening turlarim", icon: Compass }]
+      : []),
+    { key: "visited", label: t.profile.tabs.visited, icon: MapPin },
     { key: "posts", label: t.profile.tabs.posts, icon: Grid },
     { key: "saved", label: t.profile.tabs.saved, icon: Bookmark },
     { key: "settings", label: t.profile.tabs.settings, icon: Settings },
@@ -108,6 +118,16 @@ export default function ProfilePage() {
                 <h1 className="text-xl sm:text-2xl font-bold">
                   {currentUser.fullName}
                 </h1>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border",
+                    isOrganizer
+                      ? "bg-[#b8862d]/15 text-[#b8862d] dark:text-[#dfb15b] border-[#b8862d]/35"
+                      : "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] border-[var(--hava-ice)]/30"
+                  )}
+                >
+                  {isOrganizer ? "🧭 Tourchi" : "✈️ Sayohatchi"}
+                </span>
                 {role === "admin" && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-300 border border-amber-400/40">
                     <ShieldCheck className="h-3 w-3" />
@@ -214,6 +234,53 @@ export default function ProfilePage() {
           );
         })}
       </div>
+
+      {/* TAB: ORGANIZER TOURS (Tourchi rejimi) */}
+      {tab === "tours" && (
+        <div className="hava-card rounded-[26px] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base sm:text-lg font-bold">
+              Tashkilotchi turlari ({userTours.length})
+            </h2>
+            <Link
+              href="/tours"
+              className="inline-flex items-center gap-1 rounded-full bg-[#0c1b2a] px-4 py-2 text-xs font-bold text-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tur e’loni berish
+            </Link>
+          </div>
+          {userTours.length === 0 ? (
+            <p className="text-xs opacity-70">
+              Hali turlar e’lon qilinmagan. Sayohatlar bo‘limidan yangi tur joylang!
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {userTours.map((tr) => (
+                <Link
+                  key={tr.id}
+                  href="/tours"
+                  className="flex items-center gap-3 rounded-2xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-3 hover:border-[var(--hava-ice)]/40 transition"
+                >
+                  <img
+                    src={tr.coverImage}
+                    alt={pick(tr.title)}
+                    className="h-14 w-14 rounded-xl object-cover shrink-0"
+                  />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-xs sm:text-sm font-bold truncate">
+                      {pick(tr.title)}
+                    </div>
+                    <div className="font-num text-[11px] font-semibold text-[var(--hava-ice)]">
+                      {tr.priceUzs.toLocaleString("ru-RU")} so‘m • {tr.seatsLeft} joy
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* TAB 1: VISITED */}
       {tab === "visited" && (
@@ -343,6 +410,7 @@ export default function ProfilePage() {
           initialBio={pick(currentUser.bio)}
           initialCity={currentUser.homeCity}
           initialNote={currentUser.travelNote}
+          initialAccountType={currentUser.accountType ?? "traveler"}
           onSave={updateProfile}
         />
       )}
@@ -355,17 +423,20 @@ function ProfileSettingsForm({
   initialBio,
   initialCity,
   initialNote,
+  initialAccountType,
   onSave,
 }: {
   initialName: string;
   initialBio: string;
   initialCity: string;
   initialNote: string;
+  initialAccountType: "traveler" | "organizer";
   onSave: (
     fullName: string,
     bio: string,
     homeCity: string,
-    travelNote: string
+    travelNote: string,
+    accountType?: "traveler" | "organizer"
   ) => Promise<void>;
 }) {
   const { t } = useLanguage();
@@ -373,11 +444,20 @@ function ProfileSettingsForm({
   const [editBio, setEditBio] = useState(initialBio);
   const [editCity, setEditCity] = useState(initialCity);
   const [editNote, setEditNote] = useState(initialNote);
+  const [editType, setEditType] = useState<"traveler" | "organizer">(
+    initialAccountType
+  );
   const [savedMsg, setSavedMsg] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await onSave(editName || initialName, editBio, editCity, editNote);
+    await onSave(
+      editName || initialName,
+      editBio,
+      editCity,
+      editNote,
+      editType
+    );
     setSavedMsg(true);
     setTimeout(() => setSavedMsg(false), 2000);
   };
@@ -388,6 +468,43 @@ function ProfileSettingsForm({
       className="hava-card max-w-xl rounded-[26px] p-6 space-y-4"
     >
       <h3 className="text-lg font-bold">{t.profile.editProfile}</h3>
+
+      {/* Account Type Selector: Sayohatchi vs Tourchi */}
+      <div className="space-y-1.5 text-xs">
+        <span className="opacity-70">Profil yo‘nalishi</span>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setEditType("traveler")}
+            className={cn(
+              "rounded-2xl border px-3 py-2.5 font-bold transition text-left",
+              editType === "traveler"
+                ? "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                : "border-[var(--hava-border)] opacity-75 hover:opacity-100"
+            )}
+          >
+            <div>✈️ Sayohatchi</div>
+            <div className="text-[10px] font-normal opacity-75">
+              Manzillar, foto va Reels
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditType("organizer")}
+            className={cn(
+              "rounded-2xl border px-3 py-2.5 font-bold transition text-left",
+              editType === "organizer"
+                ? "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                : "border-[var(--hava-border)] opacity-75 hover:opacity-100"
+            )}
+          >
+            <div>🧭 Tourchi</div>
+            <div className="text-[10px] font-normal opacity-75">
+              Turlar va sayohat e’lonlari
+            </div>
+          </button>
+        </div>
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1 text-xs">

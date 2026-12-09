@@ -39,6 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     role,
     currentUser,
+    onlineCount,
     snowEnabled,
     setSnowEnabled,
     themeMode,
@@ -47,12 +48,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     clearSafetyAlert,
   } = useAppState();
 
-  // Exact 5 main mobile tabs: 1-Home, 2-Qidiruv, 3-Reels, 4-Sayohatlar, 5-Profil
+  // Exact 5 main mobile tabs: 1-Home, 2-Qidiruv, 3-Reels, 4-Suhbatlar (Do'stlar/Onlayn), 5-Profil
   const mainTabs = [
     { href: "/", label: t.nav.home, icon: Home },
     { href: "/explore", label: t.nav.explore, icon: Search },
     { href: "/reels", label: t.nav.reels, icon: Film },
-    { href: "/tours", label: t.nav.tours, icon: Compass },
+    { href: "/chat", label: t.nav.chat, icon: MessageCircle, badgeDot: onlineCount > 0 },
     { href: "/me", label: t.nav.profile, icon: User },
   ];
 
@@ -77,14 +78,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* FLOATING PILL TOP HEADER */}
       <header className="sticky top-0 z-40 px-2.5 pt-3 sm:px-6">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-full bg-[#0e1e2e]/95 px-3.5 py-2 sm:px-5 sm:py-2.5 text-white shadow-xl shadow-slate-950/15 backdrop-blur-xl border border-white/10">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-full bg-[#0c1b2a]/98 md:backdrop-blur-md px-3.5 py-2 sm:px-5 sm:py-2.5 text-white shadow-lg border border-white/10">
           {/* Left: Brand Logo */}
           <Link href="/" className="flex items-center gap-2 shrink-0 group">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-md shadow-sky-500/30 transition-transform group-hover:scale-105">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#5ca4c9] to-[#246a8f] text-white shadow-sm transition-transform group-hover:scale-105">
               <Snowflake className="h-4 w-4" />
             </span>
             <span className="font-display text-lg font-extrabold tracking-tight">
-              SA<span className="text-sky-400">YR</span>
+              SA<span className="text-[#7ec4e8]">YR</span>
             </span>
           </Link>
 
@@ -100,33 +101,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "transition-colors whitespace-nowrap",
+                    "inline-flex items-center gap-1.5 transition-colors whitespace-nowrap",
                     active
-                      ? "text-sky-400 font-semibold"
+                      ? "text-[#7ec4e8] font-semibold"
                       : "text-white/80 hover:text-white"
                   )}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {item.badgeDot && (
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  )}
                 </Link>
               );
             })}
             <Link
-              href="/chat"
+              href="/tours"
               className={cn(
-                "hidden xl:inline transition-colors whitespace-nowrap",
-                pathname.startsWith("/chat")
-                  ? "text-sky-400 font-semibold"
-                  : "text-white/75 hover:text-white"
+                "transition-colors whitespace-nowrap",
+                pathname.startsWith("/tours")
+                  ? "text-[#7ec4e8] font-semibold"
+                  : "text-white/80 hover:text-white"
               )}
             >
-              {t.nav.chat}
+              {t.nav.tours}
             </Link>
             <Link
               href="/map"
               className={cn(
                 "hidden xl:inline transition-colors whitespace-nowrap",
                 pathname.startsWith("/map")
-                  ? "text-sky-400 font-semibold"
+                  ? "text-[#7ec4e8] font-semibold"
                   : "text-white/75 hover:text-white"
               )}
             >
@@ -204,6 +208,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <MusicCapsule />
 
+            {/* Mobile Quick Tours Button */}
+            <Link
+              href="/tours"
+              aria-label={t.nav.tours}
+              className="md:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#95cde9]"
+            >
+              <Compass className="h-4 w-4" />
+            </Link>
+
             {/* Mobile Quick Upload (+ / Instagram Create) */}
             <Link
               href="/create"
@@ -211,15 +224,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               className="md:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white"
             >
               <PlusSquare className="h-4 w-4" />
-            </Link>
-
-            {/* Tablet/Mobile Quick Chat Button */}
-            <Link
-              href="/chat"
-              aria-label={t.nav.chat}
-              className="xl:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-sky-300"
-            >
-              <MessageCircle className="h-4 w-4" />
             </Link>
 
             {role === "admin" && (
@@ -300,8 +304,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {item.label}
                 </Link>
               ))}
-              <Link href="/chat" className="hover:text-[#7ec4e8]">
-                {t.nav.chat}
+              <Link href="/tours" className="hover:text-[#7ec4e8]">
+                {t.nav.tours}
               </Link>
               <Link href="/map" className="hover:text-[#7ec4e8]">
                 {t.nav.map}
@@ -371,12 +375,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 href={item.href}
                 aria-label={item.label}
                 title={item.label}
-                className="flex flex-col items-center justify-center h-full group"
+                className="relative flex flex-col items-center justify-center h-full group"
               >
                 {active ? (
                   <span className="mt-6 h-1.5 w-1.5 rounded-full bg-[var(--hava-ice)]" />
                 ) : (
-                  <Icon className="h-[20px] w-[20px] opacity-60 transition-all group-hover:opacity-100 group-hover:scale-105" />
+                  <span className="relative">
+                    <Icon className="h-[20px] w-[20px] opacity-60 transition-all group-hover:opacity-100 group-hover:scale-105" />
+                    {item.badgeDot && (
+                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-[var(--hava-surface)]" />
+                    )}
+                  </span>
                 )}
               </Link>
             );
