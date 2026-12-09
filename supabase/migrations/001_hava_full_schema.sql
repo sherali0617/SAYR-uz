@@ -177,6 +177,12 @@ create table if not exists public.reports (
   created_at timestamptz default now()
 );
 
+-- GRANT SCHEMA & TABLE PRIVILEGES FOR SUPABASE API ROLES
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles, public.destinations, public.posts, public.reels, public.tours, public.likes, public.comments, public.chat_messages to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.posts, public.reels, public.tours, public.tour_bookings, public.likes, public.saved_destinations, public.visited_destinations, public.comments, public.chat_messages, public.reports to authenticated;
+grant select on public.admin_roles to authenticated;
+
 -- ENABLE RLS
 alter table public.profiles enable row level security;
 alter table public.admin_roles enable row level security;
