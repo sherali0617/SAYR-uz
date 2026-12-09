@@ -1,8 +1,6 @@
--- HAVA Uzbekistan Travel Discovery Platform
--- Complete Production PostgreSQL Schema + Row Level Security (RLS) + Storage Buckets
--- Run this entire script inside Supabase Dashboard -> SQL Editor
-
-create extension if not exists "uuid-ossp";
+-- SAYR Uzbekistan Travel Discovery Platform
+-- Idempotent Production PostgreSQL Schema + RLS + Triggers + Storage
+-- Safe to run multiple times in Supabase Dashboard -> SQL Editor
 
 -- 1. PROFILES
 create table if not exists public.profiles (
@@ -29,6 +27,7 @@ returns boolean
 language sql
 security definer
 stable
+set search_path = public
 as $$
   select exists (
     select 1 from public.admin_roles where user_id = auth.uid()
@@ -37,7 +36,7 @@ $$;
 
 -- 3. DESTINATIONS
 create table if not exists public.destinations (
-  id uuid primary key default uuid_generate_v4(),
+  id uuid primary key default gen_random_uuid(),
   slug text unique not null,
   name jsonb not null,
   region jsonb not null,
@@ -61,9 +60,9 @@ create table if not exists public.destinations (
   created_at timestamptz default now()
 );
 
--- 4. POSTS (Real User Photo Uploads)
+-- 4. POSTS
 create table if not exists public.posts (
-  id uuid primary key default uuid_generate_v4(),
+  id uuid primary key default gen_random_uuid(),
   author_id uuid not null references public.profiles(id) on delete cascade,
   destination_slug text not null,
   image_url text not null,
@@ -75,9 +74,9 @@ create table if not exists public.posts (
   created_at timestamptz default now()
 );
 
--- 5. REELS (Real User 9:16 Video Uploads)
+-- 5. REELS
 create table if not exists public.reels (
-  id uuid primary key default uuid_generate_v4(),
+  id uuid primary key default gen_random_uuid(),
   author_id uuid not null references public.profiles(id) on delete cascade,
   destination_slug text not null,
   video_url text not null,
@@ -90,9 +89,9 @@ create table if not exists public.reels (
   created_at timestamptz default now()
 );
 
--- 6. GROUP TOURS & ADVERTISING (Sayohatlar: Amirsoy 400 ming, Zomin, etc.)
+-- 6. GROUP TOURS & ADVERTISING
 create table if not exists public.tours (
-  id uuid primary key default uuid_generate_v4(),
+  id uuid primary key default gen_random_uuid(),
   organizer_id uuid not null references public.profiles(id) on delete cascade,
   destination_slug text not null,
   title text not null,
@@ -114,7 +113,7 @@ create table if not exists public.tours (
 
 -- 7. TOUR BOOKINGS
 create table if not exists public.tour_bookings (
-  id uuid primary key default uuid_generate_v4(),
+  id uuid primary key default gen_random_uuid(),
   tour_id uuid not null references public.tours(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   seats int not null default 1 check (seats > 0),
@@ -148,7 +147,7 @@ create table if not exists public.visited_destinations (
 );
 
 create table if not exists public.comments (
-  id uuid primary key default uuid_generate_v4(),
+  id uuid primary key default gen_random_uuid(),
   author_id uuid not null references public.profiles(id) on delete cascade,
   target_type text not null check (target_type in ('destination', 'reel', 'post', 'tour')),
   target_id text not null,
@@ -158,7 +157,7 @@ create table if not exists public.comments (
 
 -- 9. COMMUNITY CHAT MESSAGES
 create table if not exists public.chat_messages (
-  id uuid primary key default uuid_generate_v4(),
+  id uuid primary key default gen_random_uuid(),
   room_id text not null,
   author_id uuid not null references public.profiles(id) on delete cascade,
   body text not null,
@@ -166,9 +165,9 @@ create table if not exists public.chat_messages (
   created_at timestamptz default now()
 );
 
--- 10. REPORTS (Moderation)
+-- 10. REPORTS
 create table if not exists public.reports (
-  id uuid primary key default uuid_generate_v4(),
+  id uuid primary key default gen_random_uuid(),
   reporter_id uuid references public.profiles(id) on delete set null,
   target_type text not null check (target_type in ('reel', 'post', 'comment', 'tour')),
   target_id text not null,
@@ -178,7 +177,7 @@ create table if not exists public.reports (
   created_at timestamptz default now()
 );
 
--- ENABLE RLS ON ALL TABLES
+-- ENABLE RLS
 alter table public.profiles enable row level security;
 alter table public.admin_roles enable row level security;
 alter table public.destinations enable row level security;
@@ -193,69 +192,123 @@ alter table public.comments enable row level security;
 alter table public.chat_messages enable row level security;
 alter table public.reports enable row level security;
 
--- PUBLIC READ POLICIES
+-- POLICIES (Idempotent drop + create)
+drop policy if exists "Public profiles read" on public.profiles;
 create policy "Public profiles read" on public.profiles for select using (true);
+
+drop policy if exists "Users insert own profile" on public.profiles;
 create policy "Users insert own profile" on public.profiles for insert with check (auth.uid() = id);
+
+drop policy if exists "Users update own profile" on public.profiles;
 create policy "Users update own profile" on public.profiles for update using (auth.uid() = id);
 
+drop policy if exists "Users read own admin role" on public.admin_roles;
 create policy "Users read own admin role" on public.admin_roles for select using (auth.uid() = user_id);
 
+drop policy if exists "Public destinations read" on public.destinations;
 create policy "Public destinations read" on public.destinations for select using (true);
+
+drop policy if exists "Admins manage destinations" on public.destinations;
 create policy "Admins manage destinations" on public.destinations for all using (public.is_admin());
 
+drop policy if exists "Public active posts read" on public.posts;
 create policy "Public active posts read" on public.posts for select using (status = 'active' or auth.uid() = author_id or public.is_admin());
+
+drop policy if exists "Auth users create posts" on public.posts;
 create policy "Auth users create posts" on public.posts for insert with check (auth.uid() = author_id);
+
+drop policy if exists "Owners or admins edit posts" on public.posts;
 create policy "Owners or admins edit posts" on public.posts for update using (auth.uid() = author_id or public.is_admin());
+
+drop policy if exists "Owners or admins delete posts" on public.posts;
 create policy "Owners or admins delete posts" on public.posts for delete using (auth.uid() = author_id or public.is_admin());
 
+drop policy if exists "Public active reels read" on public.reels;
 create policy "Public active reels read" on public.reels for select using (status = 'active' or auth.uid() = author_id or public.is_admin());
+
+drop policy if exists "Auth users create reels" on public.reels;
 create policy "Auth users create reels" on public.reels for insert with check (auth.uid() = author_id);
+
+drop policy if exists "Owners or admins delete reels" on public.reels;
 create policy "Owners or admins delete reels" on public.reels for delete using (auth.uid() = author_id or public.is_admin());
 
+drop policy if exists "Public active tours read" on public.tours;
 create policy "Public active tours read" on public.tours for select using (status <> 'hidden' or auth.uid() = organizer_id or public.is_admin());
+
+drop policy if exists "Auth users create tours" on public.tours;
 create policy "Auth users create tours" on public.tours for insert with check (auth.uid() = organizer_id);
+
+drop policy if exists "Organizers or admins update tours" on public.tours;
 create policy "Organizers or admins update tours" on public.tours for update using (auth.uid() = organizer_id or public.is_admin());
+
+drop policy if exists "Organizers or admins delete tours" on public.tours;
 create policy "Organizers or admins delete tours" on public.tours for delete using (auth.uid() = organizer_id or public.is_admin());
 
+drop policy if exists "Users see own bookings or organizers see tour bookings" on public.tour_bookings;
 create policy "Users see own bookings or organizers see tour bookings" on public.tour_bookings for select using (
   auth.uid() = user_id or exists (select 1 from public.tours t where t.id = tour_id and t.organizer_id = auth.uid())
 );
+
+drop policy if exists "Auth users book tours" on public.tour_bookings;
 create policy "Auth users book tours" on public.tour_bookings for insert with check (auth.uid() = user_id);
 
+drop policy if exists "Public likes read" on public.likes;
 create policy "Public likes read" on public.likes for select using (true);
-create policy "Users manage own likes" on public.likes for all using (auth.uid() = user_id);
 
-create policy "Users manage own saves" on public.saved_destinations for all using (auth.uid() = user_id);
-create policy "Users manage own visited" on public.visited_destinations for all using (auth.uid() = user_id);
+drop policy if exists "Users manage own likes" on public.likes;
+create policy "Users manage own likes" on public.likes for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+drop policy if exists "Users manage own saves" on public.saved_destinations;
+create policy "Users manage own saves" on public.saved_destinations for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "Users manage own visited" on public.visited_destinations;
+create policy "Users manage own visited" on public.visited_destinations for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "Public comments read" on public.comments;
 create policy "Public comments read" on public.comments for select using (true);
+
+drop policy if exists "Auth users comment" on public.comments;
 create policy "Auth users comment" on public.comments for insert with check (auth.uid() = author_id);
+
+drop policy if exists "Owners or admins delete comments" on public.comments;
 create policy "Owners or admins delete comments" on public.comments for delete using (auth.uid() = author_id or public.is_admin());
 
+drop policy if exists "Public chat read" on public.chat_messages;
 create policy "Public chat read" on public.chat_messages for select using (true);
+
+drop policy if exists "Auth users send chat" on public.chat_messages;
 create policy "Auth users send chat" on public.chat_messages for insert with check (auth.uid() = author_id);
 
+drop policy if exists "Auth users create reports" on public.reports;
 create policy "Auth users create reports" on public.reports for insert with check (auth.uid() = reporter_id);
+
+drop policy if exists "Admins manage reports" on public.reports;
 create policy "Admins manage reports" on public.reports for all using (public.is_admin());
 
--- STORAGE BUCKET FOR REAL PHOTOS & VIDEOS
+-- STORAGE BUCKET
 insert into storage.buckets (id, name, public)
 values ('hava-media', 'hava-media', true)
 on conflict (id) do nothing;
 
+drop policy if exists "Public media read" on storage.objects;
 create policy "Public media read" on storage.objects for select using (bucket_id = 'hava-media');
+
+drop policy if exists "Auth users upload own folder media" on storage.objects;
 create policy "Auth users upload own folder media" on storage.objects for insert with check (
   bucket_id = 'hava-media' and auth.role() = 'authenticated' and auth.uid()::text = (storage.foldername(name))[1]
 );
+
+drop policy if exists "Users delete own media" on storage.objects;
 create policy "Users delete own media" on storage.objects for delete using (
   bucket_id = 'hava-media' and auth.uid()::text = (storage.foldername(name))[1]
 );
 
--- ATOMIC TOUR SEAT DECREMENT ON BOOKING
+-- ATOMIC TRIGGERS
 create or replace function public.handle_tour_booking_seats()
 returns trigger
 language plpgsql
 security definer
+set search_path = public
 as $$
 declare
   available int;
@@ -274,11 +327,11 @@ create trigger on_tour_booking_created
   before insert on public.tour_bookings
   for each row execute procedure public.handle_tour_booking_seats();
 
--- ATOMIC LIKES COUNTER TRIGGER
 create or replace function public.handle_likes_count()
 returns trigger
 language plpgsql
 security definer
+set search_path = public
 as $$
 begin
   if tg_op = 'INSERT' then
@@ -310,11 +363,11 @@ create trigger on_like_removed
   after delete on public.likes
   for each row execute procedure public.handle_likes_count();
 
--- AUTO-CREATE PROFILE ON SIGNUP TRIGGER
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
+set search_path = public
 as $$
 begin
   insert into public.profiles (id, username, full_name, avatar_url)
