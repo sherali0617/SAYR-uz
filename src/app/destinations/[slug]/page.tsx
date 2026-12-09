@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Bookmark,
   Check,
+  CheckCircle2,
   Compass,
   FolderPlus,
   Lightbulb,
@@ -37,7 +38,9 @@ export default function DestinationDetailPage() {
     reels,
     comments,
     savedDestinationIds,
+    visitedDestinationIds,
     toggleSaveDestination,
+    toggleVisitedDestination,
     collections,
     toggleDestinationInCollection,
     addComment,
@@ -65,6 +68,7 @@ export default function DestinationDetailPage() {
   }
 
   const isSaved = savedDestinationIds.includes(destination.id);
+  const isVisited = visitedDestinationIds.includes(destination.id);
   const relatedReels = reels.filter((r) => r.destinationSlug === destination.slug);
   const placeComments = comments.filter(
     (c) => c.targetType === "destination" && c.targetId === destination.id
@@ -124,6 +128,23 @@ export default function DestinationDetailPage() {
           >
             <Bookmark className={cn("h-4 w-4", isSaved && "fill-current")} />
             {isSaved ? t.destination.saved : t.destination.save}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (role === "guest") router.push("/auth");
+              else toggleVisitedDestination(destination.id);
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition",
+              isVisited
+                ? "bg-emerald-400 text-slate-950"
+                : "frost-glass hover:border-emerald-300/40"
+            )}
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            {isVisited ? t.destination.visitedMark : t.destination.visitedUnmark}
           </button>
 
           {role !== "guest" && (

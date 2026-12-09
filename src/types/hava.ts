@@ -7,7 +7,8 @@ export type CategorySlug =
   | "historical"
   | "lake"
   | "nature"
-  | "resort";
+  | "resort"
+  | "city";
 
 export type UserRole = "guest" | "user" | "admin";
 
@@ -41,6 +42,7 @@ export interface Destination {
   viewsCount: number;
   isTrending?: boolean;
   isWinterPick?: boolean;
+  isTashkentTop?: boolean;
 }
 
 export interface UserProfile {
@@ -49,6 +51,8 @@ export interface UserProfile {
   fullName: string;
   avatarUrl: string;
   bio: LocalizedText;
+  homeCity: string;
+  travelNote: string;
   role: Exclude<UserRole, "guest">;
   followersCount: number;
 }
@@ -92,6 +96,25 @@ export interface CommentItem {
   authorUsername: string;
   authorAvatar: string;
   body: string;
+  createdAt: string;
+}
+
+export interface ChatRoom {
+  id: string;
+  title: LocalizedText;
+  subtitle: LocalizedText;
+  badge: string;
+  membersCount: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  roomId: string;
+  authorName: string;
+  authorUsername: string;
+  authorAvatar: string;
+  body: string;
+  placeSlug?: string;
   createdAt: string;
 }
 

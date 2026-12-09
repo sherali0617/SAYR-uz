@@ -101,6 +101,7 @@ function MapContent() {
             className="rounded-full border border-white/15 bg-slate-900/75 text-white px-4 py-2 text-xs outline-none"
           >
             <option value="all">{t.categories.all}</option>
+            <option value="city">{t.categories.city}</option>
             <option value="mountain">{t.categories.mountain}</option>
             <option value="historical">{t.categories.historical}</option>
             <option value="lake">{t.categories.lake}</option>

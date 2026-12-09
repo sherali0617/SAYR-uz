@@ -11,6 +11,8 @@ import React, {
 import {
   DEMO_ADMIN,
   DEMO_USER,
+  INITIAL_CHAT_MESSAGES,
+  INITIAL_CHAT_ROOMS,
   INITIAL_COMMENTS,
   INITIAL_DESTINATIONS,
   INITIAL_POSTS,
@@ -18,6 +20,8 @@ import {
   INITIAL_REPORTS,
 } from "@/data/mockData";
 import {
+  ChatMessage,
+  ChatRoom,
   CommentItem,
   Destination,
   PostItem,
@@ -36,7 +40,10 @@ interface AppStateContextValue {
   posts: PostItem[];
   comments: CommentItem[];
   reports: ReportItem[];
+  chatRooms: ChatRoom[];
+  chatMessages: ChatMessage[];
   savedDestinationIds: string[];
+  visitedDestinationIds: string[];
   likedReelIds: string[];
   likedPostIds: string[];
   collections: { id: string; title: string; destinationIds: string[] }[];
@@ -50,9 +57,15 @@ interface AppStateContextValue {
   loginAsDemo: (role: "user" | "admin") => void;
   loginWithForm: (email: string, fullName?: string, username?: string) => void;
   logout: () => void;
-  updateProfile: (fullName: string, bioUz: string) => void;
+  updateProfile: (
+    fullName: string,
+    bioUz: string,
+    homeCity: string,
+    travelNote: string
+  ) => void;
 
   toggleSaveDestination: (destinationId: string) => boolean;
+  toggleVisitedDestination: (destinationId: string) => boolean;
   toggleLikeReel: (reelId: string) => boolean;
   toggleLikePost: (postId: string) => boolean;
   addComment: (
@@ -60,6 +73,7 @@ interface AppStateContextValue {
     targetId: string,
     body: string
   ) => boolean;
+  sendChatMessage: (roomId: string, body: string, placeSlug?: string) => boolean;
   createCollection: (title: string) => void;
   toggleDestinationInCollection: (collectionId: string, destinationId: string) => void;
   addRecentSearch: (q: string) => void;
@@ -87,31 +101,39 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [role, setRole] = useState<UserRole>("guest");
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [destinations, setDestinations] = useState<Destination[]>(INITIAL_DESTINATIONS);
-  const [dailyPickId, setDailyPickId] = useState<string>("dest-amirsoy");
+  const [dailyPickId, setDailyPickId] = useState<string>("dest-tashkent-city");
   const [reels, setReels] = useState<ReelItem[]>(INITIAL_REELS);
   const [posts, setPosts] = useState<PostItem[]>(INITIAL_POSTS);
   const [comments, setComments] = useState<CommentItem[]>(INITIAL_COMMENTS);
   const [reports, setReports] = useState<ReportItem[]>(INITIAL_REPORTS);
+  const [chatRooms] = useState<ChatRoom[]>(INITIAL_CHAT_ROOMS);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(INITIAL_CHAT_MESSAGES);
 
   const [savedDestinationIds, setSavedDestinationIds] = useState<string[]>([
+    "dest-tashkent-city",
     "dest-amirsoy",
-    "dest-registan",
   ]);
-  const [likedReelIds, setLikedReelIds] = useState<string[]>(["reel-2"]);
-  const [likedPostIds, setLikedPostIds] = useState<string[]>([]);
+  const [visitedDestinationIds, setVisitedDestinationIds] = useState<string[]>([
+    "dest-tashkent-city",
+    "dest-chorsu",
+    "dest-magic-city",
+  ]);
+  const [likedReelIds, setLikedReelIds] = useState<string[]>(["reel-1"]);
+  const [likedPostIds, setLikedPostIds] = useState<string[]>(["post-1"]);
   const [collections, setCollections] = useState<
     { id: string; title: string; destinationIds: string[] }[]
   >([
     {
       id: "col-1",
-      title: "Qishki Ta’til 2026 ❄️",
-      destinationIds: ["dest-amirsoy", "dest-zomin"],
+      title: "Toshkent Qishki Reja ❄️",
+      destinationIds: ["dest-tashkent-city", "dest-magic-city", "dest-amirsoy"],
     },
   ]);
   const [recentSearches, setRecentSearches] = useState<string[]>([
+    "Tashkent City",
+    "Magic City",
     "Amirsoy",
-    "Samarqand",
-    "Zomin",
+    "Chorsu",
   ]);
 
   const [snowEnabled, setSnowEnabled] = useState(true);
@@ -119,7 +141,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [musicVolume, setMusicVolumeState] = useState(0.35);
 
-  // Web Audio API Winter Ambient Synthesizer (zero external broken mp3 links!)
+  // Web Audio API Winter Ambient Synthesizer
   const audioCtxRef = useRef<AudioContext | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -153,9 +175,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         audioCtxRef.current = new AudioCtx();
       }
       const ctx = audioCtxRef.current;
-      if (ctx.state === "suspended") {
-        ctx.resume();
-      }
+      if (ctx.state === "suspended") ctx.resume();
 
       if (!masterGainRef.current) {
         const gain = ctx.createGain();
@@ -170,7 +190,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         );
       }
 
-      // Soft pentatonic winter chime notes (C minor / Eb major warmth)
       const notes = [261.63, 311.13, 392.0, 466.16, 523.25, 622.25];
       let step = 0;
 
@@ -203,11 +222,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [musicVolume]);
 
   const toggleMusic = () => {
-    if (musicPlaying) {
-      stopAmbientAudio();
-    } else {
-      startAmbientAudio();
-    }
+    if (musicPlaying) stopAmbientAudio();
+    else startAmbientAudio();
   };
 
   const setMusicVolume = (vol: number) => {
@@ -227,7 +243,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Load persisted role & theme
   useEffect(() => {
     try {
       const savedRole = localStorage.getItem("hava_demo_role") as UserRole | null;
@@ -285,6 +300,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       fullName: cleanName,
       avatarUrl: initials || "UZ",
       bio: DEMO_USER.bio,
+      homeCity: "Toshkent",
+      travelNote: DEMO_USER.travelNote,
       role: "user",
       followersCount: 1,
     });
@@ -305,11 +322,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const updateProfile = (fullName: string, bioUz: string) => {
+  const updateProfile = (
+    fullName: string,
+    bioUz: string,
+    homeCity: string,
+    travelNote: string
+  ) => {
     if (!currentUser) return;
     setCurrentUser({
       ...currentUser,
       fullName,
+      homeCity,
+      travelNote,
       bio: { ...currentUser.bio, uz: bioUz, ru: bioUz, en: bioUz },
     });
   };
@@ -317,6 +341,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const toggleSaveDestination = (destinationId: string) => {
     if (role === "guest") return false;
     setSavedDestinationIds((prev) =>
+      prev.includes(destinationId)
+        ? prev.filter((id) => id !== destinationId)
+        : [...prev, destinationId]
+    );
+    return true;
+  };
+
+  const toggleVisitedDestination = (destinationId: string) => {
+    if (role === "guest") return false;
+    setVisitedDestinationIds((prev) =>
       prev.includes(destinationId)
         ? prev.filter((id) => id !== destinationId)
         : [...prev, destinationId]
@@ -383,6 +417,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+  const sendChatMessage = (roomId: string, body: string, placeSlug?: string) => {
+    if (role === "guest" || !currentUser || !body.trim()) return false;
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(
+      now.getMinutes()
+    ).padStart(2, "0")}`;
+    const msg: ChatMessage = {
+      id: `m-${Date.now()}`,
+      roomId,
+      authorName: currentUser.fullName,
+      authorUsername: currentUser.username,
+      authorAvatar: currentUser.avatarUrl,
+      body: body.trim(),
+      placeSlug: placeSlug || undefined,
+      createdAt: timeStr,
+    };
+    setChatMessages((prev) => [...prev, msg]);
+    return true;
+  };
+
   const createCollection = (title: string) => {
     if (!title.trim()) return;
     setCollections((prev) => [
@@ -412,10 +466,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const addRecentSearch = (q: string) => {
     const clean = q.trim();
     if (!clean) return;
-    setRecentSearches((prev) => [
-      clean,
-      ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase()),
-    ].slice(0, 6));
+    setRecentSearches((prev) =>
+      [clean, ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())].slice(
+        0,
+        6
+      )
+    );
   };
 
   const addUserPost = (
@@ -525,7 +581,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         posts,
         comments,
         reports,
+        chatRooms,
+        chatMessages,
         savedDestinationIds,
+        visitedDestinationIds,
         likedReelIds,
         likedPostIds,
         collections,
@@ -539,9 +598,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         logout,
         updateProfile,
         toggleSaveDestination,
+        toggleVisitedDestination,
         toggleLikeReel,
         toggleLikePost,
         addComment,
+        sendChatMessage,
         createCollection,
         toggleDestinationInCollection,
         addRecentSearch,
