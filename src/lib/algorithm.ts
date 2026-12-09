@@ -12,12 +12,15 @@ export interface UserAffinitySignals {
   likedPostIds: string[];
   likedReelIds: string[];
   followingUsernames?: string[];
+  chattedUsernames?: string[];
+  likedAuthorUsernames?: string[];
   destinations: Destination[];
 }
 
 /**
  * Instagram-inspired ranking engine for SAYR feed:
- * Combines engagement velocity, recency decay, followed authors, and user destination affinity.
+ * Combines weighted engagement velocity, time decay, relationship signals (follows, DMs, prior likes),
+ * and destination/category affinity.
  */
 export function rankPostsForUser(
   posts: PostItem[],
@@ -26,6 +29,8 @@ export function rankPostsForUser(
   const preferredSlugs = new Set<string>();
   const preferredCategories = new Set<string>();
   const followed = new Set(signals.followingUsernames ?? []);
+  const chatted = new Set(signals.chattedUsernames ?? []);
+  const likedAuthors = new Set(signals.likedAuthorUsernames ?? []);
 
   for (const d of signals.destinations) {
     if (
@@ -45,12 +50,14 @@ export function rankPostsForUser(
         0.5,
         (now - (p.createdAtMs ?? now - 3 * 3600 * 1000)) / 3600000
       );
-      const engagement = p.likesCount * 1.5 + (p.commentsCount ?? 2) * 3;
+      const engagement = p.likesCount * 1.5 + (p.commentsCount ?? 2) * 4;
       const recencyFactor = 1 / Math.pow(hoursOld + 2, 0.65);
 
       const dest = signals.destinations.find((d) => d.slug === p.destinationSlug);
       let affinityBoost = 1;
-      if (followed.has(p.authorUsername)) affinityBoost += 0.45;
+      if (followed.has(p.authorUsername)) affinityBoost += 0.55;
+      if (chatted.has(p.authorUsername)) affinityBoost += 0.4;
+      if (likedAuthors.has(p.authorUsername)) affinityBoost += 0.25;
       if (preferredSlugs.has(p.destinationSlug)) affinityBoost += 0.35;
       if (dest && preferredCategories.has(dest.category)) affinityBoost += 0.2;
       if (signals.likedPostIds.includes(p.id)) affinityBoost += 0.08;
@@ -63,7 +70,7 @@ export function rankPostsForUser(
 }
 
 /**
- * Ranks Reels by viral engagement, comment activity, followed authors, and destination affinity.
+ * Ranks Reels by viral engagement, comment velocity, relationship signals, and destination affinity.
  */
 export function rankReelsForUser(
   reels: ReelItem[],
@@ -75,6 +82,8 @@ export function rankReelsForUser(
       .map((d) => d.slug)
   );
   const followed = new Set(signals.followingUsernames ?? []);
+  const chatted = new Set(signals.chattedUsernames ?? []);
+  const likedAuthors = new Set(signals.likedAuthorUsernames ?? []);
   const now = Date.now();
 
   return [...reels].sort((a, b) => {
@@ -86,7 +95,9 @@ export function rankReelsForUser(
       const viral = r.likesCount * 1.3 + r.commentsCount * 4;
       const freshness = 1 / Math.pow(hoursOld + 2, 0.55);
       let affinity = preferredSlugs.has(r.destinationSlug) ? 1.3 : 1.0;
-      if (followed.has(r.authorUsername)) affinity += 0.35;
+      if (followed.has(r.authorUsername)) affinity += 0.45;
+      if (chatted.has(r.authorUsername)) affinity += 0.3;
+      if (likedAuthors.has(r.authorUsername)) affinity += 0.2;
       return viral * freshness * affinity;
     };
     return scoreReel(b) - scoreReel(a);

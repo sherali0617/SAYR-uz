@@ -5,16 +5,20 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  Check,
   Compass,
+  Copy,
   MapPin,
   MessageCircle,
   Phone,
   Search,
   Send,
+  Share2,
   UserCheck,
   UserPlus,
   Users,
   Video,
+  X,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
@@ -25,7 +29,9 @@ import { cn } from "@/lib/utils";
 function ChatContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const targetUsername = searchParams.get("to")?.trim().replace(/^@/, "") || "";
+  const rawTarget =
+    searchParams.get("to") || searchParams.get("invite") || "";
+  const targetUsername = rawTarget.trim().replace(/^@/, "");
 
   const { t, pick } = useLanguage();
   const {
@@ -39,6 +45,7 @@ function ChatContent() {
     chatMessages,
     destinations,
     sendChatMessage,
+    inviteFriendToChat,
   } = useAppState();
 
   const [chatScope, setChatScope] = useState<"friends" | "groups">("friends");
@@ -51,6 +58,9 @@ function ChatContent() {
   const [mobileShowChat, setMobileShowChat] = useState(Boolean(targetUsername));
   const [message, setMessage] = useState("");
   const [attachedSlug, setAttachedSlug] = useState("");
+  const [showInviteModal, setShowInviteModal] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [invitedUsernames, setInvitedUsernames] = useState<string[]>([]);
 
   // Merge optional ?to=<username> contact if author isn't already in friends directory
   const allContacts = useMemo(() => {
@@ -161,10 +171,20 @@ function ChatContent() {
           <p className="text-xs sm:text-sm opacity-70">{t.chat.subtitle}</p>
         </div>
 
-        <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/12 px-3.5 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          {onlineCount} ta do‘st onlayn
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/12 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            {onlineCount} onlayn
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowInviteModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0c1b2a] px-3.5 py-1.5 text-xs font-bold text-white shadow hover:opacity-90 transition"
+          >
+            <UserPlus className="h-3.5 w-3.5 text-[#95cde9]" />
+            Do‘st chaqirish
+          </button>
+        </div>
       </div>
 
       <div className="hava-card grid w-full overflow-hidden rounded-[26px] md:grid-cols-12 min-h-[68vh]">
@@ -623,6 +643,165 @@ function ChatContent() {
           </div>
         </div>
       </div>
+
+      {/* INVITE FRIENDS TO CHAT MODAL */}
+      {showInviteModal && (
+        <div
+          onClick={() => setShowInviteModal(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="hava-card w-full max-w-md rounded-[28px] p-6 space-y-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold flex items-center gap-2">
+                <UserPlus className="h-5 w-5 text-[var(--hava-ice)]" />
+                Do‘stni suhbatga chaqirish
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowInviteModal(false)}
+                className="rounded-full p-1 opacity-60 hover:opacity-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* External Share Link (Telegram / SMS / Native Share) */}
+            <div className="rounded-2xl bg-[var(--hava-bg)] p-3.5 space-y-3 border border-[var(--hava-border)]">
+              <div className="text-xs font-semibold opacity-75">
+                Taklif havolasini yuboring:
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const inviteUrl = `${window.location.origin}/chat${
+                      currentUser?.username
+                        ? `?invite=${encodeURIComponent(currentUser.username)}`
+                        : ""
+                    }`;
+                    try {
+                      await navigator.clipboard.writeText(inviteUrl);
+                      setCopiedInvite(true);
+                      setTimeout(() => setCopiedInvite(false), 2000);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0c1b2a] py-2.5 text-xs font-bold text-white"
+                >
+                  {copiedInvite ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      Nusxalandi!
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Havola olish
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const inviteUrl = `${window.location.origin}/chat${
+                      currentUser?.username
+                        ? `?invite=${encodeURIComponent(currentUser.username)}`
+                        : ""
+                    }`;
+                    if (navigator.share) {
+                      try {
+                        await navigator.share({
+                          title: "SAYR — Sayohat Suhbatiga Chaqiruv",
+                          text: "Keling, SAYR da qishki sayohatlar va manzillar haqida suhbatlashamiz!",
+                          url: inviteUrl,
+                        });
+                        return;
+                      } catch {
+                        // fallback to Telegram
+                      }
+                    }
+                    window.open(
+                      `https://t.me/share/url?url=${encodeURIComponent(
+                        inviteUrl
+                      )}&text=${encodeURIComponent(
+                        "Keling, SAYR da sayohat suhbatiga qo'shiling!"
+                      )}`,
+                      "_blank",
+                      "noopener,noreferrer"
+                    );
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] px-4 py-2.5 text-xs font-bold"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  Ulashish
+                </button>
+              </div>
+            </div>
+
+            {/* Direct In-App Friend Invite */}
+            <div className="space-y-2">
+              <div className="text-xs font-semibold opacity-75">
+                Yoki SAYR do‘stingizga to‘g‘ridan-to‘g‘ri taklif yuboring:
+              </div>
+              <div className="max-h-48 overflow-y-auto space-y-1.5 no-scrollbar">
+                {friends.slice(0, 6).map((f) => {
+                  const sent = invitedUsernames.includes(f.username);
+                  return (
+                    <div
+                      key={f.id}
+                      className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--hava-bg)] px-3 py-2"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0c1b2a] text-[10px] font-bold text-white">
+                          {f.avatar}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold truncate">
+                            {f.fullName}
+                          </div>
+                          <div className="text-[10px] opacity-60 truncate">
+                            @{f.username}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={sent}
+                        onClick={() => {
+                          if (role === "guest") {
+                            router.push("/auth");
+                            return;
+                          }
+                          if (
+                            inviteFriendToChat(
+                              f.username,
+                              activeRoom ? pick(activeRoom.title) : undefined
+                            )
+                          ) {
+                            setInvitedUsernames((prev) => [...prev, f.username]);
+                          }
+                        }}
+                        className={cn(
+                          "rounded-full px-3 py-1 text-[11px] font-bold transition",
+                          sent
+                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                            : "bg-[#0c1b2a] text-white"
+                        )}
+                      >
+                        {sent ? "Yuborildi ✓" : "Chaqirish"}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

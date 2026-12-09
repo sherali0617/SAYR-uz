@@ -111,6 +111,11 @@ interface AppStateContextValue {
     body: string
   ) => boolean;
   sendChatMessage: (roomId: string, body: string, placeSlug?: string) => boolean;
+  inviteFriendToChat: (
+    friendUsername: string,
+    contextLabel?: string,
+    placeSlug?: string
+  ) => boolean;
   createCollection: (title: string) => void;
   toggleDestinationInCollection: (
     collectionId: string,
@@ -250,6 +255,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setTimeout(() => setSafetyAlert((cur) => (cur === msg ? null : cur)), 4500);
   }, []);
 
+  const chattedUsernames = useMemo(() => {
+    const names = new Set<string>();
+    for (const m of chatMessages) {
+      if (m.roomId.startsWith("dm:") || m.roomId.startsWith("dm-")) {
+        names.add(m.authorUsername);
+      }
+    }
+    return Array.from(names);
+  }, [chatMessages]);
+
+  const likedAuthorUsernames = useMemo(() => {
+    const names = new Set<string>();
+    for (const p of rawPosts) {
+      if (likedPostIds.includes(p.id)) names.add(p.authorUsername);
+    }
+    for (const r of rawReels) {
+      if (likedReelIds.includes(r.id)) names.add(r.authorUsername);
+    }
+    return Array.from(names);
+  }, [rawPosts, rawReels, likedPostIds, likedReelIds]);
+
   // Ranked feeds using Instagram-style SAYR algorithm
   const posts = useMemo(
     () =>
@@ -259,6 +285,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         likedPostIds,
         likedReelIds,
         followingUsernames,
+        chattedUsernames,
+        likedAuthorUsernames,
         destinations,
       }),
     [
@@ -268,6 +296,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       likedPostIds,
       likedReelIds,
       followingUsernames,
+      chattedUsernames,
+      likedAuthorUsernames,
       destinations,
     ]
   );
@@ -280,6 +310,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         likedPostIds,
         likedReelIds,
         followingUsernames,
+        chattedUsernames,
+        likedAuthorUsernames,
         destinations,
       }),
     [
@@ -289,6 +321,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       likedPostIds,
       likedReelIds,
       followingUsernames,
+      chattedUsernames,
+      likedAuthorUsernames,
       destinations,
     ]
   );
@@ -1063,6 +1097,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+
   const toggleSaveDestination = (destinationId: string) => {
     if (role === "guest") return false;
     const isSaved = savedDestinationIds.includes(destinationId);
@@ -1095,6 +1130,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+
   const toggleVisitedDestination = (destinationId: string) => {
     if (role === "guest") return false;
     const isVisited = visitedDestinationIds.includes(destinationId);
@@ -1126,6 +1162,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
     return true;
   };
+
 
   const toggleLikeReel = (reelId: string) => {
     if (role === "guest") return false;
@@ -1163,6 +1200,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+
   const toggleLikePost = (postId: string) => {
     if (role === "guest") return false;
     const isLiked = likedPostIds.includes(postId);
@@ -1199,6 +1237,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+
   const addComment = (
     targetType: CommentItem["targetType"],
     targetId: string,
@@ -1232,6 +1271,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           r.id === targetId ? { ...r, commentsCount: r.commentsCount + 1 } : r
         )
       );
+    } else if (targetType === "post") {
+      setRawPosts((prev) =>
+        prev.map((p) =>
+          p.id === targetId
+            ? { ...p, commentsCount: (p.commentsCount ?? 0) + 1 }
+            : p
+        )
+      );
     }
     if (supabase) {
       runDb(
@@ -1245,6 +1292,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
     return true;
   };
+
 
   const sendChatMessage = (
     roomId: string,
@@ -1295,6 +1343,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       );
     }
     return true;
+  };
+
+
+  const inviteFriendToChat = (
+    friendUsername: string,
+    contextLabel?: string,
+    placeSlug?: string
+  ) => {
+    if (role === "guest" || !currentUser) return false;
+    const cleanTarget = friendUsername.trim().replace(/^@/, "").toLowerCase();
+    const myUname = currentUser.username.toLowerCase();
+    if (!cleanTarget || cleanTarget === myUname) return false;
+    const roomId = `dm:${[myUname, cleanTarget].sort().join(":")}`;
+    const inviteText = contextLabel
+      ? `Salom! Sizni SAYR da "${contextLabel}" bo‘yicha suhbatga taklif qilaman ❄️`
+      : `Salom! Keling, SAYR da sayohat va manzillar haqida suhbatlashamiz ❄️`;
+    return sendChatMessage(roomId, inviteText, placeSlug);
   };
 
   const createCollection = (title: string) => {
@@ -1558,6 +1623,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return true;
   };
 
+
   const togglePromoteTour = (tourId: string) => {
     if (role !== "admin") return;
     const current = rawTours.find((t) => t.id === tourId);
@@ -1690,6 +1756,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         toggleFollowUser,
         addComment,
         sendChatMessage,
+        inviteFriendToChat,
         createCollection,
         toggleDestinationInCollection,
         addRecentSearch,

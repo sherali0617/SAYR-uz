@@ -55,6 +55,19 @@ function ReelsContent() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [reportedId, setReportedId] = useState<string | null>(null);
   const [landscapeIds, setLandscapeIds] = useState<Record<string, boolean>>({});
+  const [doubleTapReelId, setDoubleTapReelId] = useState<string | null>(null);
+
+  const triggerDoubleTapLike = (id: string) => {
+    if (role === "guest") {
+      router.push("/auth");
+      return;
+    }
+    if (!likedReelIds.includes(id)) {
+      toggleLikeReel(id);
+    }
+    setDoubleTapReelId(id);
+    setTimeout(() => setDoubleTapReelId(null), 700);
+  };
 
   const scrollByOne = (dir: 1 | -1) => {
     if (!containerRef.current) return;
@@ -130,7 +143,8 @@ function ReelsContent() {
           return (
             <div
               key={reel.id}
-              className="relative h-full w-full snap-start overflow-hidden bg-slate-950"
+              onDoubleClick={() => triggerDoubleTapLike(reel.id)}
+              className="relative h-full w-full snap-start overflow-hidden bg-slate-950 select-none"
             >
               {reel.videoUrl ? (
                 <>
@@ -179,6 +193,20 @@ function ReelsContent() {
               <div
                 className={`pointer-events-none absolute inset-0 z-10 bg-gradient-to-t ${reel.accentGradient}`}
               />
+
+              <AnimatePresence>
+                {doubleTapReelId === reel.id && (
+                  <motion.div
+                    initial={{ scale: 0.4, opacity: 0 }}
+                    animate={{ scale: 1.2, opacity: 1 }}
+                    exit={{ scale: 1.45, opacity: 0 }}
+                    transition={{ duration: 0.35 }}
+                    className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center"
+                  >
+                    <Heart className="h-20 w-20 fill-rose-500 text-white drop-shadow-2xl" />
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               {/* Right Action Rail */}
               <div className="absolute right-3 bottom-20 z-20 flex flex-col items-center gap-4 text-white">

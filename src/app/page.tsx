@@ -38,6 +38,7 @@ export default function HomePage() {
     posts,
     reels,
     tours,
+    friends,
     comments,
     likedPostIds,
     savedDestinationIds,
@@ -45,15 +46,38 @@ export default function HomePage() {
     toggleLikePost,
     toggleSaveDestination,
     toggleFollowUser,
+    inviteFriendToChat,
     addComment,
   } = useAppState();
 
   const [activeStory, setActiveStory] = useState<Destination | null>(null);
+  const [feedTab, setFeedTab] = useState<"foryou" | "following">("foryou");
+  const [doubleTapPostId, setDoubleTapPostId] = useState<string | null>(null);
+  const [activeAuthorUsername, setActiveAuthorUsername] = useState<string | null>(
+    null
+  );
   const [openCommentPostId, setOpenCommentPostId] = useState<string | null>(
     null
   );
   const [commentText, setCommentText] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const visibleFeedPosts =
+    feedTab === "following"
+      ? posts.filter((p) => followingUsernames.includes(p.authorUsername))
+      : posts;
+
+  const triggerDoubleTapLike = (postId: string) => {
+    if (role === "guest") {
+      router.push("/auth");
+      return;
+    }
+    if (!likedPostIds.includes(postId)) {
+      toggleLikePost(postId);
+    }
+    setDoubleTapPostId(postId);
+    setTimeout(() => setDoubleTapPostId(null), 700);
+  };
 
   useEffect(() => {
     if (!activeStory) return;
@@ -366,12 +390,53 @@ export default function HomePage() {
       {/* 4. INSTAGRAM TRAVEL FEED + RIGHT TELEMETRY */}
       <section className="grid gap-6 lg:grid-cols-12 items-start">
         <div className="lg:col-span-8 space-y-5">
-          <h2 className="text-xl sm:text-2xl font-bold">
-            {t.home.feedTitle}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl sm:text-2xl font-bold">
+              {t.home.feedTitle}
+            </h2>
+            <div className="inline-flex rounded-full border border-[var(--hava-border)] bg-[var(--hava-surface)] p-1 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setFeedTab("foryou")}
+                className={cn(
+                  "rounded-full px-3.5 py-1 transition",
+                  feedTab === "foryou"
+                    ? "bg-[#0c1b2a] text-white"
+                    : "opacity-65 hover:opacity-100"
+                )}
+              >
+                Siz uchun
+              </button>
+              <button
+                type="button"
+                onClick={() => setFeedTab("following")}
+                className={cn(
+                  "rounded-full px-3.5 py-1 transition",
+                  feedTab === "following"
+                    ? "bg-[#0c1b2a] text-white"
+                    : "opacity-65 hover:opacity-100"
+                )}
+              >
+                Obunalar ({followingUsernames.length})
+              </button>
+            </div>
+          </div>
 
-          <div className="grid gap-5 sm:grid-cols-2">
-            {posts.map((post) => {
+          {visibleFeedPosts.length === 0 ? (
+            <div className="hava-card rounded-[24px] p-8 text-center space-y-3">
+              <p className="text-sm opacity-75">
+                Hali obunalar lentangiz bo‘sh — Sayohatchi va Tourchilarga obuna bo‘ling!
+              </p>
+              <Link
+                href="/chat"
+                className="inline-flex rounded-full bg-[#0c1b2a] px-5 py-2 text-xs font-bold text-white"
+              >
+                Do‘stlar topish
+              </Link>
+            </div>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2">
+              {visibleFeedPosts.map((post) => {
               const linkedDest = destinations.find(
                 (d) => d.slug === post.destinationSlug
               );
@@ -396,9 +461,13 @@ export default function HomePage() {
                       </span>
                       <div className="leading-tight min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold truncate">
+                          <button
+                            type="button"
+                            onClick={() => setActiveAuthorUsername(post.authorUsername)}
+                            className="text-xs font-bold truncate hover:underline text-left"
+                          >
                             @{post.authorUsername}
-                          </span>
+                          </button>
                           {currentUser?.username !== post.authorUsername && (
                             <button
                               type="button"
@@ -451,21 +520,39 @@ export default function HomePage() {
                     </div>
                   </div>
 
-                  {/* Image */}
-                  <Link
-                    href={
-                      linkedDest
-                        ? `/destinations/${linkedDest.slug}`
-                        : "/explore"
-                    }
-                    className="relative aspect-[4/3] overflow-hidden bg-slate-900"
+                  {/* Image (Double-tap to Like, single-tap open destination) */}
+                  <div
+                    onDoubleClick={() => triggerDoubleTapLike(post.id)}
+                    className="relative aspect-[4/3] overflow-hidden bg-slate-900 select-none"
                   >
-                    <img
-                      src={post.imageUrl}
-                      alt={pick(post.caption)}
-                      className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
-                    />
-                  </Link>
+                    <Link
+                      href={
+                        linkedDest
+                          ? `/destinations/${linkedDest.slug}`
+                          : "/explore"
+                      }
+                      className="block h-full w-full"
+                    >
+                      <img
+                        src={post.imageUrl}
+                        alt={pick(post.caption)}
+                        className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
+                      />
+                    </Link>
+                    <AnimatePresence>
+                      {doubleTapPostId === post.id && (
+                        <motion.div
+                          initial={{ scale: 0.4, opacity: 0 }}
+                          animate={{ scale: 1.15, opacity: 1 }}
+                          exit={{ scale: 1.4, opacity: 0 }}
+                          transition={{ duration: 0.35 }}
+                          className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                        >
+                          <Heart className="h-16 w-16 fill-rose-500 text-white drop-shadow-2xl" />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
 
                   {/* Actions & Caption */}
                   <div className="p-4 space-y-2.5 flex-1 flex flex-col justify-between">
@@ -492,8 +579,12 @@ export default function HomePage() {
                                 openCommentPostId === post.id ? null : post.id
                               )
                             }
+                            className="inline-flex items-center gap-1 opacity-75 hover:opacity-100"
                           >
-                            <MessageCircle className="h-5 w-5 opacity-75 hover:opacity-100" />
+                            <MessageCircle className="h-5 w-5" />
+                            <span className="font-num text-xs font-semibold">
+                              {(post.commentsCount ?? 0) + postComments.length}
+                            </span>
                           </button>
                           <button
                             type="button"
@@ -570,7 +661,8 @@ export default function HomePage() {
                 </article>
               );
             })}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Right Sticky Promoted Tours + Reels + Winter Temps Sidebar */}
@@ -722,6 +814,128 @@ export default function HomePage() {
             </motion.div>
           </motion.div>
         )}
+      </AnimatePresence>
+      {/* MINI AUTHOR PROFILE MODAL (Instagram Tap-@username) */}
+      <AnimatePresence>
+        {activeAuthorUsername && (() => {
+          const authorFriend = friends.find(
+            (f) => f.username.toLowerCase() === activeAuthorUsername.toLowerCase()
+          );
+          const authorPosts = posts.filter(
+            (p) => p.authorUsername.toLowerCase() === activeAuthorUsername.toLowerCase()
+          );
+          const isFollowingAuthor = followingUsernames.includes(activeAuthorUsername);
+          const displayName =
+            authorFriend?.fullName ||
+            authorPosts[0]?.authorName ||
+            `@${activeAuthorUsername}`;
+          const avatarText =
+            authorFriend?.avatar ||
+            authorPosts[0]?.authorAvatar ||
+            activeAuthorUsername.slice(0, 2).toUpperCase();
+
+          return (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setActiveAuthorUsername(null)}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                onClick={(e) => e.stopPropagation()}
+                className="hava-card w-full max-w-sm rounded-[28px] p-6 space-y-5 shadow-2xl"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3.5">
+                    <div className="relative">
+                      <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#0c1b2a] text-base font-bold text-white">
+                        {avatarText}
+                      </span>
+                      {authorFriend?.isOnline && (
+                        <span className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full bg-emerald-500 ring-2 ring-[var(--hava-surface)]" />
+                      )}
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold">{displayName}</h3>
+                      <div className="text-xs opacity-65">
+                        @{activeAuthorUsername}
+                        {authorFriend?.city ? ` • ${authorFriend.city}` : ""}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveAuthorUsername(null)}
+                    className="rounded-full p-1 opacity-60 hover:opacity-100"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[var(--hava-bg)] p-3 text-center text-xs">
+                  <div>
+                    <div className="font-num font-bold text-base">
+                      {authorPosts.length}
+                    </div>
+                    <div className="opacity-65">Postlar</div>
+                  </div>
+                  <div>
+                    <div className="font-num font-bold text-base">
+                      {authorFriend?.isOnline ? "Onlayn" : "Faol"}
+                    </div>
+                    <div className="opacity-65">Holat</div>
+                  </div>
+                  <div>
+                    <div className="font-num font-bold text-base">
+                      {authorFriend?.roleTag === "organizer" ? "Tourchi" : "Sayohatchi"}
+                    </div>
+                    <div className="opacity-65">Rol</div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (role === "guest") {
+                        router.push("/auth");
+                        return;
+                      }
+                      toggleFollowUser(activeAuthorUsername);
+                    }}
+                    className={cn(
+                      "rounded-full py-2.5 text-xs font-bold border transition",
+                      isFollowingAuthor
+                        ? "border-[var(--hava-border)] bg-[var(--hava-bg)]"
+                        : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                    )}
+                  >
+                    {isFollowingAuthor ? "Obunadasiz ✓" : "+ Obuna bo‘lish"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (role === "guest") {
+                        router.push("/auth");
+                        return;
+                      }
+                      inviteFriendToChat(activeAuthorUsername);
+                      setActiveAuthorUsername(null);
+                      router.push(`/chat?to=${encodeURIComponent(activeAuthorUsername)}`);
+                    }}
+                    className="rounded-full bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] py-2.5 text-xs font-bold hover:opacity-90 transition"
+                  >
+                    Suhbatga chaqirish
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          );
+        })()}
       </AnimatePresence>
     </div>
   );
