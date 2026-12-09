@@ -33,6 +33,7 @@ export default function ProfilePage() {
     tours,
     savedDestinationIds,
     visitedDestinationIds,
+    followingUsernames,
     toggleVisitedDestination,
     updateProfile,
     logout,
@@ -202,12 +203,12 @@ export default function ProfilePage() {
             </div>
             <div className="text-[11px] opacity-65">{t.profile.savedCount}</div>
           </div>
-          <div>
-            <div className="font-num text-lg sm:text-xl font-extrabold">
-              {currentUser.followersCount}
+          <Link href="/chat" className="hover:opacity-80 transition">
+            <div className="font-num text-lg sm:text-xl font-extrabold text-[var(--hava-ice)]">
+              {followingUsernames.length}
             </div>
-            <div className="text-[11px] opacity-65">{t.profile.followers}</div>
-          </div>
+            <div className="text-[11px] opacity-65">Obunalar</div>
+          </Link>
         </div>
       </div>
 

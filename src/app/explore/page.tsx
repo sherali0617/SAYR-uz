@@ -27,6 +27,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { HavaAiConcierge } from "@/components/ai/HavaAiConcierge";
 import { REGIONS_LIST } from "@/data/mockData";
+import { rankFriendsForUser } from "@/lib/algorithm";
 import { CategorySlug, Destination } from "@/types/hava";
 import { cn } from "@/lib/utils";
 
@@ -61,12 +62,16 @@ function ExploreContent() {
   const { t, locale, pick } = useLanguage();
   const {
     role,
+    currentUser,
     destinations,
     reels,
+    friends,
+    followingUsernames,
     savedDestinationIds,
     visitedDestinationIds,
     toggleSaveDestination,
     toggleVisitedDestination,
+    toggleFollowUser,
     addRecentSearch,
   } = useAppState();
 
@@ -94,6 +99,15 @@ function ExploreContent() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [activeModalDest]);
+
+  const matchingPeople = useMemo(() => {
+    if (!query.trim()) return [];
+    return rankFriendsForUser(friends, {
+      query,
+      followingUsernames,
+      homeCity: currentUser?.homeCity,
+    }).slice(0, 4);
+  }, [friends, query, followingUsernames, currentUser?.homeCity]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -276,6 +290,63 @@ function ExploreContent() {
           </button>
         </div>
       </div>
+
+      {/* Matching Friends & Tour Organizers (Instagram unified search) */}
+      {matchingPeople.length > 0 && (
+        <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+          {matchingPeople.map((person) => {
+            const isFollowing = followingUsernames.includes(person.username);
+            return (
+              <div
+                key={person.id}
+                className="hava-card shrink-0 flex items-center gap-2.5 rounded-2xl px-3 py-2"
+              >
+                <div className="relative shrink-0">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0c1b2a] text-[11px] font-bold text-white">
+                    {person.avatar}
+                  </span>
+                  {person.isOnline && (
+                    <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--hava-surface)]" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold truncate max-w-[110px]">
+                    {person.fullName}
+                  </div>
+                  <div className="text-[10px] opacity-65 truncate">
+                    @{person.username}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (role === "guest") {
+                      router.push("/auth");
+                      return;
+                    }
+                    toggleFollowUser(person.username);
+                  }}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 text-[10px] font-bold border transition",
+                    isFollowing
+                      ? "border-[var(--hava-border)] opacity-75"
+                      : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                  )}
+                >
+                  {isFollowing ? "Obuna ✓" : "+ Obuna"}
+                </button>
+                <Link
+                  href={`/chat?to=${encodeURIComponent(person.username)}`}
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]"
+                  title="Yozish"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Results Count */}
       <div className="flex items-center justify-between text-xs px-1">

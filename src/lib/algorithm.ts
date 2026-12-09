@@ -1,16 +1,23 @@
-import { Destination, PostItem, ReelItem, TourItem } from "@/types/hava";
+import {
+  Destination,
+  FriendContact,
+  PostItem,
+  ReelItem,
+  TourItem,
+} from "@/types/hava";
 
 export interface UserAffinitySignals {
   savedDestinationIds: string[];
   visitedDestinationIds: string[];
   likedPostIds: string[];
   likedReelIds: string[];
+  followingUsernames?: string[];
   destinations: Destination[];
 }
 
 /**
- * Instagram-inspired ranking engine for HAVA feed:
- * Combines engagement velocity, recency decay, and user interest affinity.
+ * Instagram-inspired ranking engine for SAYR feed:
+ * Combines engagement velocity, recency decay, followed authors, and user destination affinity.
  */
 export function rankPostsForUser(
   posts: PostItem[],
@@ -18,6 +25,7 @@ export function rankPostsForUser(
 ): PostItem[] {
   const preferredSlugs = new Set<string>();
   const preferredCategories = new Set<string>();
+  const followed = new Set(signals.followingUsernames ?? []);
 
   for (const d of signals.destinations) {
     if (
@@ -42,6 +50,7 @@ export function rankPostsForUser(
 
       const dest = signals.destinations.find((d) => d.slug === p.destinationSlug);
       let affinityBoost = 1;
+      if (followed.has(p.authorUsername)) affinityBoost += 0.45;
       if (preferredSlugs.has(p.destinationSlug)) affinityBoost += 0.35;
       if (dest && preferredCategories.has(dest.category)) affinityBoost += 0.2;
       if (signals.likedPostIds.includes(p.id)) affinityBoost += 0.08;
@@ -54,7 +63,7 @@ export function rankPostsForUser(
 }
 
 /**
- * Ranks 9:16 Reels by viral engagement, comment activity, and destination affinity.
+ * Ranks Reels by viral engagement, comment activity, followed authors, and destination affinity.
  */
 export function rankReelsForUser(
   reels: ReelItem[],
@@ -65,6 +74,7 @@ export function rankReelsForUser(
       .filter((d) => signals.savedDestinationIds.includes(d.id))
       .map((d) => d.slug)
   );
+  const followed = new Set(signals.followingUsernames ?? []);
   const now = Date.now();
 
   return [...reels].sort((a, b) => {
@@ -75,10 +85,58 @@ export function rankReelsForUser(
       );
       const viral = r.likesCount * 1.3 + r.commentsCount * 4;
       const freshness = 1 / Math.pow(hoursOld + 2, 0.55);
-      const affinity = preferredSlugs.has(r.destinationSlug) ? 1.3 : 1.0;
+      let affinity = preferredSlugs.has(r.destinationSlug) ? 1.3 : 1.0;
+      if (followed.has(r.authorUsername)) affinity += 0.35;
       return viral * freshness * affinity;
     };
     return scoreReel(b) - scoreReel(a);
+  });
+}
+
+/**
+ * Instagram-style search & ranking for Friends / Travelers / Tour Organizers:
+ * Scores query prefix/substring match, following status, live online presence, shared city, and active chats.
+ */
+export function rankFriendsForUser(
+  friends: FriendContact[],
+  options: {
+    query?: string;
+    followingUsernames: string[];
+    homeCity?: string;
+    activeThreadRoomIds?: Set<string>;
+  }
+): FriendContact[] {
+  const q = (options.query || "").trim().toLowerCase().replace(/^@/, "");
+  const followed = new Set(options.followingUsernames);
+  const cityLower = (options.homeCity || "").trim().toLowerCase();
+
+  const filtered = q
+    ? friends.filter(
+        (f) =>
+          f.fullName.toLowerCase().includes(q) ||
+          f.username.toLowerCase().includes(q) ||
+          f.city.toLowerCase().includes(q)
+      )
+    : friends;
+
+  return [...filtered].sort((a, b) => {
+    const score = (f: FriendContact) => {
+      let s = 0;
+      if (q) {
+        const u = f.username.toLowerCase();
+        const n = f.fullName.toLowerCase();
+        if (u === q || n === q) s += 120;
+        else if (u.startsWith(q) || n.startsWith(q)) s += 80;
+        else s += 30;
+      }
+      if (followed.has(f.username)) s += 60;
+      if (f.isOnline) s += 35;
+      if (cityLower && f.city.toLowerCase().includes(cityLower)) s += 25;
+      if (options.activeThreadRoomIds?.has(f.roomId)) s += 20;
+      if (f.roleTag === "organizer") s += 10;
+      return s;
+    };
+    return score(b) - score(a);
   });
 }
 

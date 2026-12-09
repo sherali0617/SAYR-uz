@@ -30,7 +30,10 @@ function ReelsContent() {
   const {
     reels,
     likedReelIds,
+    followingUsernames,
+    currentUser,
     toggleLikeReel,
+    toggleFollowUser,
     comments,
     addComment,
     submitReport,
@@ -250,7 +253,7 @@ function ReelsContent() {
                   </div>
                 )}
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center flex-wrap gap-2">
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-amber-400 text-xs font-bold text-slate-950">
                     {reel.authorAvatar}
                   </span>
@@ -258,6 +261,37 @@ function ReelsContent() {
                     <div className="font-bold">@{reel.authorUsername}</div>
                     <div className="text-[10px] opacity-75">{reel.createdAt}</div>
                   </div>
+                  {currentUser?.username !== reel.authorUsername && (
+                    <div className="flex items-center gap-1.5 ml-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (role === "guest") {
+                            router.push("/auth");
+                            return;
+                          }
+                          toggleFollowUser(reel.authorUsername);
+                        }}
+                        className={cn(
+                          "rounded-full px-2.5 py-1 text-[10px] font-bold border transition",
+                          followingUsernames.includes(reel.authorUsername)
+                            ? "border-white/30 bg-white/15 text-white"
+                            : "border-white bg-white text-slate-950"
+                        )}
+                      >
+                        {followingUsernames.includes(reel.authorUsername)
+                          ? "Obunadasiz"
+                          : "+ Obuna"}
+                      </button>
+                      <Link
+                        href={`/chat?to=${encodeURIComponent(reel.authorUsername)}`}
+                        aria-label="Xabar yozish"
+                        className="flex h-6 w-6 items-center justify-center rounded-full border border-white/25 bg-white/15 text-white hover:bg-white/25"
+                      >
+                        <MessageCircle className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  )}
                 </div>
 
                 <p className="text-xs sm:text-sm leading-snug">

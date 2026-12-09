@@ -65,6 +65,7 @@ interface AppStateContextValue {
   chatMessages: ChatMessage[];
   friends: FriendContact[];
   onlineCount: number;
+  followingUsernames: string[];
   savedDestinationIds: string[];
   visitedDestinationIds: string[];
   likedReelIds: string[];
@@ -103,6 +104,7 @@ interface AppStateContextValue {
   toggleVisitedDestination: (destinationId: string) => boolean;
   toggleLikeReel: (reelId: string) => boolean;
   toggleLikePost: (postId: string) => boolean;
+  toggleFollowUser: (username: string) => boolean;
   addComment: (
     targetType: CommentItem["targetType"],
     targetId: string,
@@ -235,6 +237,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     "madina_travels",
     "amirsoy_pro",
   ]);
+  const [followingUsernames, setFollowingUsernames] = useState<string[]>([
+    "alisher_uz",
+  ]);
+  const [directoryProfiles, setDirectoryProfiles] = useState<FriendContact[]>(
+    []
+  );
   const [safetyAlert, setSafetyAlert] = useState<string | null>(null);
   const clearSafetyAlert = useCallback(() => setSafetyAlert(null), []);
   const triggerSafetyAlert = useCallback((msg: string) => {
@@ -242,7 +250,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setTimeout(() => setSafetyAlert((cur) => (cur === msg ? null : cur)), 4500);
   }, []);
 
-  // Ranked feeds using Instagram-style HAVA algorithm
+  // Ranked feeds using Instagram-style SAYR algorithm
   const posts = useMemo(
     () =>
       rankPostsForUser(rawPosts, {
@@ -250,6 +258,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         visitedDestinationIds,
         likedPostIds,
         likedReelIds,
+        followingUsernames,
         destinations,
       }),
     [
@@ -258,6 +267,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       visitedDestinationIds,
       likedPostIds,
       likedReelIds,
+      followingUsernames,
       destinations,
     ]
   );
@@ -269,6 +279,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         visitedDestinationIds,
         likedPostIds,
         likedReelIds,
+        followingUsernames,
         destinations,
       }),
     [
@@ -277,6 +288,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       visitedDestinationIds,
       likedPostIds,
       likedReelIds,
+      followingUsernames,
       destinations,
     ]
   );
@@ -390,6 +402,33 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         if (bookingRows) {
           setBookedTourIds(bookingRows.map((b) => String(b.tour_id)));
         }
+        try {
+          const localFollowed = localStorage.getItem(
+            `sayr_following_${user.id}`
+          );
+          if (localFollowed) {
+            setFollowingUsernames(JSON.parse(localFollowed) as string[]);
+          }
+        } catch {
+          // ignore
+        }
+        void Promise.resolve(
+          supabase
+            .from("follows")
+            .select("following_username")
+            .eq("follower_id", user.id)
+        ).then(({ data: dbFollows }) => {
+          if (dbFollows && dbFollows.length > 0) {
+            setFollowingUsernames((prev) =>
+              Array.from(
+                new Set([
+                  ...prev,
+                  ...dbFollows.map((f) => String(f.following_username)),
+                ])
+              )
+            );
+          }
+        });
         if (isAdm) {
           const { data: dbReports } = await supabase
             .from("reports")
@@ -417,13 +456,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Fetch real posts, reels, tours, comments, and chat messages if present in Supabase
+      // Fetch real posts, reels, tours, comments, chat messages, and public user profiles
       const [
         { data: dbPosts },
         { data: dbReels },
         { data: dbTours },
         { data: dbComments },
         { data: dbChat },
+        { data: dbProfiles },
       ] = await Promise.all([
         supabase
           .from("posts")
@@ -450,7 +490,35 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           .select("*, profiles(username, full_name, avatar_url)")
           .order("created_at", { ascending: true })
           .limit(60),
+        supabase
+          .from("profiles")
+          .select("id, username, full_name, avatar_url, home_city")
+          .limit(40),
       ]);
+
+      if (dbProfiles && dbProfiles.length > 0) {
+        const mappedUsers: FriendContact[] = dbProfiles
+          .filter((pr: Record<string, unknown>) => Boolean(pr.username))
+          .map((pr: Record<string, unknown>) => {
+            const uname = String(pr.username);
+            const fname = String(pr.full_name || uname);
+            const av = String(pr.avatar_url || fname.slice(0, 2).toUpperCase());
+            return {
+              id: `prof-${String(pr.id)}`,
+              username: uname,
+              fullName: fname,
+              avatar: av.startsWith("http")
+                ? fname.slice(0, 2).toUpperCase()
+                : av.slice(0, 2).toUpperCase(),
+              city: String(pr.home_city || "O‘zbekiston"),
+              roleTag: "traveler",
+              isOnline: false,
+              lastSeen: "SAYR a’zosi",
+              roomId: `dm-${uname}`,
+            };
+          });
+        setDirectoryProfiles(mappedUsers);
+      }
 
       if (dbPosts && dbPosts.length > 0) {
         const mapped: PostItem[] = dbPosts.map((p: Record<string, unknown>) => {
@@ -658,18 +726,32 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
   }, [supabase, currentUser]);
 
-  const friends = useMemo(
-    () =>
-      INITIAL_FRIENDS.map((f) => {
+  const friends = useMemo(() => {
+    const byUsername = new Map<string, FriendContact>();
+    for (const f of INITIAL_FRIENDS) {
+      byUsername.set(f.username.toLowerCase(), f);
+    }
+    for (const prof of directoryProfiles) {
+      const key = prof.username.toLowerCase();
+      if (!byUsername.has(key)) {
+        byUsername.set(key, prof);
+      }
+    }
+    return Array.from(byUsername.values())
+      .filter(
+        (f) =>
+          !currentUser ||
+          f.username.toLowerCase() !== currentUser.username.toLowerCase()
+      )
+      .map((f) => {
         const isLiveOnline = onlineUsernames.includes(f.username);
         return {
           ...f,
           isOnline: isLiveOnline || f.isOnline,
           lastSeen: isLiveOnline || f.isOnline ? "Onlayn" : f.lastSeen,
         };
-      }),
-    [onlineUsernames]
-  );
+      });
+  }, [directoryProfiles, onlineUsernames, currentUser]);
 
   const onlineCount = useMemo(
     () => friends.filter((f) => f.isOnline).length,
@@ -924,6 +1006,46 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         supabase.auth.updateUser({ data: { account_type: nextType } }),
       ]);
     }
+  };
+
+  const toggleFollowUser = (targetUsername: string) => {
+    if (role === "guest" || !currentUser) return false;
+    const clean = targetUsername.trim().replace(/^@/, "");
+    if (!clean || clean === currentUser.username) return false;
+    const isFollowing = followingUsernames.includes(clean);
+    const nextList = isFollowing
+      ? followingUsernames.filter((u) => u !== clean)
+      : [...followingUsernames, clean];
+    setFollowingUsernames(nextList);
+
+    try {
+      localStorage.setItem(
+        `sayr_following_${currentUser.id}`,
+        JSON.stringify(nextList)
+      );
+    } catch {
+      // ignore
+    }
+
+    if (supabase) {
+      if (isFollowing) {
+        void Promise.resolve(
+          supabase
+            .from("follows")
+            .delete()
+            .eq("follower_id", currentUser.id)
+            .eq("following_username", clean)
+        ).catch(() => undefined);
+      } else {
+        void Promise.resolve(
+          supabase.from("follows").upsert({
+            follower_id: currentUser.id,
+            following_username: clean,
+          })
+        ).catch(() => undefined);
+      }
+    }
+    return true;
   };
 
   const toggleSaveDestination = (destinationId: string) => {
@@ -1520,6 +1642,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         chatMessages,
         friends,
         onlineCount,
+        followingUsernames,
         savedDestinationIds,
         visitedDestinationIds,
         likedReelIds,
@@ -1542,6 +1665,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         toggleVisitedDestination,
         toggleLikeReel,
         toggleLikePost,
+        toggleFollowUser,
         addComment,
         sendChatMessage,
         createCollection,

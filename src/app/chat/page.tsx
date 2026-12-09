@@ -1,28 +1,40 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Compass,
   MapPin,
   MessageCircle,
   Phone,
+  Search,
   Send,
+  UserCheck,
+  UserPlus,
   Users,
   Video,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
+import { rankFriendsForUser } from "@/lib/algorithm";
+import { FriendContact } from "@/types/hava";
 import { cn } from "@/lib/utils";
 
-export default function ChatPage() {
+function ChatContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const targetUsername = searchParams.get("to")?.trim().replace(/^@/, "") || "";
+
   const { t, pick } = useLanguage();
   const {
     role,
     currentUser,
     friends,
     onlineCount,
+    followingUsernames,
+    toggleFollowUser,
     chatRooms,
     chatMessages,
     destinations,
@@ -30,14 +42,75 @@ export default function ChatPage() {
   } = useAppState();
 
   const [chatScope, setChatScope] = useState<"friends" | "groups">("friends");
-  const [activeFriendId, setActiveFriendId] = useState(friends[0]?.id || "");
+  const [friendQuery, setFriendQuery] = useState("");
+  const [friendFilter, setFriendFilter] = useState<
+    "all" | "online" | "following" | "organizer"
+  >("all");
+  const [selectedUsername, setSelectedUsername] = useState(targetUsername);
   const [activeRoomId, setActiveRoomId] = useState(chatRooms[0]?.id || "");
-  const [mobileShowChat, setMobileShowChat] = useState(false);
+  const [mobileShowChat, setMobileShowChat] = useState(Boolean(targetUsername));
   const [message, setMessage] = useState("");
   const [attachedSlug, setAttachedSlug] = useState("");
 
+  // Merge optional ?to=<username> contact if author isn't already in friends directory
+  const allContacts = useMemo(() => {
+    if (!targetUsername) return friends;
+    const exists = friends.some(
+      (f) => f.username.toLowerCase() === targetUsername.toLowerCase()
+    );
+    if (exists) return friends;
+    const extra: FriendContact = {
+      id: `dm-${targetUsername}`,
+      username: targetUsername,
+      fullName: `@${targetUsername}`,
+      avatar: targetUsername.slice(0, 2).toUpperCase(),
+      city: "O‘zbekiston",
+      roleTag: "traveler",
+      isOnline: false,
+      lastSeen: "SAYR a’zosi",
+      roomId: `dm-${targetUsername}`,
+    };
+    return [extra, ...friends];
+  }, [friends, targetUsername]);
+
+  const activeThreadRoomIds = useMemo(
+    () => new Set(chatMessages.map((m) => m.roomId)),
+    [chatMessages]
+  );
+
+  // Instagram-style algorithmic ranking for Friends Search + Follow ("Padpiska")
+  const visibleFriends = useMemo(() => {
+    const ranked = rankFriendsForUser(allContacts, {
+      query: friendQuery,
+      followingUsernames,
+      homeCity: currentUser?.homeCity,
+      activeThreadRoomIds,
+    });
+    return ranked.filter((f) => {
+      if (friendFilter === "online") return f.isOnline;
+      if (friendFilter === "following")
+        return followingUsernames.includes(f.username);
+      if (friendFilter === "organizer") return f.roleTag === "organizer";
+      return true;
+    });
+  }, [
+    allContacts,
+    friendQuery,
+    followingUsernames,
+    currentUser?.homeCity,
+    activeThreadRoomIds,
+    friendFilter,
+  ]);
+
   const activeFriend =
-    friends.find((f) => f.id === activeFriendId) ?? friends[0];
+    allContacts.find(
+      (f) =>
+        selectedUsername &&
+        f.username.toLowerCase() === selectedUsername.toLowerCase()
+    ) ??
+    visibleFriends[0] ??
+    allContacts[0];
+
   const activeRoom =
     chatRooms.find((r) => r.id === activeRoomId) ?? chatRooms[0];
 
@@ -47,6 +120,15 @@ export default function ChatPage() {
   const threadMessages = chatMessages.filter(
     (m) => m.roomId === currentThreadId
   );
+
+  const handleFollowToggle = (username: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    if (role === "guest") {
+      router.push("/auth");
+      return;
+    }
+    toggleFollowUser(username);
+  };
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,7 +157,7 @@ export default function ChatPage() {
       </div>
 
       <div className="hava-card grid w-full overflow-hidden rounded-[26px] md:grid-cols-12 min-h-[68vh]">
-        {/* Left Friends & Groups Sidebar */}
+        {/* Left Friends Search & Groups Sidebar */}
         <div
           className={cn(
             "md:col-span-4 min-w-0 border-r border-[var(--hava-border)] p-3 space-y-3",
@@ -113,60 +195,140 @@ export default function ChatPage() {
           </div>
 
           {chatScope === "friends" ? (
-            <div className="space-y-1.5">
-              {friends.map((friend) => {
-                const active = friend.id === activeFriend?.id;
-                const lastMsg = chatMessages
-                  .filter((m) => m.roomId === friend.roomId)
-                  .slice(-1)[0];
-                return (
+            <div className="space-y-2.5">
+              {/* Algorithmic Search Input */}
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
+                <input
+                  type="search"
+                  value={friendQuery}
+                  onChange={(e) => setFriendQuery(e.target.value)}
+                  placeholder="Ism, @username yoki shahar..."
+                  className="w-full rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] pl-8 pr-3 py-2 text-xs outline-none focus:border-[var(--hava-ice)]"
+                />
+              </div>
+
+              {/* Filter Chips */}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-[11px] font-semibold">
+                {(
+                  [
+                    { id: "all", label: "Barchasi" },
+                    { id: "online", label: "Onlayn" },
+                    { id: "following", label: "Obunalar" },
+                    { id: "organizer", label: "Tourchilar" },
+                  ] as const
+                ).map((chip) => (
                   <button
-                    key={friend.id}
+                    key={chip.id}
                     type="button"
-                    onClick={() => {
-                      setActiveFriendId(friend.id);
-                      setMobileShowChat(true);
-                    }}
+                    onClick={() => setFriendFilter(chip.id)}
                     className={cn(
-                      "w-full flex items-center gap-3 rounded-2xl p-2.5 text-left transition border",
-                      active
-                        ? "bg-[var(--hava-ice-soft)] border-[var(--hava-ice)]/30"
-                        : "border-transparent hover:bg-[var(--hava-bg)]"
+                      "shrink-0 rounded-full px-2.5 py-1 border transition",
+                      friendFilter === chip.id
+                        ? "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                        : "border-[var(--hava-border)] opacity-70 hover:opacity-100"
                     )}
                   >
-                    <div className="relative shrink-0">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0c1b2a] text-xs font-bold text-white">
-                        {friend.avatar}
-                      </span>
-                      <span
-                        title={friend.lastSeen}
-                        className={cn(
-                          "absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-[var(--hava-surface)]",
-                          friend.isOnline ? "bg-emerald-500" : "bg-slate-400"
-                        )}
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-xs sm:text-sm font-bold truncate">
-                          {friend.fullName}
-                        </span>
-                        {friend.roleTag === "organizer" && (
-                          <span className="shrink-0 rounded-full bg-[#b8862d]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#b8862d] dark:text-[#dfb15b]">
-                            Tourchi
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] opacity-65 truncate">
-                        {lastMsg
-                          ? lastMsg.body
-                          : `${friend.city} • ${friend.lastSeen}`}
-                      </p>
-                    </div>
+                    {chip.label}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+
+              <div className="space-y-1.5 max-h-[46vh] overflow-y-auto no-scrollbar">
+                {visibleFriends.length === 0 ? (
+                  <p className="py-6 text-center text-xs opacity-60">
+                    Foydalanuvchi topilmadi
+                  </p>
+                ) : (
+                  visibleFriends.map((friend) => {
+                    const active = friend.username === activeFriend?.username;
+                    const isFollowing = followingUsernames.includes(
+                      friend.username
+                    );
+                    const lastMsg = chatMessages
+                      .filter((m) => m.roomId === friend.roomId)
+                      .slice(-1)[0];
+                    return (
+                      <div
+                        key={friend.id}
+                        onClick={() => {
+                          setSelectedUsername(friend.username);
+                          setMobileShowChat(true);
+                        }}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            setSelectedUsername(friend.username);
+                            setMobileShowChat(true);
+                          }
+                        }}
+                        className={cn(
+                          "w-full flex items-center gap-2.5 rounded-2xl p-2.5 text-left transition border cursor-pointer",
+                          active
+                            ? "bg-[var(--hava-ice-soft)] border-[var(--hava-ice)]/30"
+                            : "border-transparent hover:bg-[var(--hava-bg)]"
+                        )}
+                      >
+                        <div className="relative shrink-0">
+                          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0c1b2a] text-xs font-bold text-white">
+                            {friend.avatar}
+                          </span>
+                          <span
+                            title={friend.lastSeen}
+                            className={cn(
+                              "absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-[var(--hava-surface)]",
+                              friend.isOnline ? "bg-emerald-500" : "bg-slate-400"
+                            )}
+                          />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold truncate">
+                              {friend.fullName}
+                            </span>
+                            {friend.roleTag === "organizer" && (
+                              <span className="shrink-0 rounded-full bg-[#b8862d]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#b8862d] dark:text-[#dfb15b]">
+                                Tourchi
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] opacity-65 truncate">
+                            {lastMsg
+                              ? lastMsg.body
+                              : `@${friend.username} • ${friend.city}`}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => handleFollowToggle(friend.username, e)}
+                          title={isFollowing ? "Obunadasiz" : "Obuna bo'lish"}
+                          className={cn(
+                            "shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold border transition inline-flex items-center gap-1",
+                            isFollowing
+                              ? "border-[var(--hava-border)] bg-[var(--hava-bg)] opacity-80"
+                              : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                          )}
+                        >
+                          {isFollowing ? (
+                            <>
+                              <UserCheck className="h-3 w-3 text-emerald-500" />
+                              Obuna
+                            </>
+                          ) : (
+                            <>
+                              <UserPlus className="h-3 w-3" />
+                              Qo‘shish
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
           ) : (
             <div className="space-y-1.5">
@@ -268,7 +430,7 @@ export default function ChatPage() {
                         {activeFriend.lastSeen}
                       </span>
                       <span className="opacity-45">•</span>
-                      <span className="opacity-65">{activeFriend.city}</span>
+                      <span className="opacity-65">@{activeFriend.username}</span>
                     </div>
                   </div>
                 </>
@@ -287,30 +449,54 @@ export default function ChatPage() {
               )}
             </div>
 
-            {/* Voice & Video Preview Badge (Text chat active now; Audio/Video next phase) */}
-            <div
-              title="Ovozli va video qo‘ng‘iroq keyingi bosqichda qo‘shiladi"
-              className="flex items-center gap-1.5 shrink-0"
-            >
-              <button
-                type="button"
-                disabled
-                aria-label="Ovozli qo'ng'iroq tez kunda"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--hava-border)] opacity-45 cursor-not-allowed"
+            <div className="flex items-center gap-1.5 shrink-0">
+              {chatScope === "friends" && activeFriend && (
+                <button
+                  type="button"
+                  onClick={() => handleFollowToggle(activeFriend.username)}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 text-[11px] font-bold border transition inline-flex items-center gap-1",
+                    followingUsernames.includes(activeFriend.username)
+                      ? "border-[var(--hava-border)] bg-[var(--hava-bg)]"
+                      : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                  )}
+                >
+                  {followingUsernames.includes(activeFriend.username) ? (
+                    <>
+                      <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
+                      Obunadasiz
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus className="h-3.5 w-3.5" />
+                      Obuna
+                    </>
+                  )}
+                </button>
+              )}
+
+              {/* Voice & Video Preview Icons */}
+              <div
+                title="Ovozli va video qo‘ng‘iroq keyingi bosqichda qo‘shiladi"
+                className="hidden sm:flex items-center gap-1"
               >
-                <Phone className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled
-                aria-label="Video qo'ng'iroq tez kunda"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--hava-border)] opacity-45 cursor-not-allowed"
-              >
-                <Video className="h-3.5 w-3.5" />
-              </button>
-              <span className="hidden sm:inline rounded-full bg-[var(--hava-bg)] px-2.5 py-1 text-[10px] font-semibold opacity-65">
-                Ovoz/Video tez kunda
-              </span>
+                <button
+                  type="button"
+                  disabled
+                  aria-label="Ovozli qo'ng'iroq tez kunda"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--hava-border)] opacity-40 cursor-not-allowed"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled
+                  aria-label="Video qo'ng'iroq tez kunda"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--hava-border)] opacity-40 cursor-not-allowed"
+                >
+                  <Video className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
@@ -427,5 +613,15 @@ export default function ChatPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense
+      fallback={<div className="p-10 text-center text-xs opacity-65">Yuklanmoqda...</div>}
+    >
+      <ChatContent />
+    </Suspense>
   );
 }

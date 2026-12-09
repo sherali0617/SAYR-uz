@@ -32,6 +32,7 @@ export default function HomePage() {
   const { t, locale, pick } = useLanguage();
   const {
     role,
+    currentUser,
     destinations,
     dailyPickId,
     posts,
@@ -40,8 +41,10 @@ export default function HomePage() {
     comments,
     likedPostIds,
     savedDestinationIds,
+    followingUsernames,
     toggleLikePost,
     toggleSaveDestination,
+    toggleFollowUser,
     addComment,
   } = useAppState();
 
@@ -385,32 +388,67 @@ export default function HomePage() {
                   key={post.id}
                   className="hava-card overflow-hidden rounded-[24px] flex flex-col"
                 >
-                  {/* Author Header */}
-                  <div className="flex items-center justify-between px-4 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-500 text-xs font-bold text-white">
+                  {/* Author Header + Follow & Direct Message */}
+                  <div className="flex items-center justify-between gap-2 px-4 py-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0c1b2a] text-xs font-bold text-white">
                         {post.authorAvatar}
                       </span>
-                      <div className="leading-tight">
-                        <div className="text-xs font-bold">
-                          @{post.authorUsername}
+                      <div className="leading-tight min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-bold truncate">
+                            @{post.authorUsername}
+                          </span>
+                          {currentUser?.username !== post.authorUsername && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (role === "guest") {
+                                  router.push("/auth");
+                                  return;
+                                }
+                                toggleFollowUser(post.authorUsername);
+                              }}
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-[10px] font-bold transition",
+                                followingUsernames.includes(post.authorUsername)
+                                  ? "bg-[var(--hava-bg)] opacity-70"
+                                  : "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]"
+                              )}
+                            >
+                              {followingUsernames.includes(post.authorUsername)
+                                ? "Obuna ✓"
+                                : "+ Obuna"}
+                            </button>
+                          )}
                         </div>
                         {linkedDest && (
                           <Link
                             href={`/destinations/${linkedDest.slug}`}
-                            className="text-[11px] text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-0.5"
+                            className="text-[11px] text-[var(--hava-ice)] hover:underline flex items-center gap-0.5 truncate"
                           >
-                            <MapPin className="h-3 w-3" />
-                            {pick(linkedDest.name)}
+                            <MapPin className="h-3 w-3 shrink-0" />
+                            <span className="truncate">{pick(linkedDest.name)}</span>
                           </Link>
                         )}
                       </div>
                     </div>
-                    {linkedDest && (
-                      <span className="font-num rounded-full bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-600 dark:text-sky-300">
-                        {linkedDest.winterTempC}°C
-                      </span>
-                    )}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {currentUser?.username !== post.authorUsername && (
+                        <Link
+                          href={`/chat?to=${encodeURIComponent(post.authorUsername)}`}
+                          title="Xabar yozish"
+                          className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--hava-bg)] hover:bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] transition"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                        </Link>
+                      )}
+                      {linkedDest && (
+                        <span className="font-num rounded-full bg-[var(--hava-ice-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--hava-ice)]">
+                          {linkedDest.winterTempC}°C
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Image */}
