@@ -1,12 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
   Compass,
   Film,
+  Heart,
   Home,
   MessageCircle,
   Moon,
@@ -17,6 +18,7 @@ import {
   Snowflake,
   Sun,
   User,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -40,6 +42,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     role,
     currentUser,
     onlineCount,
+    notifications,
+    unreadNotificationsCount,
+    markAllNotificationsRead,
+    markNotificationRead,
     snowEnabled,
     setSnowEnabled,
     themeMode,
@@ -47,6 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     safetyAlert,
     clearSafetyAlert,
   } = useAppState();
+  const [notifOpen, setNotifOpen] = useState(false);
 
   // Instagram-exact 5 mobile bottom tabs: 1-Home, 2-Qidiruv, 3-Joylash (+), 4-Reels, 5-Profil
   const mainTabs = [
@@ -125,16 +132,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          {/* Right Controls Cluster */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Theme Pill Switch */}
+          {/* Right Controls Cluster (Zero-overflow on 360px mobile + Instagram Heart & Messenger) */}
+          <div className="flex items-center gap-1 sm:gap-2">
+            {/* Desktop/Tablet Theme Pill Switch */}
             <button
               type="button"
               onClick={() =>
                 setThemeMode(themeMode === "night" ? "day" : "night")
               }
               aria-label="Theme toggle"
-              className="relative flex h-7 w-[54px] items-center rounded-full bg-white/15 p-0.5 transition hover:bg-white/20"
+              className="hidden sm:flex relative h-7 w-[54px] items-center rounded-full bg-white/15 p-0.5 transition hover:bg-white/20"
             >
               <span
                 className={cn(
@@ -148,6 +155,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Sun className="h-3.5 w-3.5 text-amber-500" />
                 )}
               </span>
+            </button>
+
+            {/* Mobile Compact 32px Theme Icon */}
+            <button
+              type="button"
+              onClick={() =>
+                setThemeMode(themeMode === "night" ? "day" : "night")
+              }
+              aria-label="Theme toggle"
+              className="sm:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white"
+            >
+              {themeMode === "night" ? (
+                <Moon className="h-3.5 w-3.5 text-[#95cde9]" />
+              ) : (
+                <Sun className="h-3.5 w-3.5 text-amber-400" />
+              )}
             </button>
 
             {/* 6-sided Snow Toggle */}
@@ -188,22 +211,134 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={cycleLocale}
-              className="sm:hidden shrink-0 whitespace-nowrap rounded-full bg-sky-500 px-2.5 py-1 text-[11px] font-bold text-white"
+              className="sm:hidden flex h-8 items-center shrink-0 whitespace-nowrap rounded-full bg-[#246a8f] px-2 text-[10px] font-bold text-white"
             >
-              {locale.toUpperCase()} ⇄
+              {locale.toUpperCase()}
             </button>
 
             <MusicCapsule />
 
-            {/* Mobile Quick Tours Button */}
-            <Link
-              href="/tours"
-              aria-label={t.nav.tours}
-              title={t.nav.tours}
-              className="md:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#95cde9]"
-            >
-              <Compass className="h-4 w-4" />
-            </Link>
+            {/* INSTAGRAM TOP-RIGHT HEART (Activity Notifications: Likes, Follows, Comments, Invites) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((prev) => !prev)}
+                aria-label="Bildirishnomalar"
+                title="Bildirishnomalar"
+                className={cn(
+                  "relative flex h-8 w-8 items-center justify-center rounded-full border border-white/20 transition",
+                  notifOpen
+                    ? "bg-rose-500 text-white border-rose-400"
+                    : "bg-white/10 text-white hover:bg-white/15"
+                )}
+              >
+                <Heart
+                  className={cn(
+                    "h-4 w-4",
+                    unreadNotificationsCount > 0 && !notifOpen && "text-rose-400"
+                  )}
+                />
+                {unreadNotificationsCount > 0 && (
+                  <span className="font-num absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-extrabold text-white ring-2 ring-[#0c1b2a]">
+                    {unreadNotificationsCount > 9 ? "9+" : unreadNotificationsCount}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <>
+                  <div
+                    onClick={() => setNotifOpen(false)}
+                    className="fixed inset-0 z-40"
+                    aria-hidden="true"
+                  />
+                  <div className="fixed sm:absolute right-2.5 sm:right-0 top-16 sm:top-11 z-50 w-[min(92vw,340px)] rounded-[24px] border border-[var(--hava-border)] bg-[var(--hava-surface)] text-[var(--hava-text)] shadow-2xl overflow-hidden">
+                    <div className="flex items-center justify-between border-b border-[var(--hava-border)] px-4 py-3">
+                      <span className="text-xs font-bold flex items-center gap-1.5">
+                        <Heart className="h-3.5 w-3.5 text-rose-500 fill-rose-500" />
+                        Bildirishnomalar
+                      </span>
+                      {unreadNotificationsCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllNotificationsRead}
+                          className="text-[11px] font-bold text-[var(--hava-ice)] hover:underline"
+                        >
+                          Hammasini o‘qildi
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-72 overflow-y-auto divide-y divide-[var(--hava-border)]">
+                      {notifications.length === 0 ? (
+                        <div className="p-6 text-center text-xs opacity-60">
+                          Hozircha yangi bildirishnoma yo‘q
+                        </div>
+                      ) : (
+                        notifications.map((n) => (
+                          <Link
+                            key={n.id}
+                            href={n.href}
+                            onClick={() => {
+                              markNotificationRead(n.id);
+                              setNotifOpen(false);
+                            }}
+                            className={cn(
+                              "flex items-center gap-3 px-4 py-3 text-xs transition hover:bg-[var(--hava-bg)]",
+                              !n.read && "bg-[var(--hava-ice-soft)]/45"
+                            )}
+                          >
+                            <div className="relative shrink-0">
+                              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0c1b2a] text-[11px] font-bold text-white">
+                                {n.actorAvatar}
+                              </span>
+                              <span
+                                className={cn(
+                                  "absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full text-white ring-2 ring-[var(--hava-surface)]",
+                                  n.type === "like"
+                                    ? "bg-rose-500"
+                                    : n.type === "follow"
+                                    ? "bg-[var(--hava-ice)]"
+                                    : n.type === "invite"
+                                    ? "bg-emerald-500"
+                                    : n.type === "tour" || n.type === "booking"
+                                    ? "bg-[#b8862d]"
+                                    : "bg-sky-600"
+                                )}
+                              >
+                                {n.type === "like" ? (
+                                  <Heart className="h-2.5 w-2.5 fill-white" />
+                                ) : n.type === "follow" ? (
+                                  <UserPlus className="h-2.5 w-2.5" />
+                                ) : n.type === "tour" || n.type === "booking" ? (
+                                  <Compass className="h-2.5 w-2.5" />
+                                ) : (
+                                  <MessageCircle className="h-2.5 w-2.5" />
+                                )}
+                              </span>
+                            </div>
+
+                            <div className="min-w-0 flex-1 leading-snug">
+                              <span className="font-bold mr-1">
+                                @{n.actorUsername}
+                              </span>
+                              <span className="opacity-80">{n.text}</span>
+                              <div className="font-num text-[10px] opacity-55 mt-0.5">
+                                {n.createdAt}
+                              </div>
+                            </div>
+
+                            {!n.read && (
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--hava-ice)]" />
+                            )}
+                          </Link>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
 
             {/* Mobile Top-Right Messenger Button (Instagram DM placement + Online dot) */}
             <Link

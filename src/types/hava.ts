@@ -70,6 +70,18 @@ export interface FriendContact {
   roomId: string;
 }
 
+export interface ActivityNotification {
+  id: string;
+  type: "like" | "comment" | "follow" | "invite" | "tour" | "booking";
+  actorUsername: string;
+  actorAvatar: string;
+  targetUsername?: string;
+  text: string;
+  href: string;
+  createdAt: string;
+  read: boolean;
+}
+
 export interface ReelItem {
   id: string;
   authorId: string;

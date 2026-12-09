@@ -116,7 +116,7 @@ function ReelsContent() {
   );
 
   return (
-    <div className="relative mx-auto flex h-[calc(100vh-88px)] max-w-md flex-col items-center justify-center px-2 py-2">
+    <div className="relative mx-auto flex h-[calc(100dvh-154px)] md:h-[calc(100vh-90px)] max-w-md flex-col items-center justify-center px-2 py-1.5">
       {/* Top Floating Bar */}
       <div className="mb-2 flex w-full items-center justify-between px-2">
         <div>

@@ -18,14 +18,14 @@ export function MusicCapsule() {
         type="button"
         onClick={toggleMusic}
         title={musicPlaying ? t.controls.musicPause : t.controls.musicPlay}
-        className="flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 text-xs font-medium text-white transition hover:bg-white/20"
+        className="flex h-8 w-8 sm:w-auto items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/10 sm:px-2.5 text-xs font-medium text-white transition hover:bg-white/20"
       >
         {musicPlaying ? (
           <Pause className="h-3.5 w-3.5 text-amber-400" />
         ) : (
           <Music2 className="h-3.5 w-3.5 text-sky-300" />
         )}
-        <span className="flex items-end gap-0.5 h-3" aria-hidden="true">
+        <span className="hidden sm:flex items-end gap-0.5 h-3" aria-hidden="true">
           {[0.5, 1, 0.7].map((h, idx) => (
             <motion.span
               key={idx}

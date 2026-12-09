@@ -1,4 +1,5 @@
 import {
+  ActivityNotification,
   ChatMessage,
   ChatRoom,
   CommentItem,
@@ -844,6 +845,49 @@ export const DEMO_ADMIN: UserProfile = {
   role: "admin",
   followersCount: 9800,
 };
+
+export const INITIAL_NOTIFICATIONS: ActivityNotification[] = [
+  {
+    id: "notif-1",
+    type: "follow",
+    actorUsername: "madina_travels",
+    actorAvatar: "MA",
+    text: "sizga obuna bo‘ldi va sayohat lentangizni kuzatmoqda",
+    href: "/chat?to=madina_travels",
+    createdAt: "12 daq",
+    read: false,
+  },
+  {
+    id: "notif-2",
+    type: "like",
+    actorUsername: "alisher_uz",
+    actorAvatar: "AK",
+    text: "Tashkent City rasmingizga layk bosdi",
+    href: "/",
+    createdAt: "35 daq",
+    read: false,
+  },
+  {
+    id: "notif-3",
+    type: "invite",
+    actorUsername: "amirsoy_pro",
+    actorAvatar: "AP",
+    text: "sizni Amirsoy qishki guruh suhbatiga taklif qildi",
+    href: "/chat?to=amirsoy_pro",
+    createdAt: "1 soat",
+    read: false,
+  },
+  {
+    id: "notif-4",
+    type: "comment",
+    actorUsername: "jasur_alpine",
+    actorAvatar: "JB",
+    text: "izoh qoldirdi: \"Bugun yo‘l ochiq, qor zo‘r yog‘gan!\"",
+    href: "/reels",
+    createdAt: "3 soat",
+    read: true,
+  },
+];
 
 export const REGIONS_LIST = [
   { key: "tashkent_city", uz: "Toshkent shahri", ru: "город Ташкент", en: "Tashkent City" },

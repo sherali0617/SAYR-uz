@@ -16,6 +16,7 @@ import {
   INITIAL_COMMENTS,
   INITIAL_DESTINATIONS,
   INITIAL_FRIENDS,
+  INITIAL_NOTIFICATIONS,
   INITIAL_POSTS,
   INITIAL_REELS,
   INITIAL_REPORTS,
@@ -36,6 +37,7 @@ import {
   sanitizePlainText,
 } from "@/lib/security";
 import {
+  ActivityNotification,
   ChatMessage,
   ChatRoom,
   CommentItem,
@@ -66,6 +68,10 @@ interface AppStateContextValue {
   friends: FriendContact[];
   onlineCount: number;
   followingUsernames: string[];
+  notifications: ActivityNotification[];
+  unreadNotificationsCount: number;
+  markAllNotificationsRead: () => void;
+  markNotificationRead: (id: string) => void;
   savedDestinationIds: string[];
   visitedDestinationIds: string[];
   likedReelIds: string[];
@@ -245,6 +251,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [followingUsernames, setFollowingUsernames] = useState<string[]>([
     "alisher_uz",
   ]);
+  const [notifications, setNotifications] = useState<ActivityNotification[]>(
+    INITIAL_NOTIFICATIONS
+  );
   const [directoryProfiles, setDirectoryProfiles] = useState<FriendContact[]>(
     []
   );
@@ -778,6 +787,41 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setChatMessages((prev) =>
           prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
         );
+        const myKey = currentUser.username.toLowerCase();
+        if (
+          incoming.roomId.startsWith("dm:") &&
+          incoming.roomId.split(":").includes(myKey)
+        ) {
+          setNotifications((prev) => [
+            {
+              id: `notif-dm-${incoming.id}`,
+              type: "invite",
+              actorUsername: incoming.authorUsername,
+              actorAvatar: incoming.authorAvatar,
+              text: `sizga yozdi: "${incoming.body.slice(0, 46)}"`,
+              href: `/chat?to=${encodeURIComponent(incoming.authorUsername)}`,
+              createdAt: "Hozir",
+              read: false,
+            },
+            ...prev.slice(0, 29),
+          ]);
+        }
+      })
+      .on("broadcast", { event: "new_notification" }, ({ payload }) => {
+        const incoming = payload as ActivityNotification | undefined;
+        if (!incoming || !incoming.id) return;
+        if (
+          incoming.targetUsername &&
+          incoming.targetUsername.toLowerCase() !==
+            currentUser.username.toLowerCase()
+        ) {
+          return;
+        }
+        setNotifications((prev) =>
+          prev.some((n) => n.id === incoming.id)
+            ? prev
+            : [{ ...incoming, read: false }, ...prev.slice(0, 29)]
+        );
       })
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
@@ -824,6 +868,55 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         };
       });
   }, [directoryProfiles, onlineUsernames, currentUser]);
+
+  const unreadNotificationsCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
+
+  const markAllNotificationsRead = useCallback(() => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+  }, []);
+
+  const markNotificationRead = useCallback((id: string) => {
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+    );
+  }, []);
+
+  const emitSocialNotification = useCallback(
+    (
+      type: ActivityNotification["type"],
+      targetUsername: string | undefined,
+      text: string,
+      href: string
+    ) => {
+      if (!currentUser || !targetUsername) return;
+      if (targetUsername.toLowerCase() === currentUser.username.toLowerCase())
+        return;
+      const notif: ActivityNotification = {
+        id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type,
+        actorUsername: currentUser.username,
+        actorAvatar: currentUser.avatarUrl.startsWith("http")
+          ? currentUser.fullName.slice(0, 2).toUpperCase()
+          : currentUser.avatarUrl.slice(0, 2).toUpperCase(),
+        targetUsername,
+        text,
+        href,
+        createdAt: "Hozir",
+        read: false,
+      };
+      if (liveChatChannelRef.current) {
+        void liveChatChannelRef.current.send({
+          type: "broadcast",
+          event: "new_notification",
+          payload: notif,
+        });
+      }
+    },
+    [currentUser]
+  );
 
   const onlineCount = useMemo(
     () => friends.filter((f) => f.isOnline).length,
@@ -1109,6 +1202,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             .eq("following_username", clean)
         ).catch(() => undefined);
       } else {
+        emitSocialNotification(
+          "follow",
+          clean,
+          "sizga obuna bo‘ldi",
+          `/chat?to=${encodeURIComponent(currentUser.username)}`
+        );
         void Promise.resolve(
           supabase.from("follows").upsert({
             follower_id: currentUser.id,
@@ -1116,6 +1215,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           })
         ).catch(() => undefined);
       }
+    } else if (!isFollowing) {
+      emitSocialNotification(
+        "follow",
+        clean,
+        "sizga obuna bo‘ldi",
+        `/chat?to=${encodeURIComponent(currentUser.username)}`
+      );
     }
     return true;
   };
@@ -1200,6 +1306,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           : r
       )
     );
+    if (!isLiked) {
+      const targetReel = rawReels.find((r) => r.id === reelId);
+      if (targetReel) {
+        emitSocialNotification(
+          "like",
+          targetReel.authorUsername,
+          "Reels videongizga layk bosdi",
+          `/reels?start=${reelId}`
+        );
+      }
+    }
     if (supabase && currentUser && isUuid(reelId)) {
       if (isLiked) {
         runDb(
@@ -1237,6 +1354,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           : p
       )
     );
+    if (!isLiked) {
+      const targetPost = rawPosts.find((p) => p.id === postId);
+      if (targetPost) {
+        emitSocialNotification(
+          "like",
+          targetPost.authorUsername,
+          "postingizga layk bosdi",
+          "/"
+        );
+      }
+    }
     if (supabase && currentUser && isUuid(postId)) {
       if (isLiked) {
         runDb(
@@ -1289,12 +1417,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
     setComments((prev) => [newComment, ...prev]);
     if (targetType === "reel") {
+      const targetReel = rawReels.find((r) => r.id === targetId);
+      if (targetReel) {
+        emitSocialNotification(
+          "comment",
+          targetReel.authorUsername,
+          `Reelsga izoh yozdi: "${cleanBody.slice(0, 40)}"`,
+          `/reels?start=${targetId}`
+        );
+      }
       setRawReels((prev) =>
         prev.map((r) =>
           r.id === targetId ? { ...r, commentsCount: r.commentsCount + 1 } : r
         )
       );
     } else if (targetType === "post") {
+      const targetPost = rawPosts.find((p) => p.id === targetId);
+      if (targetPost) {
+        emitSocialNotification(
+          "comment",
+          targetPost.authorUsername,
+          `postingizga izoh yozdi: "${cleanBody.slice(0, 40)}"`,
+          "/"
+        );
+      }
       setRawPosts((prev) =>
         prev.map((p) =>
           p.id === targetId
@@ -1754,6 +1900,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         friends,
         onlineCount,
         followingUsernames,
+        notifications,
+        unreadNotificationsCount,
+        markAllNotificationsRead,
+        markNotificationRead,
         savedDestinationIds,
         visitedDestinationIds,
         likedReelIds,
