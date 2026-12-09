@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, ShieldCheck, Sparkles, User } from "lucide-react";
+import { Loader2, Sparkles, User } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 
@@ -159,37 +159,26 @@ export default function AuthPage() {
         </div>
       </div>
 
-      {/* Demo Quick-Switch (only when testing without live Supabase account) */}
-      <div className="hava-card rounded-[24px] p-5 space-y-3 border-amber-400/35">
-        <div className="flex items-center gap-2 text-xs font-bold text-amber-500">
-          <Sparkles className="h-4 w-4" />
-          {t.auth.demoPanelTitle}
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
+      {/* Demo Quick-Switch ONLY when offline without Supabase (regular user only, never Admin) */}
+      {!supabaseConnected && (
+        <div className="hava-card rounded-[24px] p-5 space-y-3 border-amber-400/35">
+          <div className="flex items-center gap-2 text-xs font-bold text-amber-500">
+            <Sparkles className="h-4 w-4" />
+            {t.auth.demoPanelTitle}
+          </div>
           <button
             type="button"
             onClick={() => {
               loginAsDemo("user");
               router.push("/me");
             }}
-            className="flex items-center justify-center gap-2 rounded-2xl border border-[var(--hava-border)] px-3 py-2.5 text-xs font-semibold hover:bg-sky-500/10"
+            className="w-full flex items-center justify-center gap-2 rounded-2xl border border-[var(--hava-border)] px-3 py-2.5 text-xs font-semibold hover:bg-sky-500/10"
           >
             <User className="h-4 w-4 text-sky-500" />
             {t.auth.demoUserBtn}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              loginAsDemo("admin");
-              router.push("/admin");
-            }}
-            className="flex items-center justify-center gap-2 rounded-2xl border border-amber-400/40 px-3 py-2.5 text-xs font-semibold text-amber-600 dark:text-amber-300 hover:bg-amber-400/10"
-          >
-            <ShieldCheck className="h-4 w-4" />
-            {t.auth.demoAdminBtn}
-          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 }

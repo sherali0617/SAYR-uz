@@ -10,7 +10,6 @@ import React, {
   useState,
 } from "react";
 import {
-  DEMO_ADMIN,
   DEMO_USER,
   INITIAL_CHAT_MESSAGES,
   INITIAL_CHAT_ROOMS,
@@ -452,9 +451,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           if (savedRole === "user") {
             setRole("user");
             setCurrentUser(DEMO_USER);
-          } else if (savedRole === "admin") {
-            setRole("admin");
-            setCurrentUser(DEMO_ADMIN);
           }
         }
         const savedTheme = localStorage.getItem("hava_theme") as
@@ -480,10 +476,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   }, [themeMode]);
 
   const loginAsDemo = (targetRole: "user" | "admin") => {
-    setRole(targetRole);
-    setCurrentUser(targetRole === "admin" ? DEMO_ADMIN : DEMO_USER);
+    if (supabaseConnected) return;
+    const safeRole = targetRole === "admin" ? "user" : targetRole;
+    setRole(safeRole);
+    setCurrentUser(DEMO_USER);
     try {
-      localStorage.setItem("hava_demo_role", targetRole);
+      localStorage.setItem("hava_demo_role", safeRole);
     } catch {
       // ignore
     }
@@ -529,21 +527,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       });
       if (error) return { ok: false, error: error.message };
       if (data.user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", data.user.id)
-          .maybeSingle();
-        setRole("user");
+        const [{ data: profile }, { data: adminRow }] = await Promise.all([
+          supabase.from("profiles").select("*").eq("id", data.user.id).maybeSingle(),
+          supabase
+            .from("admin_roles")
+            .select("role")
+            .eq("user_id", data.user.id)
+            .maybeSingle(),
+        ]);
+        const isAdm = Boolean(adminRow);
+        setRole(isAdm ? "admin" : "user");
         setCurrentUser({
           id: data.user.id,
           username: profile?.username || email.split("@")[0],
           fullName: profile?.full_name || email.split("@")[0],
-          avatarUrl: profile?.avatar_url || "H",
+          avatarUrl: profile?.avatar_url || "S",
           bio: DEMO_USER.bio,
           homeCity: profile?.home_city || "Toshkent",
           travelNote: profile?.travel_note || "",
-          role: "user",
+          role: isAdm ? "admin" : "user",
           followersCount: profile?.followers_count ?? 0,
         });
       }

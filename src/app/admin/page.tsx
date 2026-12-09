@@ -49,10 +49,10 @@ export default function AdminDashboardPage() {
           </h1>
           <p className="text-sm opacity-75">{t.admin.deniedDesc}</p>
           <Link
-            href="/auth"
-            className="inline-flex rounded-full bg-amber-400 px-6 py-2.5 text-xs font-bold text-slate-950"
+            href="/"
+            className="inline-flex rounded-full bg-[#0e1e2e] px-6 py-2.5 text-xs font-bold text-white"
           >
-            {t.auth.demoAdminBtn}
+            {t.nav.home}
           </Link>
         </div>
       </div>
