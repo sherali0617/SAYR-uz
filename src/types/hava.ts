@@ -72,6 +72,7 @@ export interface ReelItem {
   likesCount: number;
   commentsCount: number;
   createdAt: string;
+  createdAtMs?: number;
   accentGradient: string;
 }
 
@@ -85,12 +86,36 @@ export interface PostItem {
   imageUrl: string;
   caption: LocalizedText;
   likesCount: number;
+  commentsCount?: number;
   createdAt: string;
+  createdAtMs?: number;
+}
+
+export interface TourItem {
+  id: string;
+  organizerId: string;
+  organizerName: string;
+  organizerUsername: string;
+  organizerPhone: string;
+  destinationSlug: string;
+  title: LocalizedText;
+  description: LocalizedText;
+  priceUzs: number;
+  departureCity: string;
+  departureDate: string;
+  durationLabel: LocalizedText;
+  seatsTotal: number;
+  seatsLeft: number;
+  includes: LocalizedText;
+  coverImage: string;
+  isPromoted: boolean;
+  promotedLabel?: string;
+  createdAtMs?: number;
 }
 
 export interface CommentItem {
   id: string;
-  targetType: "destination" | "reel" | "post";
+  targetType: "destination" | "reel" | "post" | "tour";
   targetId: string;
   authorName: string;
   authorUsername: string;
@@ -118,16 +143,9 @@ export interface ChatMessage {
   createdAt: string;
 }
 
-export interface TravelCollection {
-  id: string;
-  title: string;
-  destinationIds: string[];
-  createdAt: string;
-}
-
 export interface ReportItem {
   id: string;
-  targetType: "reel" | "post" | "comment";
+  targetType: "reel" | "post" | "comment" | "tour";
   targetId: string;
   targetPreview: string;
   reporterUsername: string;

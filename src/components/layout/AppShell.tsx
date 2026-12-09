@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
+  Compass,
+  Film,
   Home,
   MessageCircle,
   Moon,
@@ -32,6 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { locale, setLocale, t } = useLanguage();
   const {
+    supabaseConnected,
     role,
     currentUser,
     snowEnabled,
@@ -40,11 +43,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setThemeMode,
   } = useAppState();
 
-  // Exact 4 main tabs requested: 1-Home, 2-Qidiruv, 3-Suhbatlar, 4-Profil
+  // Exact 5 main mobile tabs: 1-Home, 2-Qidiruv, 3-Reels, 4-Sayohatlar, 5-Profil
   const mainTabs = [
     { href: "/", label: t.nav.home, icon: Home },
     { href: "/explore", label: t.nav.explore, icon: Search },
-    { href: "/chat", label: t.nav.chat, icon: MessageCircle },
+    { href: "/reels", label: t.nav.reels, icon: Film },
+    { href: "/tours", label: t.nav.tours, icon: Compass },
     { href: "/me", label: t.nav.profile, icon: User },
   ];
 
@@ -67,7 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <AuroraBackdrop />
       <WinterSnowCanvas />
 
-      {/* FLOATING PILL TOP HEADER (Desktop + Mobile, HosilBozori style) */}
+      {/* FLOATING PILL TOP HEADER */}
       <header className="sticky top-0 z-40 px-2.5 pt-3 sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-full bg-[#0e1e2e]/95 px-3.5 py-2 sm:px-5 sm:py-2.5 text-white shadow-xl shadow-slate-950/15 backdrop-blur-xl border border-white/10">
           {/* Left: Brand Logo */}
@@ -80,8 +84,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
 
-          {/* Center-Left Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium">
+          {/* Center Desktop Nav Links */}
+          <nav className="hidden lg:flex items-center gap-5 text-sm font-medium">
             {mainTabs.map((item) => {
               const active =
                 item.href === "/"
@@ -103,15 +107,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               );
             })}
             <Link
-              href="/reels"
+              href="/chat"
               className={cn(
                 "transition-colors",
-                pathname.startsWith("/reels")
+                pathname.startsWith("/chat")
                   ? "text-sky-400 font-semibold"
                   : "text-white/75 hover:text-white"
               )}
             >
-              {t.nav.reels}
+              {t.nav.chat}
             </Link>
             <Link
               href="/map"
@@ -128,7 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Right Controls Cluster */}
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Theme Pill Switch (Day/Night like HosilBozori) */}
+            {/* Theme Pill Switch */}
             <button
               type="button"
               onClick={() =>
@@ -196,6 +200,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <MusicCapsule />
 
+            {/* Mobile Quick Chat Button */}
+            <Link
+              href="/chat"
+              aria-label={t.nav.chat}
+              className="lg:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-sky-300"
+            >
+              <MessageCircle className="h-4 w-4" />
+            </Link>
+
             {role === "admin" && (
               <Link
                 href="/admin"
@@ -217,16 +230,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
 
-            {/* Mobile Circular Login/Profile Icon */}
-            <Link
-              href={role === "guest" ? "/auth" : "/me"}
-              aria-label={t.nav.profile}
-              className="sm:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white"
-            >
-              <User className="h-4 w-4" />
-            </Link>
-
-            {/* Desktop Primary White CTA Pill with dark circle arrow */}
+            {/* Desktop Primary White CTA Pill */}
             <Link
               href="/create"
               className="hidden md:inline-flex items-center gap-2 rounded-full bg-white pl-4 pr-1 py-1 text-xs font-bold text-slate-950 shadow hover:bg-sky-50 transition"
@@ -255,6 +259,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>
                   HA<span className="text-sky-400">VA</span>
                 </span>
+                <span className="ml-2 rounded-full border border-white/15 px-2.5 py-0.5 text-[10px] font-medium text-sky-300">
+                  {supabaseConnected
+                    ? t.controls.liveDbBadge
+                    : t.controls.demoBadge}
+                </span>
               </div>
               <p className="text-xs text-white/65 max-w-sm">{t.footer.note}</p>
             </div>
@@ -268,8 +277,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {item.label}
                 </Link>
               ))}
-              <Link href="/reels" className="hover:text-sky-400">
-                {t.nav.reels}
+              <Link href="/chat" className="hover:text-sky-400">
+                {t.nav.chat}
               </Link>
               <Link href="/map" className="hover:text-sky-400">
                 {t.nav.map}
@@ -283,9 +292,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </footer>
       )}
 
-      {/* MOBILE CURVED-NOTCH FLOATING 4-TAB BOTTOM NAVIGATION (HosilBozori signature!) */}
+      {/* MOBILE CURVED-NOTCH FLOATING 5-TAB BOTTOM NAVIGATION (Home, Qidiruv, Reels, Sayohatlar, Profil) */}
       <nav className="md:hidden fixed bottom-2.5 inset-x-3 z-40 mx-auto max-w-md h-[68px]">
-        {/* Animated Concave Notch Background Layer */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 flex overflow-hidden rounded-[26px] drop-shadow-[0_10px_28px_rgba(10,25,45,0.22)]"
@@ -293,17 +301,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div
             className="h-full transition-all duration-300 ease-out"
             style={{
-              width: `calc(${activeTabIdx * 25 + 12.5}% - 44px)`,
+              width: `calc(${activeTabIdx * 20 + 10}% - 40px)`,
               backgroundColor: "var(--hava-surface)",
             }}
           />
           <svg
-            viewBox="0 0 88 68"
-            className="h-full w-[88px] shrink-0"
+            viewBox="0 0 80 68"
+            className="h-full w-[80px] shrink-0"
             preserveAspectRatio="none"
           >
             <path
-              d="M0,0 L12,0 C22,0 24,33 44,33 C64,33 66,0 76,0 L88,0 L88,68 L0,68 Z"
+              d="M0,0 L10,0 C19,0 21,33 40,33 C59,33 61,0 70,0 L80,0 L80,68 L0,68 Z"
               fill="var(--hava-surface)"
             />
           </svg>
@@ -318,7 +326,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           aria-hidden="true"
           className="pointer-events-none absolute -top-5 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-lg shadow-sky-500/40 transition-all duration-300 ease-out"
           style={{
-            left: `calc(${activeTabIdx * 25 + 12.5}% - 24px)`,
+            left: `calc(${activeTabIdx * 20 + 10}% - 24px)`,
           }}
         >
           {React.createElement(mainTabs[activeTabIdx].icon, {
@@ -326,8 +334,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </div>
 
-        {/* 4 Interactive Tab Hit Areas */}
-        <div className="relative z-10 grid h-full grid-cols-4 items-end pb-2">
+        {/* 5 Equal Interactive Tab Hit Areas */}
+        <div className="relative z-10 grid h-full grid-cols-5 items-end pb-2">
           {mainTabs.map((item, idx) => {
             const Icon = item.icon;
             const active = idx === activeTabIdx;
@@ -342,7 +350,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 )}
                 <span
                   className={cn(
-                    "text-[11px] font-semibold transition-colors",
+                    "text-[10px] font-semibold transition-colors truncate max-w-full px-0.5",
                     active ? "text-sky-600 dark:text-sky-400" : "opacity-65"
                   )}
                 >

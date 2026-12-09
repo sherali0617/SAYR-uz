@@ -3,9 +3,10 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, Film, Image as ImageIcon, UploadCloud } from "lucide-react";
+import { CheckCircle2, Film, Image as ImageIcon, Loader2, UploadCloud } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
+import { uploadMediaToSupabase } from "@/lib/supabase/storage";
 import { cn } from "@/lib/utils";
 
 const MAX_BYTES = 50 * 1024 * 1024; // 50MB
@@ -16,27 +17,32 @@ function CreateContent() {
   const initialMode = searchParams.get("mode") === "reel" ? "reel" : "post";
 
   const { t, pick } = useLanguage();
-  const { role, destinations, addUserPost, addUserReel } = useAppState();
+  const { role, currentUser, destinations, addUserPost, addUserReel } =
+    useAppState();
 
   const [mode, setMode] = useState<"post" | "reel">(initialMode);
   const [destinationSlug, setDestinationSlug] = useState(
     destinations[0]?.slug || ""
   );
   const [caption, setCaption] = useState("");
-  const [previewUrl, setPreviewUrl] = useState<string>("/images/amirsoy-winter.jpg");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string>(
+    "/images/tashkent-city-winter.jpg"
+  );
   const [isVideo, setIsVideo] = useState(false);
   const [error, setError] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [done, setDone] = useState(false);
 
-  if (role === "guest") {
+  if (role === "guest" || !currentUser) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16">
-        <div className="frost-glass rounded-3xl p-8 text-center space-y-4">
-          <h1 className="font-display text-2xl font-bold">{t.create.title}</h1>
+        <div className="hava-card rounded-[28px] p-8 text-center space-y-4">
+          <h1 className="text-2xl font-bold">{t.create.title}</h1>
           <p className="text-sm opacity-75">{t.profile.guestDesc}</p>
           <Link
             href="/auth"
-            className="inline-flex rounded-full bg-amber-400 px-6 py-2.5 text-xs font-bold text-slate-950"
+            className="inline-flex rounded-full bg-[#0e1e2e] px-6 py-2.5 text-xs font-bold text-white"
           >
             {t.profile.goLogin}
           </Link>
@@ -63,29 +69,51 @@ function CreateContent() {
       return;
     }
 
+    setSelectedFile(file);
     setIsVideo(validVideo);
     setPreviewUrl(URL.createObjectURL(file));
+    if (validVideo) setMode("reel");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!caption.trim()) return;
+    if (!caption.trim() || uploading) return;
+    setError("");
+    setUploading(true);
+
+    let finalUrl = previewUrl;
+    if (selectedFile) {
+      const { url, error: uploadErr } = await uploadMediaToSupabase(
+        selectedFile,
+        currentUser.id,
+        mode === "reel" ? "reels" : "posts"
+      );
+      if (uploadErr || !url) {
+        setError(uploadErr || t.create.invalidFile);
+        setUploading(false);
+        return;
+      }
+      finalUrl = url;
+    }
+
     if (mode === "reel") {
-      addUserReel(destinationSlug, previewUrl, caption, isVideo);
+      await addUserReel(destinationSlug, finalUrl, caption, isVideo);
+      setUploading(false);
       setDone(true);
-      setTimeout(() => router.push("/reels"), 900);
+      setTimeout(() => router.push("/reels"), 800);
     } else {
-      addUserPost(destinationSlug, previewUrl, caption);
+      await addUserPost(destinationSlug, finalUrl, caption);
+      setUploading(false);
       setDone(true);
-      setTimeout(() => router.push("/me"), 900);
+      setTimeout(() => router.push("/me"), 800);
     }
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 space-y-6">
+    <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6 space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-extrabold">{t.create.title}</h1>
-        <p className="text-sm opacity-75 mt-1">{t.create.subtitle}</p>
+        <h1 className="text-2xl sm:text-3xl font-bold">{t.create.title}</h1>
+        <p className="text-xs sm:text-sm opacity-75 mt-1">{t.create.subtitle}</p>
       </div>
 
       <div className="flex gap-2">
@@ -93,10 +121,10 @@ function CreateContent() {
           type="button"
           onClick={() => setMode("post")}
           className={cn(
-            "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold",
+            "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold border",
             mode === "post"
-              ? "bg-sky-300 text-slate-950"
-              : "frost-glass opacity-75"
+              ? "bg-[#0e1e2e] text-white border-[#0e1e2e]"
+              : "hava-card opacity-75"
           )}
         >
           <ImageIcon className="h-4 w-4" />
@@ -106,10 +134,10 @@ function CreateContent() {
           type="button"
           onClick={() => setMode("reel")}
           className={cn(
-            "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold",
+            "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold border",
             mode === "reel"
-              ? "bg-amber-400 text-slate-950"
-              : "frost-glass opacity-75"
+              ? "bg-[#0e1e2e] text-white border-[#0e1e2e]"
+              : "hava-card opacity-75"
           )}
         >
           <Film className="h-4 w-4" />
@@ -119,11 +147,10 @@ function CreateContent() {
 
       <form
         onSubmit={handleSubmit}
-        className="frost-glass rounded-3xl p-6 space-y-5"
+        className="hava-card rounded-[26px] p-5 sm:p-6 space-y-5"
       >
-        {/* File Dropzone */}
-        <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-sky-300/35 bg-slate-950/30 p-6 text-center cursor-pointer hover:border-amber-400/60 transition">
-          <UploadCloud className="h-8 w-8 text-sky-300" />
+        <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-sky-500/40 bg-[var(--hava-bg)] p-6 text-center cursor-pointer hover:border-sky-500 transition">
+          <UploadCloud className="h-8 w-8 text-sky-500" />
           <span className="text-xs font-semibold">{t.create.selectMedia}</span>
           <input
             type="file"
@@ -134,15 +161,14 @@ function CreateContent() {
         </label>
 
         {error && (
-          <p className="rounded-xl bg-rose-500/20 px-3 py-2 text-xs text-rose-300">
+          <p className="rounded-xl bg-rose-500/15 px-3 py-2 text-xs text-rose-500 font-semibold">
             {error}
           </p>
         )}
 
-        {/* Live Preview */}
         <div
           className={cn(
-            "mx-auto overflow-hidden rounded-2xl border border-white/10",
+            "mx-auto overflow-hidden rounded-2xl border border-[var(--hava-border)]",
             mode === "reel" ? "aspect-[9/16] max-w-[220px]" : "h-52 w-full"
           )}
         >
@@ -189,11 +215,17 @@ function CreateContent() {
 
         <button
           type="submit"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-sky-300 to-amber-300 py-3 text-sm font-bold text-slate-950"
+          disabled={uploading}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0e1e2e] py-3 text-sm font-bold text-white disabled:opacity-60"
         >
-          {done ? (
+          {uploading ? (
             <>
-              <CheckCircle2 className="h-4 w-4" />
+              <Loader2 className="h-4 w-4 animate-spin" />
+              {t.create.uploading}
+            </>
+          ) : done ? (
+            <>
+              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
               {t.create.success}
             </>
           ) : (

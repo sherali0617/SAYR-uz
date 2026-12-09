@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -18,7 +19,17 @@ import {
   INITIAL_POSTS,
   INITIAL_REELS,
   INITIAL_REPORTS,
+  INITIAL_TOURS,
 } from "@/data/mockData";
+import {
+  rankPostsForUser,
+  rankReelsForUser,
+  rankTours,
+} from "@/lib/algorithm";
+import {
+  createSupabaseBrowserClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
 import {
   ChatMessage,
   ChatRoom,
@@ -27,17 +38,21 @@ import {
   PostItem,
   ReelItem,
   ReportItem,
+  TourItem,
   UserProfile,
   UserRole,
 } from "@/types/hava";
 
 interface AppStateContextValue {
+  supabaseConnected: boolean;
   role: UserRole;
   currentUser: UserProfile | null;
   destinations: Destination[];
   dailyPickId: string;
   reels: ReelItem[];
   posts: PostItem[];
+  tours: TourItem[];
+  bookedTourIds: string[];
   comments: CommentItem[];
   reports: ReportItem[];
   chatRooms: ChatRoom[];
@@ -53,17 +68,25 @@ interface AppStateContextValue {
   musicPlaying: boolean;
   musicVolume: number;
 
-  // Actions
+  // Auth Actions
   loginAsDemo: (role: "user" | "admin") => void;
-  loginWithForm: (email: string, fullName?: string, username?: string) => void;
-  logout: () => void;
+  loginWithForm: (
+    email: string,
+    password: string,
+    mode?: "login" | "signup",
+    fullName?: string,
+    username?: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  loginWithGoogle: () => Promise<void>;
+  logout: () => Promise<void>;
   updateProfile: (
     fullName: string,
     bioUz: string,
     homeCity: string,
     travelNote: string
-  ) => void;
+  ) => Promise<void>;
 
+  // Content & Engagement
   toggleSaveDestination: (destinationId: string) => boolean;
   toggleVisitedDestination: (destinationId: string) => boolean;
   toggleLikeReel: (reelId: string) => boolean;
@@ -75,16 +98,50 @@ interface AppStateContextValue {
   ) => boolean;
   sendChatMessage: (roomId: string, body: string, placeSlug?: string) => boolean;
   createCollection: (title: string) => void;
-  toggleDestinationInCollection: (collectionId: string, destinationId: string) => void;
+  toggleDestinationInCollection: (
+    collectionId: string,
+    destinationId: string
+  ) => void;
   addRecentSearch: (q: string) => void;
 
-  addUserPost: (destinationSlug: string, imageUrl: string, caption: string) => void;
-  addUserReel: (destinationSlug: string, mediaUrl: string, caption: string, isVideo: boolean) => void;
-  submitReport: (targetType: ReportItem["targetType"], targetId: string, preview: string, reason: string) => void;
+  // Real Uploads & Tours
+  addUserPost: (
+    destinationSlug: string,
+    imageUrl: string,
+    caption: string
+  ) => Promise<void>;
+  addUserReel: (
+    destinationSlug: string,
+    mediaUrl: string,
+    caption: string,
+    isVideo: boolean
+  ) => Promise<void>;
+  addTour: (tour: {
+    destinationSlug: string;
+    title: string;
+    description: string;
+    priceUzs: number;
+    departureDate: string;
+    organizerPhone: string;
+    includes: string;
+    seatsTotal: number;
+    isPromoted: boolean;
+    coverImage?: string;
+  }) => Promise<void>;
+  bookTour: (tourId: string) => boolean;
+  togglePromoteTour: (tourId: string) => void;
+  submitReport: (
+    targetType: ReportItem["targetType"],
+    targetId: string,
+    preview: string,
+    reason: string
+  ) => void;
 
   // Admin Actions
   setDailyPickId: (destinationId: string) => void;
-  addDestination: (dest: Omit<Destination, "id" | "viewsCount" | "rating">) => void;
+  addDestination: (
+    dest: Omit<Destination, "id" | "viewsCount" | "rating">
+  ) => void;
   deleteDestination: (id: string) => void;
   resolveReport: (id: string, status: "resolved" | "dismissed") => void;
 
@@ -98,16 +155,24 @@ interface AppStateContextValue {
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
+  const supabase = useMemo(() => createSupabaseBrowserClient(), []);
+  const supabaseConnected = isSupabaseConfigured();
+
   const [role, setRole] = useState<UserRole>("guest");
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
-  const [destinations, setDestinations] = useState<Destination[]>(INITIAL_DESTINATIONS);
+  const [destinations, setDestinations] =
+    useState<Destination[]>(INITIAL_DESTINATIONS);
   const [dailyPickId, setDailyPickId] = useState<string>("dest-tashkent-city");
-  const [reels, setReels] = useState<ReelItem[]>(INITIAL_REELS);
-  const [posts, setPosts] = useState<PostItem[]>(INITIAL_POSTS);
+  const [rawReels, setRawReels] = useState<ReelItem[]>(INITIAL_REELS);
+  const [rawPosts, setRawPosts] = useState<PostItem[]>(INITIAL_POSTS);
+  const [rawTours, setRawTours] = useState<TourItem[]>(INITIAL_TOURS);
+  const [bookedTourIds, setBookedTourIds] = useState<string[]>([]);
   const [comments, setComments] = useState<CommentItem[]>(INITIAL_COMMENTS);
   const [reports, setReports] = useState<ReportItem[]>(INITIAL_REPORTS);
   const [chatRooms] = useState<ChatRoom[]>(INITIAL_CHAT_ROOMS);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(INITIAL_CHAT_MESSAGES);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(
+    INITIAL_CHAT_MESSAGES
+  );
 
   const [savedDestinationIds, setSavedDestinationIds] = useState<string[]>([
     "dest-tashkent-city",
@@ -141,6 +206,204 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [musicVolume, setMusicVolumeState] = useState(0.35);
 
+  // Ranked feeds using Instagram-style HAVA algorithm
+  const posts = useMemo(
+    () =>
+      rankPostsForUser(rawPosts, {
+        savedDestinationIds,
+        visitedDestinationIds,
+        likedPostIds,
+        likedReelIds,
+        destinations,
+      }),
+    [
+      rawPosts,
+      savedDestinationIds,
+      visitedDestinationIds,
+      likedPostIds,
+      likedReelIds,
+      destinations,
+    ]
+  );
+
+  const reels = useMemo(
+    () =>
+      rankReelsForUser(rawReels, {
+        savedDestinationIds,
+        visitedDestinationIds,
+        likedPostIds,
+        likedReelIds,
+        destinations,
+      }),
+    [
+      rawReels,
+      savedDestinationIds,
+      visitedDestinationIds,
+      likedPostIds,
+      likedReelIds,
+      destinations,
+    ]
+  );
+
+  const tours = useMemo(() => rankTours(rawTours), [rawTours]);
+
+  // Sync live Supabase session & public tables when configured
+  useEffect(() => {
+    if (!supabase) return;
+
+    const loadSupabaseSessionAndData = async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (user) {
+        const [{ data: profile }, { data: adminRow }] = await Promise.all([
+          supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+          supabase
+            .from("admin_roles")
+            .select("role")
+            .eq("user_id", user.id)
+            .maybeSingle(),
+        ]);
+
+        const isAdm = Boolean(adminRow);
+        setRole(isAdm ? "admin" : "user");
+        setCurrentUser({
+          id: user.id,
+          username:
+            profile?.username ||
+            user.email?.split("@")[0] ||
+            "traveler",
+          fullName: profile?.full_name || "HAVA Sayohatchi",
+          avatarUrl:
+            profile?.avatar_url ||
+            (profile?.full_name?.[0] || "H").toUpperCase(),
+          bio: {
+            uz: profile?.bio || DEMO_USER.bio.uz,
+            ru: profile?.bio || DEMO_USER.bio.ru,
+            en: profile?.bio || DEMO_USER.bio.en,
+          },
+          homeCity: profile?.home_city || "Toshkent",
+          travelNote: profile?.travel_note || "",
+          role: isAdm ? "admin" : "user",
+          followersCount: profile?.followers_count ?? 0,
+        });
+      }
+
+      // Fetch real posts, reels, tours if present in Supabase
+      const [{ data: dbPosts }, { data: dbReels }, { data: dbTours }] =
+        await Promise.all([
+          supabase
+            .from("posts")
+            .select("*, profiles(username, full_name, avatar_url)")
+            .order("created_at", { ascending: false })
+            .limit(30),
+          supabase
+            .from("reels")
+            .select("*, profiles(username, full_name, avatar_url)")
+            .order("created_at", { ascending: false })
+            .limit(30),
+          supabase
+            .from("tours")
+            .select("*, profiles(username, full_name)")
+            .order("created_at", { ascending: false })
+            .limit(30),
+        ]);
+
+      if (dbPosts && dbPosts.length > 0) {
+        const mapped: PostItem[] = dbPosts.map((p: Record<string, unknown>) => {
+          const prof = p.profiles as Record<string, string> | null;
+          const cap = String(p.caption || "");
+          return {
+            id: String(p.id),
+            authorId: String(p.author_id),
+            authorName: prof?.full_name || "Sayohatchi",
+            authorUsername: prof?.username || "hava_user",
+            authorAvatar: prof?.avatar_url || "HU",
+            destinationSlug: String(p.destination_slug),
+            imageUrl: String(p.image_url),
+            caption: { uz: cap, ru: cap, en: cap },
+            likesCount: Number(p.likes_count || 0),
+            commentsCount: Number(p.comments_count || 0),
+            createdAt: "Yaqinda",
+            createdAtMs: new Date(String(p.created_at)).getTime(),
+          };
+        });
+        setRawPosts([...mapped, ...INITIAL_POSTS]);
+      }
+
+      if (dbReels && dbReels.length > 0) {
+        const mappedReels: ReelItem[] = dbReels.map(
+          (r: Record<string, unknown>) => {
+            const prof = r.profiles as Record<string, string> | null;
+            const cap = String(r.caption || "");
+            const dest =
+              INITIAL_DESTINATIONS.find(
+                (d) => d.slug === String(r.destination_slug)
+              ) ?? INITIAL_DESTINATIONS[0];
+            return {
+              id: String(r.id),
+              authorId: String(r.author_id),
+              authorName: prof?.full_name || "Sayohatchi",
+              authorUsername: prof?.username || "hava_user",
+              authorAvatar: prof?.avatar_url || "HU",
+              destinationSlug: dest.slug,
+              destinationName: dest.name,
+              regionName: dest.region,
+              thumbnailUrl: String(r.thumbnail_url || dest.coverImage),
+              videoUrl: String(r.video_url || ""),
+              caption: { uz: cap, ru: cap, en: cap },
+              likesCount: Number(r.likes_count || 0),
+              commentsCount: Number(r.comments_count || 0),
+              createdAt: "Yaqinda",
+              createdAtMs: new Date(String(r.created_at)).getTime(),
+              accentGradient: "from-sky-900/40 via-slate-950/20 to-amber-950/60",
+            };
+          }
+        );
+        setRawReels([...mappedReels, ...INITIAL_REELS]);
+      }
+
+      if (dbTours && dbTours.length > 0) {
+        const mappedTours: TourItem[] = dbTours.map(
+          (tRow: Record<string, unknown>) => {
+            const prof = tRow.profiles as Record<string, string> | null;
+            const titleStr = String(tRow.title || "");
+            const descStr = String(tRow.description || "");
+            const incStr = String(tRow.includes || "");
+            const durStr = String(tRow.duration_label || "1 kun");
+            return {
+              id: String(tRow.id),
+              organizerId: String(tRow.organizer_id),
+              organizerName: prof?.full_name || "HAVA Tour",
+              organizerUsername: prof?.username || "hava_tour",
+              organizerPhone: String(tRow.organizer_phone || ""),
+              destinationSlug: String(tRow.destination_slug),
+              title: { uz: titleStr, ru: titleStr, en: titleStr },
+              description: { uz: descStr, ru: descStr, en: descStr },
+              priceUzs: Number(tRow.price_uzs || 0),
+              departureCity: String(tRow.departure_city || "Toshkent"),
+              departureDate: String(tRow.departure_date || ""),
+              durationLabel: { uz: durStr, ru: durStr, en: durStr },
+              seatsTotal: Number(tRow.seats_total || 18),
+              seatsLeft: Number(tRow.seats_left || 10),
+              includes: { uz: incStr, ru: incStr, en: incStr },
+              coverImage: String(
+                tRow.cover_image || "/images/amirsoy-winter.jpg"
+              ),
+              isPromoted: Boolean(tRow.is_promoted),
+              promotedLabel: String(tRow.promoted_label || "Reklama"),
+              createdAtMs: new Date(String(tRow.created_at)).getTime(),
+            };
+          }
+        );
+        setRawTours([...mappedTours, ...INITIAL_TOURS]);
+      }
+    };
+
+    loadSupabaseSessionAndData();
+  }, [supabase]);
+
   // Web Audio API Winter Ambient Synthesizer
   const audioCtxRef = useRef<AudioContext | null>(null);
   const masterGainRef = useRef<GainNode | null>(null);
@@ -171,9 +434,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext })
           .webkitAudioContext;
-      if (!audioCtxRef.current) {
-        audioCtxRef.current = new AudioCtx();
-      }
+      if (!audioCtxRef.current) audioCtxRef.current = new AudioCtx();
       const ctx = audioCtxRef.current;
       if (ctx.state === "suspended") ctx.resume();
 
@@ -245,22 +506,29 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const savedRole = localStorage.getItem("hava_demo_role") as UserRole | null;
-      if (savedRole === "user") {
-        setRole("user");
-        setCurrentUser(DEMO_USER);
-      } else if (savedRole === "admin") {
-        setRole("admin");
-        setCurrentUser(DEMO_ADMIN);
+      if (!supabaseConnected) {
+        const savedRole = localStorage.getItem(
+          "hava_demo_role"
+        ) as UserRole | null;
+        if (savedRole === "user") {
+          setRole("user");
+          setCurrentUser(DEMO_USER);
+        } else if (savedRole === "admin") {
+          setRole("admin");
+          setCurrentUser(DEMO_ADMIN);
+        }
       }
-      const savedTheme = localStorage.getItem("hava_theme") as "night" | "day" | null;
+      const savedTheme = localStorage.getItem("hava_theme") as
+        | "night"
+        | "day"
+        | null;
       if (savedTheme === "day" || savedTheme === "night") {
         setThemeMode(savedTheme);
       }
     } catch {
       // ignore
     }
-  }, []);
+  }, [supabaseConnected]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = themeMode;
@@ -281,7 +549,68 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const loginWithForm = (email: string, fullName?: string, username?: string) => {
+  const loginWithForm = async (
+    email: string,
+    password: string,
+    mode: "login" | "signup" = "login",
+    fullName?: string,
+    username?: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (supabase) {
+      if (mode === "signup") {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { full_name: fullName, username },
+          },
+        });
+        if (error) return { ok: false, error: error.message };
+        if (data.user) {
+          setRole("user");
+          setCurrentUser({
+            id: data.user.id,
+            username: username || email.split("@")[0],
+            fullName: fullName || email.split("@")[0],
+            avatarUrl: (fullName?.[0] || "H").toUpperCase(),
+            bio: DEMO_USER.bio,
+            homeCity: "Toshkent",
+            travelNote: "",
+            role: "user",
+            followersCount: 0,
+          });
+        }
+        return { ok: true };
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) return { ok: false, error: error.message };
+      if (data.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", data.user.id)
+          .maybeSingle();
+        setRole("user");
+        setCurrentUser({
+          id: data.user.id,
+          username: profile?.username || email.split("@")[0],
+          fullName: profile?.full_name || email.split("@")[0],
+          avatarUrl: profile?.avatar_url || "H",
+          bio: DEMO_USER.bio,
+          homeCity: profile?.home_city || "Toshkent",
+          travelNote: profile?.travel_note || "",
+          role: "user",
+          followersCount: profile?.followers_count ?? 0,
+        });
+      }
+      return { ok: true };
+    }
+
+    // Demo fallback when Supabase keys are not yet added
     const cleanName = fullName?.trim() || email.split("@")[0] || "Sayohatchi";
     const cleanHandle =
       username?.trim().replace(/^@/, "") ||
@@ -310,9 +639,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
+    return { ok: true };
   };
 
-  const logout = () => {
+  const loginWithGoogle = async () => {
+    if (supabase) {
+      await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/me`,
+        },
+      });
+      return;
+    }
+    loginAsDemo("user");
+  };
+
+  const logout = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
     setRole("guest");
     setCurrentUser(null);
     try {
@@ -322,7 +668,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const updateProfile = (
+  const updateProfile = async (
     fullName: string,
     bioUz: string,
     homeCity: string,
@@ -336,6 +682,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       travelNote,
       bio: { ...currentUser.bio, uz: bioUz, ru: bioUz, en: bioUz },
     });
+
+    if (supabase) {
+      await supabase
+        .from("profiles")
+        .update({
+          full_name: fullName,
+          bio: bioUz,
+          home_city: homeCity,
+          travel_note: travelNote,
+        })
+        .eq("id", currentUser.id);
+    }
   };
 
   const toggleSaveDestination = (destinationId: string) => {
@@ -364,7 +722,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setLikedReelIds((prev) =>
       isLiked ? prev.filter((id) => id !== reelId) : [...prev, reelId]
     );
-    setReels((prev) =>
+    setRawReels((prev) =>
       prev.map((r) =>
         r.id === reelId
           ? { ...r, likesCount: r.likesCount + (isLiked ? -1 : 1) }
@@ -380,7 +738,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setLikedPostIds((prev) =>
       isLiked ? prev.filter((id) => id !== postId) : [...prev, postId]
     );
-    setPosts((prev) =>
+    setRawPosts((prev) =>
       prev.map((p) =>
         p.id === postId
           ? { ...p, likesCount: p.likesCount + (isLiked ? -1 : 1) }
@@ -408,16 +766,28 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
     setComments((prev) => [newComment, ...prev]);
     if (targetType === "reel") {
-      setReels((prev) =>
+      setRawReels((prev) =>
         prev.map((r) =>
           r.id === targetId ? { ...r, commentsCount: r.commentsCount + 1 } : r
         )
       );
     }
+    if (supabase) {
+      supabase.from("comments").insert({
+        author_id: currentUser.id,
+        target_type: targetType,
+        target_id: targetId,
+        body: body.trim(),
+      });
+    }
     return true;
   };
 
-  const sendChatMessage = (roomId: string, body: string, placeSlug?: string) => {
+  const sendChatMessage = (
+    roomId: string,
+    body: string,
+    placeSlug?: string
+  ) => {
     if (role === "guest" || !currentUser || !body.trim()) return false;
     const now = new Date();
     const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(
@@ -434,6 +804,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       createdAt: timeStr,
     };
     setChatMessages((prev) => [...prev, msg]);
+    if (supabase) {
+      supabase.from("chat_messages").insert({
+        room_id: roomId,
+        author_id: currentUser.id,
+        body: body.trim(),
+        place_slug: placeSlug || null,
+      });
+    }
     return true;
   };
 
@@ -474,7 +852,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const addUserPost = (
+  const addUserPost = async (
     destinationSlug: string,
     imageUrl: string,
     caption: string
@@ -490,12 +868,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       imageUrl,
       caption: { uz: caption, ru: caption, en: caption },
       likesCount: 1,
+      commentsCount: 0,
       createdAt: "Hozirgina",
+      createdAtMs: Date.now(),
     };
-    setPosts((prev) => [newPost, ...prev]);
+    setRawPosts((prev) => [newPost, ...prev]);
+
+    if (supabase && !imageUrl.startsWith("blob:")) {
+      await supabase.from("posts").insert({
+        author_id: currentUser.id,
+        destination_slug: destinationSlug,
+        image_url: imageUrl,
+        caption,
+      });
+    }
   };
 
-  const addUserReel = (
+  const addUserReel = async (
     destinationSlug: string,
     mediaUrl: string,
     caption: string,
@@ -519,9 +908,116 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       likesCount: 1,
       commentsCount: 0,
       createdAt: "Hozirgina",
+      createdAtMs: Date.now(),
       accentGradient: "from-sky-900/40 via-slate-950/20 to-amber-950/60",
     };
-    setReels((prev) => [newReel, ...prev]);
+    setRawReels((prev) => [newReel, ...prev]);
+
+    if (supabase && !mediaUrl.startsWith("blob:")) {
+      await supabase.from("reels").insert({
+        author_id: currentUser.id,
+        destination_slug: dest.slug,
+        video_url: mediaUrl,
+        thumbnail_url: dest.coverImage,
+        caption,
+      });
+    }
+  };
+
+  const addTour = async (tourInput: {
+    destinationSlug: string;
+    title: string;
+    description: string;
+    priceUzs: number;
+    departureDate: string;
+    organizerPhone: string;
+    includes: string;
+    seatsTotal: number;
+    isPromoted: boolean;
+    coverImage?: string;
+  }) => {
+    if (!currentUser) return;
+    const dest =
+      destinations.find((d) => d.slug === tourInput.destinationSlug) ??
+      destinations[0];
+    const cover = tourInput.coverImage || dest.coverImage;
+    const newTour: TourItem = {
+      id: `tour-${Date.now()}`,
+      organizerId: currentUser.id,
+      organizerName: currentUser.fullName,
+      organizerUsername: currentUser.username,
+      organizerPhone: tourInput.organizerPhone,
+      destinationSlug: dest.slug,
+      title: { uz: tourInput.title, ru: tourInput.title, en: tourInput.title },
+      description: {
+        uz: tourInput.description,
+        ru: tourInput.description,
+        en: tourInput.description,
+      },
+      priceUzs: tourInput.priceUzs,
+      departureCity: currentUser.homeCity || "Toshkent",
+      departureDate: tourInput.departureDate,
+      durationLabel: { uz: "1 kun", ru: "1 день", en: "1 day" },
+      seatsTotal: tourInput.seatsTotal,
+      seatsLeft: tourInput.seatsTotal,
+      includes: {
+        uz: tourInput.includes,
+        ru: tourInput.includes,
+        en: tourInput.includes,
+      },
+      coverImage: cover,
+      isPromoted: tourInput.isPromoted,
+      promotedLabel: tourInput.isPromoted ? "Reklama • TOP" : undefined,
+      createdAtMs: Date.now(),
+    };
+    setRawTours((prev) => [newTour, ...prev]);
+
+    if (supabase) {
+      await supabase.from("tours").insert({
+        organizer_id: currentUser.id,
+        destination_slug: dest.slug,
+        title: tourInput.title,
+        description: tourInput.description,
+        price_uzs: tourInput.priceUzs,
+        departure_city: currentUser.homeCity || "Toshkent",
+        departure_date: tourInput.departureDate,
+        seats_total: tourInput.seatsTotal,
+        seats_left: tourInput.seatsTotal,
+        includes: tourInput.includes,
+        organizer_phone: tourInput.organizerPhone,
+        cover_image: cover,
+        is_promoted: tourInput.isPromoted,
+      });
+    }
+  };
+
+  const bookTour = (tourId: string) => {
+    if (role === "guest") return false;
+    if (bookedTourIds.includes(tourId)) return true;
+    setBookedTourIds((prev) => [...prev, tourId]);
+    setRawTours((prev) =>
+      prev.map((t) =>
+        t.id === tourId && t.seatsLeft > 0
+          ? { ...t, seatsLeft: t.seatsLeft - 1 }
+          : t
+      )
+    );
+    return true;
+  };
+
+  const togglePromoteTour = (tourId: string) => {
+    if (role !== "admin") return;
+    setRawTours((prev) =>
+      prev.map((t) =>
+        t.id === tourId
+          ? {
+              ...t,
+              isPromoted: !t.isPromoted,
+              promotedLabel: !t.isPromoted ? "Reklama • TOP" : undefined,
+            }
+          : t
+      )
+    );
   };
 
   const submitReport = (
@@ -573,12 +1069,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   return (
     <AppStateContext.Provider
       value={{
+        supabaseConnected,
         role,
         currentUser,
         destinations,
         dailyPickId,
         reels,
         posts,
+        tours,
+        bookedTourIds,
         comments,
         reports,
         chatRooms,
@@ -595,6 +1094,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         musicVolume,
         loginAsDemo,
         loginWithForm,
+        loginWithGoogle,
         logout,
         updateProfile,
         toggleSaveDestination,
@@ -608,6 +1108,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         addRecentSearch,
         addUserPost,
         addUserReel,
+        addTour,
+        bookTour,
+        togglePromoteTour,
         submitReport,
         setDailyPickId,
         addDestination,

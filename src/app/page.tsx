@@ -35,6 +35,7 @@ export default function HomePage() {
     dailyPickId,
     posts,
     reels,
+    tours,
     comments,
     likedPostIds,
     savedDestinationIds,
@@ -173,7 +174,7 @@ export default function HomePage() {
             </Link>
 
             <Link
-              href="/map"
+              href="/tours"
               className="inline-flex items-center gap-2 text-sm font-semibold text-white/90 hover:text-sky-300 transition"
             >
               <span className="border-b border-white/40 pb-0.5">
@@ -488,8 +489,40 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Right Sticky Reels + Winter Temps Sidebar */}
+        {/* Right Sticky Promoted Tours + Reels + Winter Temps Sidebar */}
         <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
+          {/* Promoted Tour Ad Slot on Home */}
+          {tours[0] && (
+            <Link
+              href="/tours"
+              className="block hava-card rounded-[26px] p-4 space-y-3 ring-2 ring-amber-400/60"
+            >
+              <div className="flex items-center justify-between text-[11px] font-bold">
+                <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-slate-950">
+                  ⭐ {tours[0].promotedLabel || t.tours.promotedTag}
+                </span>
+                <span className="font-num text-sky-600 dark:text-sky-300">
+                  {tours[0].priceUzs.toLocaleString("ru-RU")} so‘m
+                </span>
+              </div>
+              <div className="relative h-36 overflow-hidden rounded-2xl">
+                <img
+                  src={tours[0].coverImage}
+                  alt={pick(tours[0].title)}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="space-y-1">
+                <div className="text-sm font-bold leading-snug">
+                  {pick(tours[0].title)}
+                </div>
+                <div className="text-xs opacity-70">
+                  {tours[0].departureDate} • {tours[0].seatsLeft} {t.tours.seatsLeft}
+                </div>
+              </div>
+            </Link>
+          )}
+
           <div className="hava-navy-panel rounded-[26px] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>
