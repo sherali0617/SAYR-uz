@@ -30,6 +30,11 @@ import {
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
 import {
+  checkActionCooldown,
+  moderateText,
+  sanitizePlainText,
+} from "@/lib/security";
+import {
   ChatMessage,
   ChatRoom,
   CommentItem,
@@ -66,6 +71,8 @@ interface AppStateContextValue {
   themeMode: "night" | "day";
   musicPlaying: boolean;
   musicVolume: number;
+  safetyAlert: string | null;
+  clearSafetyAlert: () => void;
 
   // Auth Actions
   loginAsDemo: (role: "user" | "admin") => void;
@@ -217,6 +224,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [themeMode, setThemeMode] = useState<"night" | "day">("day");
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [musicVolume, setMusicVolumeState] = useState(0.35);
+  const [safetyAlert, setSafetyAlert] = useState<string | null>(null);
+  const clearSafetyAlert = useCallback(() => setSafetyAlert(null), []);
+  const triggerSafetyAlert = useCallback((msg: string) => {
+    setSafetyAlert(msg);
+    setTimeout(() => setSafetyAlert((cur) => (cur === msg ? null : cur)), 4500);
+  }, []);
 
   // Ranked feeds using Instagram-style HAVA algorithm
   const posts = useMemo(
@@ -782,22 +795,40 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     travelNote: string
   ) => {
     if (!currentUser) return;
+    const modName = moderateText(fullName, { maxLength: 60 });
+    const modBio = moderateText(bioUz, { maxLength: 240 });
+    const modNote = moderateText(travelNote, { maxLength: 140 });
+    const modCity = moderateText(homeCity, { maxLength: 40 });
+    if (!modName.ok || !modBio.ok || !modNote.ok || !modCity.ok) {
+      triggerSafetyAlert(
+        modBio.messageUz ||
+          modNote.messageUz ||
+          modName.messageUz ||
+          "Taqiqlangan matn"
+      );
+      return;
+    }
+    const cleanName = modName.sanitized || currentUser.fullName;
+    const cleanBio = modBio.sanitized;
+    const cleanCity = modCity.sanitized || "Toshkent";
+    const cleanNote = modNote.sanitized;
+
     setCurrentUser({
       ...currentUser,
-      fullName,
-      homeCity,
-      travelNote,
-      bio: { ...currentUser.bio, uz: bioUz, ru: bioUz, en: bioUz },
+      fullName: cleanName,
+      homeCity: cleanCity,
+      travelNote: cleanNote,
+      bio: { ...currentUser.bio, uz: cleanBio, ru: cleanBio, en: cleanBio },
     });
 
     if (supabase) {
       await supabase
         .from("profiles")
         .update({
-          full_name: fullName,
-          bio: bioUz,
-          home_city: homeCity,
-          travel_note: travelNote,
+          full_name: cleanName,
+          bio: cleanBio,
+          home_city: cleanCity,
+          travel_note: cleanNote,
         })
         .eq("id", currentUser.id);
     }
@@ -945,7 +976,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     body: string
   ) => {
     if (role === "guest" || !currentUser || !body.trim()) return false;
-    const cleanBody = body.trim();
+    if (!checkActionCooldown(`comment-${currentUser.id}`, 1800)) {
+      triggerSafetyAlert("Iltimos, izohlar orasida biroz kuting.");
+      return false;
+    }
+    const mod = moderateText(body, { maxLength: 500 });
+    if (!mod.ok || !mod.sanitized) {
+      triggerSafetyAlert(mod.messageUz || "Izoh qoidalarga mos emas.");
+      return false;
+    }
+    const cleanBody = mod.sanitized;
     const newComment: CommentItem = {
       id: `c-${Date.now()}`,
       targetType,
@@ -983,7 +1023,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     placeSlug?: string
   ) => {
     if (role === "guest" || !currentUser || !body.trim()) return false;
-    const cleanBody = body.trim();
+    if (!checkActionCooldown(`chat-${currentUser.id}`, 1200)) {
+      triggerSafetyAlert("Xabarlar orasida biroz tanaffus qiling.");
+      return false;
+    }
+    const mod = moderateText(body, { maxLength: 500 });
+    if (!mod.ok || !mod.sanitized) {
+      triggerSafetyAlert(mod.messageUz || "Xabar qoidalarga mos emas.");
+      return false;
+    }
+    const cleanBody = mod.sanitized;
     const now = new Date();
     const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(
       now.getMinutes()
@@ -1013,9 +1062,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const createCollection = (title: string) => {
-    if (!title.trim()) return;
+    const clean = sanitizePlainText(title, 60);
+    if (!clean) return;
     setCollections((prev) => [
-      { id: `col-${Date.now()}`, title: title.trim(), destinationIds: [] },
+      { id: `col-${Date.now()}`, title: clean, destinationIds: [] },
       ...prev,
     ]);
   };
@@ -1055,6 +1105,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     caption: string
   ) => {
     if (!currentUser) return;
+    const mod = moderateText(caption, { maxLength: 600 });
+    if (!mod.ok || !mod.sanitized) {
+      triggerSafetyAlert(mod.messageUz || "Matn qoidalarga mos emas.");
+      return;
+    }
+    const cleanCaption = mod.sanitized;
     const tempId = `post-${Date.now()}`;
     const newPost: PostItem = {
       id: tempId,
@@ -1064,7 +1120,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       authorAvatar: currentUser.avatarUrl,
       destinationSlug,
       imageUrl,
-      caption: { uz: caption, ru: caption, en: caption },
+      caption: { uz: cleanCaption, ru: cleanCaption, en: cleanCaption },
       likesCount: 0,
       commentsCount: 0,
       createdAt: "Hozirgina",
@@ -1079,7 +1135,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           author_id: currentUser.id,
           destination_slug: destinationSlug,
           image_url: imageUrl,
-          caption,
+          caption: cleanCaption,
         })
         .select("id")
         .single();
@@ -1098,6 +1154,12 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     isVideo: boolean
   ) => {
     if (!currentUser) return;
+    const mod = moderateText(caption, { maxLength: 600 });
+    if (!mod.ok || !mod.sanitized) {
+      triggerSafetyAlert(mod.messageUz || "Matn qoidalarga mos emas.");
+      return;
+    }
+    const cleanCaption = mod.sanitized;
     const dest =
       destinations.find((d) => d.slug === destinationSlug) ?? destinations[0];
     const thumb = isVideo ? dest.coverImage : mediaUrl;
@@ -1113,7 +1175,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       regionName: dest.region,
       thumbnailUrl: thumb,
       videoUrl: isVideo ? mediaUrl : undefined,
-      caption: { uz: caption, ru: caption, en: caption },
+      caption: { uz: cleanCaption, ru: cleanCaption, en: cleanCaption },
       likesCount: 0,
       commentsCount: 0,
       createdAt: "Hozirgina",
@@ -1130,7 +1192,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           destination_slug: dest.slug,
           video_url: mediaUrl,
           thumbnail_url: thumb,
-          caption,
+          caption: cleanCaption,
         })
         .select("id")
         .single();
@@ -1155,6 +1217,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     coverImage?: string;
   }) => {
     if (!currentUser) return;
+    const modTitle = moderateText(tourInput.title, { maxLength: 140 });
+    const modDesc = moderateText(tourInput.description, { maxLength: 900 });
+    const modInc = moderateText(tourInput.includes, { maxLength: 200 });
+    if (!modTitle.ok || !modDesc.ok || !modInc.ok) {
+      triggerSafetyAlert(
+        modTitle.messageUz ||
+          modDesc.messageUz ||
+          modInc.messageUz ||
+          "Tur matni qoidalarga mos emas."
+      );
+      return;
+    }
+    const cleanTitle = modTitle.sanitized;
+    const cleanDesc = modDesc.sanitized;
+    const cleanInc = modInc.sanitized;
+    const cleanPhone = sanitizePlainText(tourInput.organizerPhone, 30);
+    const cleanDate = sanitizePlainText(tourInput.departureDate, 60);
     const dest =
       destinations.find((d) => d.slug === tourInput.destinationSlug) ??
       destinations[0];
@@ -1165,24 +1244,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       organizerId: currentUser.id,
       organizerName: currentUser.fullName,
       organizerUsername: currentUser.username,
-      organizerPhone: tourInput.organizerPhone,
+      organizerPhone: cleanPhone,
       destinationSlug: dest.slug,
-      title: { uz: tourInput.title, ru: tourInput.title, en: tourInput.title },
+      title: { uz: cleanTitle, ru: cleanTitle, en: cleanTitle },
       description: {
-        uz: tourInput.description,
-        ru: tourInput.description,
-        en: tourInput.description,
+        uz: cleanDesc,
+        ru: cleanDesc,
+        en: cleanDesc,
       },
       priceUzs: tourInput.priceUzs,
       departureCity: currentUser.homeCity || "Toshkent",
-      departureDate: tourInput.departureDate,
+      departureDate: cleanDate,
       durationLabel: { uz: "1 kun", ru: "1 день", en: "1 day" },
       seatsTotal: tourInput.seatsTotal,
       seatsLeft: tourInput.seatsTotal,
       includes: {
-        uz: tourInput.includes,
-        ru: tourInput.includes,
-        en: tourInput.includes,
+        uz: cleanInc,
+        ru: cleanInc,
+        en: cleanInc,
       },
       coverImage: cover,
       isPromoted: tourInput.isPromoted,
@@ -1197,15 +1276,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         .insert({
           organizer_id: currentUser.id,
           destination_slug: dest.slug,
-          title: tourInput.title,
-          description: tourInput.description,
+          title: cleanTitle,
+          description: cleanDesc,
           price_uzs: tourInput.priceUzs,
           departure_city: currentUser.homeCity || "Toshkent",
-          departure_date: tourInput.departureDate,
+          departure_date: cleanDate,
           seats_total: tourInput.seatsTotal,
           seats_left: tourInput.seatsTotal,
-          includes: tourInput.includes,
-          organizer_phone: tourInput.organizerPhone,
+          includes: cleanInc,
+          organizer_phone: cleanPhone,
           cover_image: cover,
           is_promoted: tourInput.isPromoted,
         })
@@ -1357,6 +1436,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         themeMode,
         musicPlaying,
         musicVolume,
+        safetyAlert,
+        clearSafetyAlert,
         loginAsDemo,
         loginWithForm,
         loginWithGoogle,

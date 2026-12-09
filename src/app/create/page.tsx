@@ -3,13 +3,12 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, Film, Image as ImageIcon, Loader2, UploadCloud } from "lucide-react";
+import { CheckCircle2, Film, Image as ImageIcon, Loader2, ShieldCheck, UploadCloud } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { uploadMediaToSupabase } from "@/lib/supabase/storage";
+import { moderateText, verifyMediaMagicBytes } from "@/lib/security";
 import { cn } from "@/lib/utils";
-
-const MAX_BYTES = 50 * 1024 * 1024; // 50MB
 
 function CreateContent() {
   const router = useRouter();
@@ -31,6 +30,10 @@ function CreateContent() {
   );
   const [isVideo, setIsVideo] = useState(false);
   const [error, setError] = useState("");
+  const [verifiedFile, setVerifiedFile] = useState(false);
+  const [frameMode, setFrameMode] = useState<"landscape" | "portrait" | "reel">(
+    initialMode === "reel" ? "reel" : "landscape"
+  );
   const [uploading, setUploading] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -51,34 +54,52 @@ function CreateContent() {
     );
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setError("");
+    setVerifiedFile(false);
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const validImage = ["image/jpeg", "image/png", "image/webp"].includes(
-      file.type
-    );
-    const validVideo = ["video/mp4", "video/webm"].includes(file.type);
-    if (!validImage && !validVideo) {
-      setError(t.create.invalidFile);
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setError(t.create.tooLarge);
+    const magic = await verifyMediaMagicBytes(file);
+    if (!magic.ok || !magic.kind) {
+      setError(magic.error || t.create.invalidFile);
       return;
     }
 
+    const objUrl = URL.createObjectURL(file);
     setSelectedFile(file);
-    setIsVideo(validVideo);
-    setPreviewUrl(URL.createObjectURL(file));
-    if (validVideo) setMode("reel");
+    setIsVideo(magic.kind === "video");
+    setVerifiedFile(true);
+    setPreviewUrl(objUrl);
+
+    if (magic.kind === "video") {
+      setMode("reel");
+      const vid = document.createElement("video");
+      vid.preload = "metadata";
+      vid.onloadedmetadata = () => {
+        setFrameMode(vid.videoWidth > vid.videoHeight ? "landscape" : "reel");
+      };
+      vid.src = objUrl;
+    } else {
+      const img = new window.Image();
+      img.onload = () => {
+        setFrameMode(img.width >= img.height ? "landscape" : "portrait");
+      };
+      img.src = objUrl;
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!caption.trim() || uploading) return;
     setError("");
+
+    const mod = moderateText(caption, { maxLength: 600 });
+    if (!mod.ok || !mod.sanitized) {
+      setError(mod.messageUz || "Matn platforma qoidalariga mos emas.");
+      return;
+    }
+
     setUploading(true);
 
     let finalUrl = previewUrl;
@@ -97,12 +118,12 @@ function CreateContent() {
     }
 
     if (mode === "reel") {
-      await addUserReel(destinationSlug, finalUrl, caption, isVideo);
+      await addUserReel(destinationSlug, finalUrl, mod.sanitized, isVideo);
       setUploading(false);
       setDone(true);
       setTimeout(() => router.push("/reels"), 800);
     } else {
-      await addUserPost(destinationSlug, finalUrl, caption);
+      await addUserPost(destinationSlug, finalUrl, mod.sanitized);
       setUploading(false);
       setDone(true);
       setTimeout(() => router.push("/me"), 800);
@@ -166,25 +187,63 @@ function CreateContent() {
           </p>
         )}
 
-        <div
-          className={cn(
-            "mx-auto overflow-hidden rounded-2xl border border-[var(--hava-border)]",
-            mode === "reel" ? "aspect-[9/16] max-w-[220px]" : "h-52 w-full"
-          )}
-        >
-          {isVideo ? (
-            <video
-              src={previewUrl}
-              controls
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <img
-              src={previewUrl}
-              alt="Preview"
-              className="h-full w-full object-cover"
-            />
-          )}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-1.5">
+              {(
+                [
+                  { id: "landscape", label: "Manzara 16:9" },
+                  { id: "portrait", label: "Klassik 4:5" },
+                  { id: "reel", label: "Reels 9:16" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setFrameMode(opt.id)}
+                  className={cn(
+                    "rounded-full px-3 py-1 font-semibold border transition",
+                    frameMode === opt.id
+                      ? "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                      : "border-[var(--hava-border)] opacity-70 hover:opacity-100"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {verifiedFile && (
+              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Xavfsiz fayl
+              </span>
+            )}
+          </div>
+
+          <div
+            className={cn(
+              "mx-auto overflow-hidden rounded-2xl border border-[var(--hava-border)] bg-slate-950",
+              frameMode === "reel"
+                ? "aspect-[9/16] max-w-[220px]"
+                : frameMode === "portrait"
+                ? "aspect-[4/5] max-w-[280px]"
+                : "aspect-video w-full"
+            )}
+          >
+            {isVideo ? (
+              <video
+                src={previewUrl}
+                controls
+                className="h-full w-full object-contain"
+              />
+            ) : (
+              <img
+                src={previewUrl}
+                alt="Preview"
+                className="h-full w-full object-cover"
+              />
+            )}
+          </div>
         </div>
 
         <label className="block space-y-1.5 text-xs">

@@ -106,79 +106,67 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-7xl px-3 pt-4 sm:px-6 space-y-8">
-      {/* 1. EDITORIAL HERO BANNER (HosilBozori visual polish + Winter Silk Road) */}
-      <section className="relative overflow-hidden rounded-[28px] bg-[#0e1e2e] text-white shadow-2xl">
+      {/* 1. EDITORIAL HERO BANNER (Classic Winter Minimalism) */}
+      <section className="relative overflow-hidden rounded-[28px] bg-[#0c1b2a] text-white shadow-xl">
         <img
           src="/images/amirsoy-winter.jpg"
           alt="Winter Uzbekistan"
-          className="absolute inset-0 h-full w-full object-cover opacity-55"
+          className="absolute inset-0 h-full w-full object-cover opacity-60"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#091522] via-[#091522]/75 to-[#091522]/30" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#07121e] via-[#07121e]/65 to-[#07121e]/25" />
 
         <div className="relative z-10 p-6 sm:p-10 lg:p-12 space-y-6">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-medium backdrop-blur-md">
-            + {t.brandTagline}
-          </span>
-
-          <h1 className="max-w-2xl text-3xl sm:text-5xl lg:text-[54px] font-bold leading-[1.08] tracking-tight">
+          <h1 className="max-w-2xl text-3xl sm:text-5xl lg:text-[52px] font-bold leading-[1.08] tracking-tight">
             {locale === "uz" ? (
               <>
-                <span className="font-editorial text-sky-300 font-normal">
+                <span className="font-editorial text-[#95cde9] font-normal">
                   Qishki
                 </span>{" "}
                 O‘zbekiston, to‘g‘ridan-to‘g‘ri{" "}
-                <span className="font-editorial text-sky-300 font-normal">
+                <span className="font-editorial text-[#95cde9] font-normal">
                   manzilga
                 </span>
               </>
             ) : locale === "ru" ? (
               <>
-                <span className="font-editorial text-sky-300 font-normal">
+                <span className="font-editorial text-[#95cde9] font-normal">
                   Зимний
                 </span>{" "}
                 Узбекистан, прямо{" "}
-                <span className="font-editorial text-sky-300 font-normal">
+                <span className="font-editorial text-[#95cde9] font-normal">
                   к мечте
                 </span>
               </>
             ) : (
               <>
-                <span className="font-editorial text-sky-300 font-normal">
+                <span className="font-editorial text-[#95cde9] font-normal">
                   Winter
                 </span>{" "}
                 Uzbekistan, straight{" "}
-                <span className="font-editorial text-sky-300 font-normal">
+                <span className="font-editorial text-[#95cde9] font-normal">
                   to snow
                 </span>
               </>
             )}
           </h1>
 
-          <p className="max-w-xl text-sm sm:text-base text-white/80 leading-relaxed">
-            {locale === "uz"
-              ? "Toshkentning eng zo‘r joylari, Amirsoy tog‘lari, Reels videolar, jonli xarita va sayohatchilar suhbati bitta platformada."
-              : locale === "ru"
-              ? "Лучшие места Ташкента, горы Амирсоя, видео Reels, интерактивная карта и чаты путешественников в одном месте."
-              : "Top Tashkent landmarks, Amirsoy alpine slopes, vertical Reels, live map, and traveler chats in one crisp app."}
-          </p>
-
-          {/* Primary White CTA + Dark Circle Arrow (HosilBozori exact pattern) */}
-          <div className="flex flex-wrap items-center gap-4 pt-1">
+          {/* Primary White CTA + Dark Circle Arrow */}
+          <div className="flex flex-wrap items-center gap-4">
             <Link
               href="/explore"
-              className="inline-flex items-center gap-3 rounded-full bg-white pl-5 pr-1.5 py-1.5 text-sm font-bold text-slate-950 shadow-lg hover:bg-sky-50 transition"
+              className="inline-flex items-center gap-3 rounded-full bg-white pl-5 pr-1.5 py-1.5 text-sm font-bold text-slate-950 shadow-lg hover:bg-slate-50 transition"
             >
               <span>{t.home.heroPrimaryCta}</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0e1e2e] text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0c1b2a] text-white">
                 <ArrowUpRight className="h-4 w-4" />
               </span>
             </Link>
 
             <Link
               href="/tours"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-white/90 hover:text-sky-300 transition"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-white/90 hover:text-[#95cde9] transition"
             >
-              <span className="border-b border-white/40 pb-0.5">
+              <span className="border-b border-white/35 pb-0.5">
                 {t.home.heroSecondaryCta}
               </span>
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/15">
@@ -187,28 +175,28 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* 4-Stat Monospace Row */}
+          {/* 4-Stat Minimal Row */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-white/15 pt-5 text-xs">
             <div>
-              <div className="font-num text-xl sm:text-2xl font-bold text-sky-300">
+              <div className="font-num text-xl sm:text-2xl font-bold text-[#95cde9]">
                 {destinations.length}
               </div>
               <div className="text-white/65">{t.explore.resultsCount}</div>
             </div>
             <div>
-              <div className="font-num text-xl sm:text-2xl font-bold text-sky-300">
+              <div className="font-num text-xl sm:text-2xl font-bold text-[#95cde9]">
                 {reels.length}
               </div>
               <div className="text-white/65">{t.nav.reels}</div>
             </div>
             <div>
-              <div className="font-num text-xl sm:text-2xl font-bold text-sky-300">
+              <div className="font-num text-xl sm:text-2xl font-bold text-[#95cde9]">
                 3
               </div>
               <div className="text-white/65">{t.nav.chat}</div>
             </div>
             <div>
-              <div className="font-num text-xl sm:text-2xl font-bold text-amber-300">
+              <div className="font-num text-xl sm:text-2xl font-bold text-[#dfb15b]">
                 -6°C
               </div>
               <div className="text-white/65">Amirsoy</div>
@@ -260,12 +248,12 @@ export default function HomePage() {
       {/* 2.5. MINIMALIST HAVA AI CONCIERGE ("Qayerga borsam?") */}
       <HavaAiConcierge />
 
-      {/* 3. ASYMMETRIC SPLIT FEATURE CARDS (HosilBozori signature dark vs soft mint/ice pair!) */}
+      {/* 3. ASYMMETRIC SPLIT FEATURE CARDS (Classic Nordic Navy vs Soft Glacial Mist) */}
       <section className="grid gap-4 md:grid-cols-2">
         <div className="hava-navy-panel rounded-[26px] p-6 sm:p-8 flex flex-col justify-between gap-6">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-sky-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-[#95cde9]">
                 <Sparkles className="h-3 w-3" />
                 {t.home.todayBadge}
               </span>
@@ -276,41 +264,41 @@ export default function HomePage() {
                 {pick(dailyPick.description)}
               </p>
             </div>
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-sky-300">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-[#95cde9]">
               <Snowflake className="h-5 w-5" />
             </span>
           </div>
 
           <Link
             href={`/destinations/${dailyPick.slug}`}
-            className="inline-flex w-fit items-center gap-2 rounded-full bg-sky-400 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-sky-300 transition"
+            className="inline-flex w-fit items-center gap-2 rounded-full bg-[#6bb4da] px-5 py-2.5 text-xs font-bold text-[#07121e] hover:bg-[#95cde9] transition"
           >
             <span>{t.home.exploreBtn}</span>
             <ArrowUpRight className="h-4 w-4" />
           </Link>
         </div>
 
-        <div className="rounded-[26px] bg-[#e0f2fe] text-slate-900 p-6 sm:p-8 flex flex-col justify-between gap-6 border border-sky-200">
+        <div className="rounded-[26px] bg-[#e9f1f6] text-[#0c1b2a] p-6 sm:p-8 flex flex-col justify-between gap-6 border border-[#246a8f]/15">
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-sky-700">
-                🏙️ {t.explore.tashkentBadge}
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#246a8f]">
+                {t.explore.tashkentBadge}
               </span>
               <h2 className="text-2xl sm:text-3xl font-bold">
                 {t.explore.title} & {t.nav.map}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600">
+              <p className="text-xs sm:text-sm text-slate-600 line-clamp-2">
                 {t.explore.subtitle}
               </p>
             </div>
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-sky-600 shadow-sm">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-[#246a8f] shadow-sm">
               <Compass className="h-5 w-5" />
             </span>
           </div>
 
           <Link
             href="/explore?category=city"
-            className="inline-flex w-fit items-center gap-2 rounded-full bg-[#0e1e2e] px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition"
+            className="inline-flex w-fit items-center gap-2 rounded-full bg-[#0c1b2a] px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition"
           >
             <span>{t.categories.city}</span>
             <ArrowUpRight className="h-4 w-4" />

@@ -4,6 +4,7 @@ import {
   INITIAL_REELS,
   INITIAL_TOURS,
 } from "@/data/mockData";
+import { moderateText } from "@/lib/security";
 import { Locale } from "@/types/hava";
 
 interface ConciergeRequest {
@@ -11,11 +12,41 @@ interface ConciergeRequest {
   locale?: Locale;
 }
 
+const ipRateMap = new Map<string, { count: number; resetAt: number }>();
+
+function isRateLimited(ip: string): boolean {
+  const now = Date.now();
+  const entry = ipRateMap.get(ip);
+  if (!entry || now > entry.resetAt) {
+    ipRateMap.set(ip, { count: 1, resetAt: now + 60_000 });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > 30;
+}
+
 export async function POST(req: NextRequest) {
   try {
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+    if (isRateLimited(ip)) {
+      return NextResponse.json(
+        { error: "Too many requests. Please wait a minute." },
+        { status: 429 }
+      );
+    }
+
     const body = (await req.json()) as ConciergeRequest;
-    const rawQuery =
+    const rawInput =
       typeof body?.query === "string" ? body.query.trim().slice(0, 300) : "";
+    const mod = moderateText(rawInput, { maxLength: 300 });
+    if (!mod.ok) {
+      return NextResponse.json(
+        { error: mod.messageUz || "Invalid query" },
+        { status: 400 }
+      );
+    }
+    const rawQuery = mod.sanitized;
     const locale: Locale =
       body?.locale === "uz" || body?.locale === "ru" || body?.locale === "en"
         ? body.locale

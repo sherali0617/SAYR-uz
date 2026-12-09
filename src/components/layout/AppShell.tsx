@@ -10,11 +10,14 @@ import {
   Home,
   MessageCircle,
   Moon,
+  PlusSquare,
   Search,
+  ShieldAlert,
   ShieldCheck,
   Snowflake,
   Sun,
   User,
+  X,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
@@ -34,13 +37,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { locale, setLocale, t } = useLanguage();
   const {
-    supabaseConnected,
     role,
     currentUser,
     snowEnabled,
     setSnowEnabled,
     themeMode,
     setThemeMode,
+    safetyAlert,
+    clearSafetyAlert,
   } = useAppState();
 
   // Exact 5 main mobile tabs: 1-Home, 2-Qidiruv, 3-Reels, 4-Sayohatlar, 5-Profil
@@ -200,6 +204,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <MusicCapsule />
 
+            {/* Mobile Quick Upload (+ / Instagram Create) */}
+            <Link
+              href="/create"
+              aria-label={t.nav.create}
+              className="md:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white"
+            >
+              <PlusSquare className="h-4 w-4" />
+            </Link>
+
             {/* Tablet/Mobile Quick Chat Button */}
             <Link
               href="/chat"
@@ -244,74 +257,87 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
+      {/* Global Content Safety & Cybersecurity Alert Toast */}
+      {safetyAlert && (
+        <div className="fixed top-20 inset-x-4 z-50 mx-auto max-w-md rounded-2xl border border-rose-400/35 bg-[#0c1b2a]/95 px-4 py-3 text-xs text-white shadow-2xl backdrop-blur-xl flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert className="h-4 w-4 shrink-0 text-rose-400" />
+            <span>{safetyAlert}</span>
+          </div>
+          <button
+            type="button"
+            onClick={clearSafetyAlert}
+            aria-label="Close alert"
+            className="rounded-full p-1 hover:bg-white/10"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Main Content */}
-      <main className={cn("flex-1", !isReelsPage && "pb-28 md:pb-12")}>
+      <main className={cn("flex-1", !isReelsPage && "pb-24 md:pb-12")}>
         {children}
       </main>
 
-      {/* Editorial Footer (Desktop) */}
+      {/* Editorial Footer (Desktop — Minimalist & Clean) */}
       {!isReelsPage && (
-        <footer className="hidden md:block bg-[#0e1e2e] text-white mt-10">
-          <div className="mx-auto max-w-7xl px-6 py-10 grid gap-8 md:grid-cols-12 items-center border-b border-white/10">
-            <div className="md:col-span-5 space-y-2">
-              <div className="flex items-center gap-2 font-display text-xl font-extrabold">
-                <Snowflake className="h-5 w-5 text-sky-400" />
-                <span>
-                  SA<span className="text-sky-400">YR</span>
-                </span>
-                <span className="ml-2 rounded-full border border-white/15 px-2.5 py-0.5 text-[10px] font-medium text-sky-300">
-                  {supabaseConnected
-                    ? t.controls.liveDbBadge
-                    : t.controls.demoBadge}
-                </span>
-              </div>
-              <p className="text-xs text-white/65 max-w-sm">{t.footer.note}</p>
+        <footer className="hidden md:block bg-[#0c1b2a] text-white mt-10">
+          <div className="mx-auto max-w-7xl px-6 py-8 flex flex-wrap items-center justify-between gap-6 border-b border-white/10">
+            <div className="flex items-center gap-2.5 font-display text-lg font-extrabold tracking-tight">
+              <Snowflake className="h-4 w-4 text-[#7ec4e8]" />
+              <span>
+                SA<span className="text-[#7ec4e8]">YR</span>
+              </span>
             </div>
-            <div className="md:col-span-7 flex flex-wrap justify-end gap-6 text-xs text-white/75">
+            <div className="flex flex-wrap items-center gap-6 text-xs text-white/75">
               {mainTabs.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className="hover:text-sky-400 transition"
+                  className="hover:text-[#7ec4e8] transition"
                 >
                   {item.label}
                 </Link>
               ))}
-              <Link href="/chat" className="hover:text-sky-400">
+              <Link href="/chat" className="hover:text-[#7ec4e8]">
                 {t.nav.chat}
               </Link>
-              <Link href="/map" className="hover:text-sky-400">
+              <Link href="/map" className="hover:text-[#7ec4e8]">
                 {t.nav.map}
               </Link>
             </div>
           </div>
-          <div className="mx-auto max-w-7xl px-6 py-4 flex items-center justify-between text-[11px] text-white/50">
+          <div className="mx-auto max-w-7xl px-6 py-4 flex items-center justify-between text-[11px] text-white/45">
             <span>© 2026 SAYR Uzbekistan</span>
-            <span>{t.footer.phase}</span>
+            <span>Qishki sayohat platformasi</span>
           </div>
         </footer>
       )}
 
-      {/* MOBILE CURVED-NOTCH FLOATING 5-TAB BOTTOM NAVIGATION (Home, Qidiruv, Reels, Sayohatlar, Profil) */}
-      <nav className="md:hidden fixed bottom-2.5 inset-x-3 z-40 mx-auto max-w-md h-[68px]">
+      {/* MOBILE MINIMAL ICON-FIRST BOTTOM BAR (Universal icons, zero label clutter) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-3 inset-x-4 z-40 mx-auto max-w-sm h-[60px]"
+      >
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex overflow-hidden rounded-[26px] drop-shadow-[0_10px_28px_rgba(10,25,45,0.22)]"
+          className="pointer-events-none absolute inset-0 flex overflow-hidden rounded-[26px] drop-shadow-[0_12px_28px_rgba(7,18,30,0.20)]"
         >
           <div
             className="h-full transition-all duration-300 ease-out"
             style={{
-              width: `calc(${activeTabIdx * 20 + 10}% - 40px)`,
+              width: `calc(${activeTabIdx * 20 + 10}% - 38px)`,
               backgroundColor: "var(--hava-surface)",
             }}
           />
           <svg
-            viewBox="0 0 80 68"
-            className="h-full w-[80px] shrink-0"
+            viewBox="0 0 76 60"
+            className="h-full w-[76px] shrink-0"
             preserveAspectRatio="none"
           >
             <path
-              d="M0,0 L10,0 C19,0 21,33 40,33 C59,33 61,0 70,0 L80,0 L80,68 L0,68 Z"
+              d="M0,0 L10,0 C18,0 20,28 38,28 C56,28 58,0 66,0 L76,0 L76,60 L0,60 Z"
               fill="var(--hava-surface)"
             />
           </svg>
@@ -321,21 +347,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           />
         </div>
 
-        {/* Floating Active Gradient Orb */}
+        {/* Floating Active Winter Orb */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-5 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-lg shadow-sky-500/40 transition-all duration-300 ease-out"
+          className="pointer-events-none absolute -top-4 flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#5ca4c9] to-[#246a8f] text-white shadow-lg shadow-[#246a8f]/35 transition-all duration-300 ease-out"
           style={{
-            left: `calc(${activeTabIdx * 20 + 10}% - 24px)`,
+            left: `calc(${activeTabIdx * 20 + 10}% - 22px)`,
           }}
         >
           {React.createElement(mainTabs[activeTabIdx].icon, {
-            className: "h-5 w-5",
+            className: "h-[19px] w-[19px]",
           })}
         </div>
 
-        {/* 5 Equal Interactive Tab Hit Areas */}
-        <div className="relative z-10 grid h-full grid-cols-5 items-end pb-2">
+        {/* 5 Clean Icon-Only Tabs */}
+        <div className="relative z-10 grid h-full grid-cols-5 items-center">
           {mainTabs.map((item, idx) => {
             const Icon = item.icon;
             const active = idx === activeTabIdx;
@@ -343,19 +369,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className="flex flex-col items-center justify-end gap-1 h-full"
+                aria-label={item.label}
+                title={item.label}
+                className="flex flex-col items-center justify-center h-full group"
               >
-                {!active && (
-                  <Icon className="h-5 w-5 opacity-60 transition-opacity" />
+                {active ? (
+                  <span className="mt-6 h-1.5 w-1.5 rounded-full bg-[var(--hava-ice)]" />
+                ) : (
+                  <Icon className="h-[20px] w-[20px] opacity-60 transition-all group-hover:opacity-100 group-hover:scale-105" />
                 )}
-                <span
-                  className={cn(
-                    "text-[10px] font-semibold transition-colors truncate max-w-full px-0.5",
-                    active ? "text-sky-600 dark:text-sky-400" : "opacity-65"
-                  )}
-                >
-                  {item.label}
-                </span>
               </Link>
             );
           })}

@@ -8,35 +8,37 @@
 }
 
 :root {
-  --hava-bg: #f4f7f9;
+  /* Classic Winter Alabaster & Glacial Slate (Eye-friendly day palette) */
+  --hava-bg: #f5f7f9;
   --hava-surface: #ffffff;
-  --hava-navy: #0e1e2e;
-  --hava-navy-deep: #091522;
-  --hava-text: #0f172a;
-  --hava-muted: #64748b;
-  --hava-border: rgba(15, 23, 42, 0.08);
-  --hava-glass: rgba(255, 255, 255, 0.88);
-  --hava-glass-border: rgba(14, 30, 46, 0.09);
-  --hava-ice: #0284c7;
-  --hava-ice-bright: #38bdf8;
-  --hava-ice-soft: #e0f2fe;
-  --hava-gold: #f59e0b;
+  --hava-navy: #0c1b2a;
+  --hava-navy-deep: #07121e;
+  --hava-text: #122030;
+  --hava-muted: #5d6f82;
+  --hava-border: rgba(12, 27, 42, 0.075);
+  --hava-glass: rgba(255, 255, 255, 0.86);
+  --hava-glass-border: rgba(12, 27, 42, 0.08);
+  --hava-ice: #246a8f;
+  --hava-ice-bright: #5ca4c9;
+  --hava-ice-soft: #e9f1f6;
+  --hava-gold: #b8862d;
 }
 
 html[data-theme="night"] {
-  --hava-bg: #070d16;
-  --hava-surface: #0e1a2b;
-  --hava-navy: #0b1626;
-  --hava-navy-deep: #050a12;
-  --hava-text: #f1f5f9;
-  --hava-muted: #94a3b8;
-  --hava-border: rgba(186, 230, 253, 0.12);
-  --hava-glass: rgba(14, 26, 43, 0.78);
-  --hava-glass-border: rgba(186, 230, 253, 0.16);
-  --hava-ice: #38bdf8;
-  --hava-ice-bright: #7dd3fc;
-  --hava-ice-soft: rgba(56, 189, 248, 0.14);
-  --hava-gold: #fbbf24;
+  /* Quiet Winter Pine & Midnight Slate (Low-glare eye-restful night palette) */
+  --hava-bg: #081019;
+  --hava-surface: #0f1c2b;
+  --hava-navy: #0b1624;
+  --hava-navy-deep: #050b12;
+  --hava-text: #eaf0f6;
+  --hava-muted: #93a5b8;
+  --hava-border: rgba(186, 218, 240, 0.11);
+  --hava-glass: rgba(15, 28, 43, 0.82);
+  --hava-glass-border: rgba(186, 218, 240, 0.14);
+  --hava-ice: #6bb4da;
+  --hava-ice-bright: #95cde9;
+  --hava-ice-soft: rgba(107, 180, 218, 0.13);
+  --hava-gold: #dfb15b;
 }
 
 html {

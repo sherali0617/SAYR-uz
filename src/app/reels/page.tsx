@@ -51,6 +51,7 @@ function ReelsContent() {
   const [commentInput, setCommentInput] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [reportedId, setReportedId] = useState<string | null>(null);
+  const [landscapeIds, setLandscapeIds] = useState<Record<string, boolean>>({});
 
   const scrollByOne = (dir: 1 | -1) => {
     if (!containerRef.current) return;
@@ -115,27 +116,53 @@ function ReelsContent() {
         </Link>
       </div>
 
-      {/* Vertical 9:16 Snap Feed */}
+      {/* Vertical 9:16 Snap Feed — adapts cleanly for both vertical Reels & wide landscape scenery */}
       <div
         ref={containerRef}
         className="relative h-full w-full snap-y snap-mandatory overflow-y-scroll rounded-[2rem] border border-sky-200/15 shadow-2xl no-scrollbar"
       >
         {orderedReels.map((reel) => {
           const isLiked = likedReelIds.includes(reel.id);
+          const isLandscape = Boolean(landscapeIds[reel.id]);
           return (
             <div
               key={reel.id}
               className="relative h-full w-full snap-start overflow-hidden bg-slate-950"
             >
               {reel.videoUrl ? (
-                <video
-                  src={reel.videoUrl}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  className="h-full w-full object-cover"
-                />
+                <>
+                  {isLandscape && (
+                    <video
+                      src={reel.videoUrl}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      aria-hidden="true"
+                      className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl"
+                    />
+                  )}
+                  <video
+                    src={reel.videoUrl}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    onLoadedMetadata={(e) => {
+                      const v = e.currentTarget;
+                      if (v.videoWidth > v.videoHeight) {
+                        setLandscapeIds((prev) => ({
+                          ...prev,
+                          [reel.id]: true,
+                        }));
+                      }
+                    }}
+                    className={cn(
+                      "relative z-10 h-full w-full",
+                      isLandscape ? "object-contain" : "object-cover"
+                    )}
+                  />
+                </>
               ) : (
                 <motion.img
                   src={reel.thumbnailUrl}
@@ -147,7 +174,7 @@ function ReelsContent() {
               )}
 
               <div
-                className={`absolute inset-0 bg-gradient-to-t ${reel.accentGradient}`}
+                className={`pointer-events-none absolute inset-0 z-10 bg-gradient-to-t ${reel.accentGradient}`}
               />
 
               {/* Right Action Rail */}

@@ -1,15 +1,20 @@
 import { createSupabaseBrowserClient } from "./client";
+import { verifyMediaMagicBytes } from "@/lib/security";
 
 /**
- * Uploads a photo or video file directly to Supabase Storage (`hava-media` bucket)
- * under `<userId>/<folder>/<timestamp>.<ext>` and returns the public URL.
- * Validates MIME type and max 50MB size before uploading.
+ * Validates file magic bytes & uploads a photo or video directly to Supabase Storage (`hava-media` bucket)
+ * under `<userId>/<folder>/<timestamp>.<safeExt>` and returns the public URL.
  */
 export async function uploadMediaToSupabase(
   file: File,
   userId: string,
   folder: "posts" | "reels" | "tours" | "avatars"
 ): Promise<{ url: string | null; error: string | null }> {
+  const magic = await verifyMediaMagicBytes(file);
+  if (!magic.ok || !magic.safeExt) {
+    return { url: null, error: magic.error || "INVALID_TYPE" };
+  }
+
   const supabase = createSupabaseBrowserClient();
 
   if (!supabase) {
@@ -17,29 +22,26 @@ export async function uploadMediaToSupabase(
     return { url: URL.createObjectURL(file), error: null };
   }
 
-  const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "video/mp4",
-    "video/webm",
-  ];
-  if (!allowedTypes.includes(file.type)) {
-    return { url: null, error: "INVALID_TYPE" };
-  }
-  if (file.size > 50 * 1024 * 1024) {
-    return { url: null, error: "TOO_LARGE" };
-  }
+  const safeContentType =
+    magic.safeExt === "jpg"
+      ? "image/jpeg"
+      : magic.safeExt === "png"
+      ? "image/png"
+      : magic.safeExt === "webp"
+      ? "image/webp"
+      : magic.safeExt === "webm"
+      ? "video/webm"
+      : "video/mp4";
 
-  const ext = file.name.split(".").pop() || "bin";
   const path = `${userId}/${folder}/${Date.now()}-${Math.random()
     .toString(36)
-    .slice(2, 7)}.${ext}`;
+    .slice(2, 7)}.${magic.safeExt}`;
 
   const { error: uploadErr } = await supabase.storage
     .from("hava-media")
     .upload(path, file, {
       cacheControl: "3600",
+      contentType: safeContentType,
       upsert: false,
     });
 

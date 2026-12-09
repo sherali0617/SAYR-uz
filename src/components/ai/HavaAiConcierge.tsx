@@ -87,30 +87,21 @@ export function HavaAiConcierge() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="hava-card w-full rounded-[24px] p-4 sm:px-6 flex items-center justify-between gap-4 text-left group hover:border-sky-400/50"
+        className="hava-card w-full rounded-[22px] px-4 py-3.5 sm:px-6 flex items-center justify-between gap-4 text-left group hover:border-sky-400/40"
       >
-        <div className="flex items-center gap-3.5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#0e1e2e] text-sky-400 shadow-md">
-            <Sparkles className="h-5 w-5" />
+        <div className="flex items-center gap-3.5 min-w-0">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0c1b2a] text-[#7ec4e8]">
+            <Sparkles className="h-4 w-4" />
           </span>
-          <div>
-            <div className="text-sm sm:text-base font-bold">
-              {locale === "uz"
-                ? "SAYR AI: Bugun qayerga borsam?"
-                : locale === "ru"
-                ? "SAYR AI: Куда поехать сегодня?"
-                : "SAYR AI: Where should I go today?"}
-            </div>
-            <div className="text-xs opacity-65">
-              {locale === "uz"
-                ? "Jonli rasm, video va sizni olib boradigan turlarni tavsiya qiladi"
-                : locale === "ru"
-                ? "Подберёт фото, видео и туры прямо к нужному месту"
-                : "Curates live visuals, Reels, and tours straight to your spot"}
-            </div>
+          <div className="text-sm sm:text-base font-semibold truncate">
+            {locale === "uz"
+              ? "SAYR AI — Bugun qayerga borsam?"
+              : locale === "ru"
+              ? "SAYR AI — Куда поехать сегодня?"
+              : "SAYR AI — Where should I go today?"}
           </div>
         </div>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-300 group-hover:scale-105 transition">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] group-hover:scale-105 transition">
           <ArrowUpRight className="h-4 w-4" />
         </span>
       </button>
