@@ -1,0 +1,114 @@
+export type Locale = "uz" | "ru" | "en";
+
+export type Season = "winter" | "spring" | "summer" | "autumn";
+
+export type CategorySlug =
+  | "mountain"
+  | "historical"
+  | "lake"
+  | "nature"
+  | "resort";
+
+export type UserRole = "guest" | "user" | "admin";
+
+export interface LocalizedText {
+  uz: string;
+  ru: string;
+  en: string;
+}
+
+export interface Destination {
+  id: string;
+  slug: string;
+  name: LocalizedText;
+  region: LocalizedText;
+  regionKey: string;
+  category: CategorySlug;
+  description: LocalizedText;
+  directions: LocalizedText;
+  bestSeason: Season;
+  travelTips: LocalizedText;
+  coordinates: {
+    lat: number;
+    lng: number;
+  };
+  altitudeMeters: number;
+  winterTempC: number;
+  coverImage: string;
+  gallery: string[];
+  videoUrl?: string;
+  rating: number;
+  viewsCount: number;
+  isTrending?: boolean;
+  isWinterPick?: boolean;
+}
+
+export interface UserProfile {
+  id: string;
+  username: string;
+  fullName: string;
+  avatarUrl: string;
+  bio: LocalizedText;
+  role: Exclude<UserRole, "guest">;
+  followersCount: number;
+}
+
+export interface ReelItem {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorUsername: string;
+  authorAvatar: string;
+  destinationSlug: string;
+  destinationName: LocalizedText;
+  regionName: LocalizedText;
+  thumbnailUrl: string;
+  videoUrl?: string;
+  caption: LocalizedText;
+  likesCount: number;
+  commentsCount: number;
+  createdAt: string;
+  accentGradient: string;
+}
+
+export interface PostItem {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorUsername: string;
+  authorAvatar: string;
+  destinationSlug: string;
+  imageUrl: string;
+  caption: LocalizedText;
+  likesCount: number;
+  createdAt: string;
+}
+
+export interface CommentItem {
+  id: string;
+  targetType: "destination" | "reel" | "post";
+  targetId: string;
+  authorName: string;
+  authorUsername: string;
+  authorAvatar: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface TravelCollection {
+  id: string;
+  title: string;
+  destinationIds: string[];
+  createdAt: string;
+}
+
+export interface ReportItem {
+  id: string;
+  targetType: "reel" | "post" | "comment";
+  targetId: string;
+  targetPreview: string;
+  reporterUsername: string;
+  reason: string;
+  status: "pending" | "resolved" | "dismissed";
+  createdAt: string;
+}
