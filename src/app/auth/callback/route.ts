@@ -7,7 +7,8 @@ export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const next = searchParams.get("next") ?? "/me";
-  const safeNext = next.startsWith("/") ? next : "/me";
+  const safeNext =
+    next.startsWith("/") && !next.startsWith("//") ? next : "/me";
 
   if (code) {
     const supabaseUrl = normalizeSupabaseUrl(

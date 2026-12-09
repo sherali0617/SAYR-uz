@@ -77,6 +77,7 @@ interface AppStateContextValue {
     username?: string
   ) => Promise<{ ok: boolean; error?: string }>;
   loginWithGoogle: () => Promise<void>;
+  resetPassword: (email: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
   updateProfile: (
     fullName: string,
@@ -153,6 +154,15 @@ interface AppStateContextValue {
 
 const isUuid = (id: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+const runDb = (op: PromiseLike<{ error: unknown }>) => {
+  void Promise.resolve(op).then(
+    ({ error }) => {
+      if (error) console.error("[SAYR DB]", error);
+    },
+    (err) => console.error("[SAYR DB]", err)
+  );
+};
 
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
@@ -345,27 +355,67 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         if (bookingRows) {
           setBookedTourIds(bookingRows.map((b) => String(b.tour_id)));
         }
+        if (isAdm) {
+          const { data: dbReports } = await supabase
+            .from("reports")
+            .select("*, profiles(username)")
+            .order("created_at", { ascending: false })
+            .limit(40);
+          if (dbReports && dbReports.length > 0) {
+            const mappedReports: ReportItem[] = dbReports.map(
+              (rep: Record<string, unknown>) => {
+                const prof = rep.profiles as Record<string, string> | null;
+                return {
+                  id: String(rep.id),
+                  targetType: rep.target_type as ReportItem["targetType"],
+                  targetId: String(rep.target_id),
+                  targetPreview: String(rep.target_preview || ""),
+                  reporterUsername: prof?.username || "sayr_user",
+                  reason: String(rep.reason || ""),
+                  status: (rep.status as ReportItem["status"]) || "pending",
+                  createdAt: "Yaqinda",
+                };
+              }
+            );
+            setReports([...mappedReports, ...INITIAL_REPORTS]);
+          }
+        }
       }
 
-      // Fetch real posts, reels, tours if present in Supabase
-      const [{ data: dbPosts }, { data: dbReels }, { data: dbTours }] =
-        await Promise.all([
-          supabase
-            .from("posts")
-            .select("*, profiles(username, full_name, avatar_url)")
-            .order("created_at", { ascending: false })
-            .limit(30),
-          supabase
-            .from("reels")
-            .select("*, profiles(username, full_name, avatar_url)")
-            .order("created_at", { ascending: false })
-            .limit(30),
-          supabase
-            .from("tours")
-            .select("*, profiles(username, full_name)")
-            .order("created_at", { ascending: false })
-            .limit(30),
-        ]);
+      // Fetch real posts, reels, tours, comments, and chat messages if present in Supabase
+      const [
+        { data: dbPosts },
+        { data: dbReels },
+        { data: dbTours },
+        { data: dbComments },
+        { data: dbChat },
+      ] = await Promise.all([
+        supabase
+          .from("posts")
+          .select("*, profiles(username, full_name, avatar_url)")
+          .order("created_at", { ascending: false })
+          .limit(30),
+        supabase
+          .from("reels")
+          .select("*, profiles(username, full_name, avatar_url)")
+          .order("created_at", { ascending: false })
+          .limit(30),
+        supabase
+          .from("tours")
+          .select("*, profiles(username, full_name)")
+          .order("created_at", { ascending: false })
+          .limit(30),
+        supabase
+          .from("comments")
+          .select("*, profiles(username, full_name, avatar_url)")
+          .order("created_at", { ascending: false })
+          .limit(50),
+        supabase
+          .from("chat_messages")
+          .select("*, profiles(username, full_name, avatar_url)")
+          .order("created_at", { ascending: true })
+          .limit(60),
+      ]);
 
       if (dbPosts && dbPosts.length > 0) {
         const mapped: PostItem[] = dbPosts.map((p: Record<string, unknown>) => {
@@ -375,8 +425,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             id: String(p.id),
             authorId: String(p.author_id),
             authorName: prof?.full_name || "Sayohatchi",
-            authorUsername: prof?.username || "hava_user",
-            authorAvatar: prof?.avatar_url || "HU",
+            authorUsername: prof?.username || "sayr_user",
+            authorAvatar: prof?.avatar_url || "SU",
             destinationSlug: String(p.destination_slug),
             imageUrl: String(p.image_url),
             caption: { uz: cap, ru: cap, en: cap },
@@ -402,8 +452,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               id: String(r.id),
               authorId: String(r.author_id),
               authorName: prof?.full_name || "Sayohatchi",
-              authorUsername: prof?.username || "hava_user",
-              authorAvatar: prof?.avatar_url || "HU",
+              authorUsername: prof?.username || "sayr_user",
+              authorAvatar: prof?.avatar_url || "SU",
               destinationSlug: dest.slug,
               destinationName: dest.name,
               regionName: dest.region,
@@ -433,7 +483,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               id: String(tRow.id),
               organizerId: String(tRow.organizer_id),
               organizerName: prof?.full_name || "SAYR Tour",
-              organizerUsername: prof?.username || "hava_tour",
+              organizerUsername: prof?.username || "sayr_tour",
               organizerPhone: String(tRow.organizer_phone || ""),
               destinationSlug: String(tRow.destination_slug),
               title: { uz: titleStr, ru: titleStr, en: titleStr },
@@ -455,6 +505,50 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           }
         );
         setRawTours([...mappedTours, ...INITIAL_TOURS]);
+      }
+
+      if (dbComments && dbComments.length > 0) {
+        const mappedComments: CommentItem[] = dbComments.map(
+          (c: Record<string, unknown>) => {
+            const prof = c.profiles as Record<string, string> | null;
+            return {
+              id: String(c.id),
+              targetType: c.target_type as CommentItem["targetType"],
+              targetId: String(c.target_id),
+              authorName: prof?.full_name || "Sayohatchi",
+              authorUsername: prof?.username || "sayr_user",
+              authorAvatar: prof?.avatar_url || "SU",
+              body: String(c.body || ""),
+              createdAt: "Yaqinda",
+            };
+          }
+        );
+        setComments([...mappedComments, ...INITIAL_COMMENTS]);
+      }
+
+      if (dbChat && dbChat.length > 0) {
+        const mappedChat: ChatMessage[] = dbChat.map(
+          (m: Record<string, unknown>) => {
+            const prof = m.profiles as Record<string, string> | null;
+            const dt = new Date(String(m.created_at));
+            const timeStr = Number.isNaN(dt.getTime())
+              ? "Hozir"
+              : `${String(dt.getHours()).padStart(2, "0")}:${String(
+                  dt.getMinutes()
+                ).padStart(2, "0")}`;
+            return {
+              id: String(m.id),
+              roomId: String(m.room_id),
+              authorName: prof?.full_name || "Sayohatchi",
+              authorUsername: prof?.username || "sayr_user",
+              authorAvatar: prof?.avatar_url || "SU",
+              body: String(m.body || ""),
+              placeSlug: m.place_slug ? String(m.place_slug) : undefined,
+              createdAt: timeStr,
+            };
+          }
+        );
+        setChatMessages([...INITIAL_CHAT_MESSAGES, ...mappedChat]);
       }
     };
 
@@ -655,6 +749,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     loginAsDemo("user");
   };
 
+  const resetPassword = async (
+    email: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) return { ok: false, error: "Email kiriting" };
+    if (!supabase) return { ok: true };
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo: `${window.location.origin}/auth/callback?next=/me`,
+    });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  };
+
   const logout = async () => {
     if (supabase) {
       await supabase.auth.signOut();
@@ -708,16 +815,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const dest = destinations.find((d) => d.id === destinationId);
       if (dest) {
         if (isSaved) {
-          void supabase
-            .from("saved_destinations")
-            .delete()
-            .eq("user_id", currentUser.id)
-            .eq("destination_slug", dest.slug);
+          runDb(
+            supabase
+              .from("saved_destinations")
+              .delete()
+              .eq("user_id", currentUser.id)
+              .eq("destination_slug", dest.slug)
+          );
         } else {
-          void supabase.from("saved_destinations").upsert({
-            user_id: currentUser.id,
-            destination_slug: dest.slug,
-          });
+          runDb(
+            supabase.from("saved_destinations").upsert({
+              user_id: currentUser.id,
+              destination_slug: dest.slug,
+            })
+          );
         }
       }
     }
@@ -736,16 +847,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       const dest = destinations.find((d) => d.id === destinationId);
       if (dest) {
         if (isVisited) {
-          void supabase
-            .from("visited_destinations")
-            .delete()
-            .eq("user_id", currentUser.id)
-            .eq("destination_slug", dest.slug);
+          runDb(
+            supabase
+              .from("visited_destinations")
+              .delete()
+              .eq("user_id", currentUser.id)
+              .eq("destination_slug", dest.slug)
+          );
         } else {
-          void supabase.from("visited_destinations").upsert({
-            user_id: currentUser.id,
-            destination_slug: dest.slug,
-          });
+          runDb(
+            supabase.from("visited_destinations").upsert({
+              user_id: currentUser.id,
+              destination_slug: dest.slug,
+            })
+          );
         }
       }
     }
@@ -767,18 +882,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     );
     if (supabase && currentUser && isUuid(reelId)) {
       if (isLiked) {
-        void supabase
-          .from("likes")
-          .delete()
-          .eq("user_id", currentUser.id)
-          .eq("target_type", "reel")
-          .eq("target_id", reelId);
+        runDb(
+          supabase
+            .from("likes")
+            .delete()
+            .eq("user_id", currentUser.id)
+            .eq("target_type", "reel")
+            .eq("target_id", reelId)
+        );
       } else {
-        void supabase.from("likes").upsert({
-          user_id: currentUser.id,
-          target_type: "reel",
-          target_id: reelId,
-        });
+        runDb(
+          supabase.from("likes").upsert({
+            user_id: currentUser.id,
+            target_type: "reel",
+            target_id: reelId,
+          })
+        );
       }
     }
     return true;
@@ -799,18 +918,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     );
     if (supabase && currentUser && isUuid(postId)) {
       if (isLiked) {
-        void supabase
-          .from("likes")
-          .delete()
-          .eq("user_id", currentUser.id)
-          .eq("target_type", "post")
-          .eq("target_id", postId);
+        runDb(
+          supabase
+            .from("likes")
+            .delete()
+            .eq("user_id", currentUser.id)
+            .eq("target_type", "post")
+            .eq("target_id", postId)
+        );
       } else {
-        void supabase.from("likes").upsert({
-          user_id: currentUser.id,
-          target_type: "post",
-          target_id: postId,
-        });
+        runDb(
+          supabase.from("likes").upsert({
+            user_id: currentUser.id,
+            target_type: "post",
+            target_id: postId,
+          })
+        );
       }
     }
     return true;
@@ -822,6 +945,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     body: string
   ) => {
     if (role === "guest" || !currentUser || !body.trim()) return false;
+    const cleanBody = body.trim();
     const newComment: CommentItem = {
       id: `c-${Date.now()}`,
       targetType,
@@ -829,7 +953,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       authorName: currentUser.fullName,
       authorUsername: currentUser.username,
       authorAvatar: currentUser.avatarUrl,
-      body: body.trim(),
+      body: cleanBody,
       createdAt: "Hozirgina",
     };
     setComments((prev) => [newComment, ...prev]);
@@ -841,12 +965,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       );
     }
     if (supabase) {
-      supabase.from("comments").insert({
-        author_id: currentUser.id,
-        target_type: targetType,
-        target_id: targetId,
-        body: body.trim(),
-      });
+      runDb(
+        supabase.from("comments").insert({
+          author_id: currentUser.id,
+          target_type: targetType,
+          target_id: targetId,
+          body: cleanBody,
+        })
+      );
     }
     return true;
   };
@@ -857,6 +983,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     placeSlug?: string
   ) => {
     if (role === "guest" || !currentUser || !body.trim()) return false;
+    const cleanBody = body.trim();
     const now = new Date();
     const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(
       now.getMinutes()
@@ -867,18 +994,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       authorName: currentUser.fullName,
       authorUsername: currentUser.username,
       authorAvatar: currentUser.avatarUrl,
-      body: body.trim(),
+      body: cleanBody,
       placeSlug: placeSlug || undefined,
       createdAt: timeStr,
     };
     setChatMessages((prev) => [...prev, msg]);
     if (supabase) {
-      supabase.from("chat_messages").insert({
-        room_id: roomId,
-        author_id: currentUser.id,
-        body: body.trim(),
-        place_slug: placeSlug || null,
-      });
+      runDb(
+        supabase.from("chat_messages").insert({
+          room_id: roomId,
+          author_id: currentUser.id,
+          body: cleanBody,
+          place_slug: placeSlug || null,
+        })
+      );
     }
     return true;
   };
@@ -926,8 +1055,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     caption: string
   ) => {
     if (!currentUser) return;
+    const tempId = `post-${Date.now()}`;
     const newPost: PostItem = {
-      id: `post-${Date.now()}`,
+      id: tempId,
       authorId: currentUser.id,
       authorName: currentUser.fullName,
       authorUsername: currentUser.username,
@@ -935,7 +1065,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       destinationSlug,
       imageUrl,
       caption: { uz: caption, ru: caption, en: caption },
-      likesCount: 1,
+      likesCount: 0,
       commentsCount: 0,
       createdAt: "Hozirgina",
       createdAtMs: Date.now(),
@@ -943,12 +1073,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setRawPosts((prev) => [newPost, ...prev]);
 
     if (supabase && !imageUrl.startsWith("blob:")) {
-      await supabase.from("posts").insert({
-        author_id: currentUser.id,
-        destination_slug: destinationSlug,
-        image_url: imageUrl,
-        caption,
-      });
+      const { data } = await supabase
+        .from("posts")
+        .insert({
+          author_id: currentUser.id,
+          destination_slug: destinationSlug,
+          image_url: imageUrl,
+          caption,
+        })
+        .select("id")
+        .single();
+      if (data?.id) {
+        setRawPosts((prev) =>
+          prev.map((p) => (p.id === tempId ? { ...p, id: String(data.id) } : p))
+        );
+      }
     }
   };
 
@@ -961,8 +1100,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (!currentUser) return;
     const dest =
       destinations.find((d) => d.slug === destinationSlug) ?? destinations[0];
+    const thumb = isVideo ? dest.coverImage : mediaUrl;
+    const tempId = `reel-${Date.now()}`;
     const newReel: ReelItem = {
-      id: `reel-${Date.now()}`,
+      id: tempId,
       authorId: currentUser.id,
       authorName: currentUser.fullName,
       authorUsername: currentUser.username,
@@ -970,10 +1111,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       destinationSlug: dest.slug,
       destinationName: dest.name,
       regionName: dest.region,
-      thumbnailUrl: isVideo ? dest.coverImage : mediaUrl,
+      thumbnailUrl: thumb,
       videoUrl: isVideo ? mediaUrl : undefined,
       caption: { uz: caption, ru: caption, en: caption },
-      likesCount: 1,
+      likesCount: 0,
       commentsCount: 0,
       createdAt: "Hozirgina",
       createdAtMs: Date.now(),
@@ -982,13 +1123,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setRawReels((prev) => [newReel, ...prev]);
 
     if (supabase && !mediaUrl.startsWith("blob:")) {
-      await supabase.from("reels").insert({
-        author_id: currentUser.id,
-        destination_slug: dest.slug,
-        video_url: mediaUrl,
-        thumbnail_url: dest.coverImage,
-        caption,
-      });
+      const { data } = await supabase
+        .from("reels")
+        .insert({
+          author_id: currentUser.id,
+          destination_slug: dest.slug,
+          video_url: mediaUrl,
+          thumbnail_url: thumb,
+          caption,
+        })
+        .select("id")
+        .single();
+      if (data?.id) {
+        setRawReels((prev) =>
+          prev.map((r) => (r.id === tempId ? { ...r, id: String(data.id) } : r))
+        );
+      }
     }
   };
 
@@ -1009,8 +1159,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       destinations.find((d) => d.slug === tourInput.destinationSlug) ??
       destinations[0];
     const cover = tourInput.coverImage || dest.coverImage;
+    const tempId = `tour-${Date.now()}`;
     const newTour: TourItem = {
-      id: `tour-${Date.now()}`,
+      id: tempId,
       organizerId: currentUser.id,
       organizerName: currentUser.fullName,
       organizerUsername: currentUser.username,
@@ -1041,21 +1192,30 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setRawTours((prev) => [newTour, ...prev]);
 
     if (supabase) {
-      await supabase.from("tours").insert({
-        organizer_id: currentUser.id,
-        destination_slug: dest.slug,
-        title: tourInput.title,
-        description: tourInput.description,
-        price_uzs: tourInput.priceUzs,
-        departure_city: currentUser.homeCity || "Toshkent",
-        departure_date: tourInput.departureDate,
-        seats_total: tourInput.seatsTotal,
-        seats_left: tourInput.seatsTotal,
-        includes: tourInput.includes,
-        organizer_phone: tourInput.organizerPhone,
-        cover_image: cover,
-        is_promoted: tourInput.isPromoted,
-      });
+      const { data } = await supabase
+        .from("tours")
+        .insert({
+          organizer_id: currentUser.id,
+          destination_slug: dest.slug,
+          title: tourInput.title,
+          description: tourInput.description,
+          price_uzs: tourInput.priceUzs,
+          departure_city: currentUser.homeCity || "Toshkent",
+          departure_date: tourInput.departureDate,
+          seats_total: tourInput.seatsTotal,
+          seats_left: tourInput.seatsTotal,
+          includes: tourInput.includes,
+          organizer_phone: tourInput.organizerPhone,
+          cover_image: cover,
+          is_promoted: tourInput.isPromoted,
+        })
+        .select("id")
+        .single();
+      if (data?.id) {
+        setRawTours((prev) =>
+          prev.map((t) => (t.id === tempId ? { ...t, id: String(data.id) } : t))
+        );
+      }
     }
   };
 
@@ -1071,29 +1231,44 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       )
     );
     if (supabase && currentUser && isUuid(tourId)) {
-      void supabase.from("tour_bookings").insert({
-        tour_id: tourId,
-        user_id: currentUser.id,
-        seats: 1,
-        phone: currentUser.username,
-      });
+      runDb(
+        supabase.from("tour_bookings").insert({
+          tour_id: tourId,
+          user_id: currentUser.id,
+          seats: 1,
+          phone: currentUser.username,
+        })
+      );
     }
     return true;
   };
 
   const togglePromoteTour = (tourId: string) => {
     if (role !== "admin") return;
+    const current = rawTours.find((t) => t.id === tourId);
+    const nextPromoted = current ? !current.isPromoted : true;
     setRawTours((prev) =>
       prev.map((t) =>
         t.id === tourId
           ? {
               ...t,
-              isPromoted: !t.isPromoted,
-              promotedLabel: !t.isPromoted ? "Reklama • TOP" : undefined,
+              isPromoted: nextPromoted,
+              promotedLabel: nextPromoted ? "Reklama • TOP" : undefined,
             }
           : t
       )
     );
+    if (supabase && isUuid(tourId)) {
+      runDb(
+        supabase
+          .from("tours")
+          .update({
+            is_promoted: nextPromoted,
+            promoted_label: nextPromoted ? "Reklama • TOP" : "Reklama",
+          })
+          .eq("id", tourId)
+      );
+    }
   };
 
   const submitReport = (
@@ -1113,6 +1288,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       createdAt: "Hozirgina",
     };
     setReports((prev) => [newReport, ...prev]);
+    if (supabase && currentUser) {
+      runDb(
+        supabase.from("reports").insert({
+          reporter_id: currentUser.id,
+          target_type: targetType,
+          target_id: targetId,
+          target_preview: preview,
+          reason,
+        })
+      );
+    }
   };
 
   const addDestination = (
@@ -1140,6 +1326,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setReports((prev) =>
       prev.map((r) => (r.id === id ? { ...r, status } : r))
     );
+    if (supabase && isUuid(id)) {
+      runDb(supabase.from("reports").update({ status }).eq("id", id));
+    }
   };
 
   return (
@@ -1171,6 +1360,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         loginAsDemo,
         loginWithForm,
         loginWithGoogle,
+        resetPassword,
         logout,
         updateProfile,
         toggleSaveDestination,

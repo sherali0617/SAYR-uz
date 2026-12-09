@@ -9,8 +9,13 @@ import { useAppState } from "@/context/AppStateContext";
 export default function AuthPage() {
   const router = useRouter();
   const { t } = useLanguage();
-  const { supabaseConnected, loginAsDemo, loginWithForm, loginWithGoogle } =
-    useAppState();
+  const {
+    supabaseConnected,
+    loginAsDemo,
+    loginWithForm,
+    loginWithGoogle,
+    resetPassword,
+  } = useAppState();
 
   const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
   const [email, setEmail] = useState("");
@@ -24,7 +29,15 @@ export default function AuthPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
+    setResetMsg(false);
     if (mode === "forgot") {
+      setLoading(true);
+      const res = await resetPassword(email);
+      setLoading(false);
+      if (!res.ok) {
+        setErrorMsg(res.error || "Xatolik yuz berdi");
+        return;
+      }
       setResetMsg(true);
       return;
     }
