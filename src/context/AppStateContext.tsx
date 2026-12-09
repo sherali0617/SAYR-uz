@@ -151,6 +151,9 @@ interface AppStateContextValue {
   setMusicVolume: (vol: number) => void;
 }
 
+const isUuid = (id: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
 export function AppStateProvider({ children }: { children: React.ReactNode }) {
@@ -256,15 +259,41 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       } = await supabase.auth.getUser();
 
       if (user) {
-        const [{ data: profile }, { data: adminRow }] = await Promise.all([
+        const [
+          { data: profile },
+          { data: adminRow },
+          { data: savedRows },
+          { data: visitedRows },
+          { data: likeRows },
+          { data: bookingRows },
+        ] = await Promise.all([
           supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
           supabase
             .from("admin_roles")
             .select("role")
             .eq("user_id", user.id)
             .maybeSingle(),
+          supabase
+            .from("saved_destinations")
+            .select("destination_slug")
+            .eq("user_id", user.id),
+          supabase
+            .from("visited_destinations")
+            .select("destination_slug")
+            .eq("user_id", user.id),
+          supabase
+            .from("likes")
+            .select("target_type, target_id")
+            .eq("user_id", user.id),
+          supabase
+            .from("tour_bookings")
+            .select("tour_id")
+            .eq("user_id", user.id),
         ]);
 
+        const meta = (user.user_metadata || {}) as Record<string, string>;
+        const googleName = meta.full_name || meta.name;
+        const googlePic = meta.avatar_url || meta.picture;
         const isAdm = Boolean(adminRow);
         setRole(isAdm ? "admin" : "user");
         setCurrentUser({
@@ -273,10 +302,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             profile?.username ||
             user.email?.split("@")[0] ||
             "traveler",
-          fullName: profile?.full_name || "SAYR Sayohatchi",
+          fullName: profile?.full_name || googleName || "SAYR Sayohatchi",
           avatarUrl:
             profile?.avatar_url ||
-            (profile?.full_name?.[0] || "H").toUpperCase(),
+            googlePic ||
+            ((profile?.full_name || googleName || "S")[0]).toUpperCase(),
           bio: {
             uz: profile?.bio || DEMO_USER.bio.uz,
             ru: profile?.bio || DEMO_USER.bio.ru,
@@ -287,6 +317,34 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           role: isAdm ? "admin" : "user",
           followersCount: profile?.followers_count ?? 0,
         });
+
+        if (savedRows) {
+          const savedIds = INITIAL_DESTINATIONS.filter((d) =>
+            savedRows.some((s) => s.destination_slug === d.slug)
+          ).map((d) => d.id);
+          setSavedDestinationIds(savedIds);
+        }
+        if (visitedRows) {
+          const visitedIds = INITIAL_DESTINATIONS.filter((d) =>
+            visitedRows.some((v) => v.destination_slug === d.slug)
+          ).map((d) => d.id);
+          setVisitedDestinationIds(visitedIds);
+        }
+        if (likeRows) {
+          setLikedPostIds(
+            likeRows
+              .filter((l) => l.target_type === "post")
+              .map((l) => String(l.target_id))
+          );
+          setLikedReelIds(
+            likeRows
+              .filter((l) => l.target_type === "reel")
+              .map((l) => String(l.target_id))
+          );
+        }
+        if (bookingRows) {
+          setBookedTourIds(bookingRows.map((b) => String(b.tour_id)));
+        }
       }
 
       // Fetch real posts, reels, tours if present in Supabase
@@ -589,7 +647,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/me`,
+          redirectTo: `${window.location.origin}/auth/callback?next=/me`,
         },
       });
       return;
@@ -640,21 +698,57 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const toggleSaveDestination = (destinationId: string) => {
     if (role === "guest") return false;
+    const isSaved = savedDestinationIds.includes(destinationId);
     setSavedDestinationIds((prev) =>
-      prev.includes(destinationId)
+      isSaved
         ? prev.filter((id) => id !== destinationId)
         : [...prev, destinationId]
     );
+    if (supabase && currentUser) {
+      const dest = destinations.find((d) => d.id === destinationId);
+      if (dest) {
+        if (isSaved) {
+          void supabase
+            .from("saved_destinations")
+            .delete()
+            .eq("user_id", currentUser.id)
+            .eq("destination_slug", dest.slug);
+        } else {
+          void supabase.from("saved_destinations").upsert({
+            user_id: currentUser.id,
+            destination_slug: dest.slug,
+          });
+        }
+      }
+    }
     return true;
   };
 
   const toggleVisitedDestination = (destinationId: string) => {
     if (role === "guest") return false;
+    const isVisited = visitedDestinationIds.includes(destinationId);
     setVisitedDestinationIds((prev) =>
-      prev.includes(destinationId)
+      isVisited
         ? prev.filter((id) => id !== destinationId)
         : [...prev, destinationId]
     );
+    if (supabase && currentUser) {
+      const dest = destinations.find((d) => d.id === destinationId);
+      if (dest) {
+        if (isVisited) {
+          void supabase
+            .from("visited_destinations")
+            .delete()
+            .eq("user_id", currentUser.id)
+            .eq("destination_slug", dest.slug);
+        } else {
+          void supabase.from("visited_destinations").upsert({
+            user_id: currentUser.id,
+            destination_slug: dest.slug,
+          });
+        }
+      }
+    }
     return true;
   };
 
@@ -671,6 +765,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           : r
       )
     );
+    if (supabase && currentUser && isUuid(reelId)) {
+      if (isLiked) {
+        void supabase
+          .from("likes")
+          .delete()
+          .eq("user_id", currentUser.id)
+          .eq("target_type", "reel")
+          .eq("target_id", reelId);
+      } else {
+        void supabase.from("likes").upsert({
+          user_id: currentUser.id,
+          target_type: "reel",
+          target_id: reelId,
+        });
+      }
+    }
     return true;
   };
 
@@ -687,6 +797,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           : p
       )
     );
+    if (supabase && currentUser && isUuid(postId)) {
+      if (isLiked) {
+        void supabase
+          .from("likes")
+          .delete()
+          .eq("user_id", currentUser.id)
+          .eq("target_type", "post")
+          .eq("target_id", postId);
+      } else {
+        void supabase.from("likes").upsert({
+          user_id: currentUser.id,
+          target_type: "post",
+          target_id: postId,
+        });
+      }
+    }
     return true;
   };
 
@@ -944,6 +1070,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           : t
       )
     );
+    if (supabase && currentUser && isUuid(tourId)) {
+      void supabase.from("tour_bookings").insert({
+        tour_id: tourId,
+        user_id: currentUser.id,
+        seats: 1,
+        phone: currentUser.username,
+      });
+    }
     return true;
   };
 

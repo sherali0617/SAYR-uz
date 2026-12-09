@@ -380,8 +380,8 @@ begin
   values (
     new.id,
     coalesce(new.raw_user_meta_data->>'username', split_part(new.email, '@', 1) || '_' || substr(new.id::text, 1, 4)),
-    coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)),
-    upper(left(coalesce(new.raw_user_meta_data->>'full_name', new.email), 2))
+    coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', split_part(new.email, '@', 1)),
+    coalesce(new.raw_user_meta_data->>'avatar_url', new.raw_user_meta_data->>'picture', upper(left(coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name', new.email), 2)))
   )
   on conflict (id) do nothing;
   return new;

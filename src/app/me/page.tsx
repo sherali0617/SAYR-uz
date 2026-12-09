@@ -90,9 +90,17 @@ export default function ProfilePage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="rounded-full bg-gradient-to-tr from-sky-500 via-cyan-400 to-amber-400 p-[3px] shrink-0">
-              <div className="flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full border-2 border-[var(--hava-surface)] bg-[#0e1e2e] text-xl sm:text-2xl font-extrabold text-white">
-                {currentUser.avatarUrl}
-              </div>
+              {currentUser.avatarUrl.startsWith("http") ? (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.fullName}
+                  className="h-16 w-16 sm:h-20 sm:w-20 rounded-full border-2 border-[var(--hava-surface)] object-cover"
+                />
+              ) : (
+                <div className="flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full border-2 border-[var(--hava-surface)] bg-[#0e1e2e] text-xl sm:text-2xl font-extrabold text-white">
+                  {currentUser.avatarUrl}
+                </div>
+              )}
             </div>
 
             <div className="space-y-1">
