@@ -404,78 +404,23 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     loadSupabaseSessionAndData();
   }, [supabase]);
 
-  // Web Audio API Winter Ambient Synthesizer
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const masterGainRef = useRef<GainNode | null>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Uploaded Winter Theme Music Player (/public/audio/winter-theme.mp4)
+  const winterAudioRef = useRef<HTMLVideoElement | null>(null);
 
   const stopAmbientAudio = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    if (masterGainRef.current && audioCtxRef.current) {
-      try {
-        masterGainRef.current.gain.setTargetAtTime(
-          0.0001,
-          audioCtxRef.current.currentTime,
-          0.35
-        );
-      } catch {
-        // ignore
-      }
+    if (winterAudioRef.current) {
+      winterAudioRef.current.pause();
     }
     setMusicPlaying(false);
   }, []);
 
-  const startAmbientAudio = useCallback(() => {
+  const startAmbientAudio = useCallback(async () => {
     try {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext })
-          .webkitAudioContext;
-      if (!audioCtxRef.current) audioCtxRef.current = new AudioCtx();
-      const ctx = audioCtxRef.current;
-      if (ctx.state === "suspended") ctx.resume();
-
-      if (!masterGainRef.current) {
-        const gain = ctx.createGain();
-        gain.gain.value = musicVolume * 0.14;
-        gain.connect(ctx.destination);
-        masterGainRef.current = gain;
-      } else {
-        masterGainRef.current.gain.setTargetAtTime(
-          musicVolume * 0.14,
-          ctx.currentTime,
-          0.3
-        );
-      }
-
-      const notes = [261.63, 311.13, 392.0, 466.16, 523.25, 622.25];
-      let step = 0;
-
-      const playChime = () => {
-        if (!audioCtxRef.current || !masterGainRef.current) return;
-        const now = audioCtxRef.current.currentTime;
-        const osc = audioCtxRef.current.createOscillator();
-        const noteGain = audioCtxRef.current.createGain();
-        osc.type = "sine";
-        osc.frequency.value = notes[step % notes.length];
-        step += Math.random() > 0.4 ? 1 : 2;
-
-        noteGain.gain.setValueAtTime(0.0001, now);
-        noteGain.gain.exponentialRampToValueAtTime(0.28, now + 0.6);
-        noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
-
-        osc.connect(noteGain);
-        noteGain.connect(masterGainRef.current);
-        osc.start(now);
-        osc.stop(now + 4.0);
-      };
-
-      playChime();
-      if (intervalRef.current) clearInterval(intervalRef.current);
-      intervalRef.current = setInterval(playChime, 2400);
+      const el = winterAudioRef.current;
+      if (!el) return;
+      el.volume = musicVolume;
+      el.muted = false;
+      await el.play();
       setMusicPlaying(true);
     } catch {
       setMusicPlaying(false);
@@ -484,25 +429,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const toggleMusic = () => {
     if (musicPlaying) stopAmbientAudio();
-    else startAmbientAudio();
+    else void startAmbientAudio();
   };
 
   const setMusicVolume = (vol: number) => {
     setMusicVolumeState(vol);
-    if (masterGainRef.current && audioCtxRef.current && musicPlaying) {
-      masterGainRef.current.gain.setTargetAtTime(
-        vol * 0.14,
-        audioCtxRef.current.currentTime,
-        0.1
-      );
+    if (winterAudioRef.current) {
+      winterAudioRef.current.volume = vol;
     }
   };
-
-  useEffect(() => {
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, []);
 
   useEffect(() => {
     try {
@@ -1122,6 +1057,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setMusicVolume,
       }}
     >
+      <video
+        ref={winterAudioRef}
+        src="/audio/winter-theme.mp4"
+        loop
+        playsInline
+        preload="metadata"
+        className="hidden"
+      />
       {children}
     </AppStateContext.Provider>
   );
