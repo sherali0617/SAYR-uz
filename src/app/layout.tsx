@@ -1,32 +1,33 @@
 import type { Metadata } from "next";
-import { Inter, Plus_Jakarta_Sans, Cormorant_Garamond } from "next/font/google";
+import { Outfit, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { AppStateProvider } from "@/context/AppStateContext";
 import { AppShell } from "@/components/layout/AppShell";
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin", "cyrillic"],
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+const outfit = Outfit({
+  variable: "--font-outfit",
   subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  weight: ["300", "400", "500", "600", "700", "800"],
 });
 
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
-  subsets: ["latin", "cyrillic"],
-  weight: ["500", "600", "700"],
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-serif",
+  subsets: ["latin"],
+  weight: ["400"],
   style: ["normal", "italic"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-mono",
+  subsets: ["latin", "cyrillic"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
   title: "HAVA — Uzbekistan Winter Travel Discovery Platform",
   description:
-    "Discover Uzbekistan's finest snowy peaks, Silk Road monuments, vertical travel Reels, and interactive winter map.",
+    "Discover Uzbekistan's finest snowy peaks, Tashkent landmarks, travel stories, interactive map, and community chats.",
 };
 
 export default function RootLayout({
@@ -37,10 +38,10 @@ export default function RootLayout({
   return (
     <html
       lang="uz"
-      data-theme="night"
-      className={`${inter.variable} ${jakarta.variable} ${cormorant.variable} h-full antialiased`}
+      data-theme="day"
+      className={`${outfit.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col selection:bg-sky-400/30 selection:text-sky-100">
+      <body className="min-h-full flex flex-col selection:bg-sky-500/25">
         <LanguageProvider>
           <AppStateProvider>
             <AppShell>{children}</AppShell>

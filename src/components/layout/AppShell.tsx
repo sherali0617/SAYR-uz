@@ -4,19 +4,16 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Film,
+  ArrowUpRight,
   Home,
-  MapPin,
   MessageCircle,
   Moon,
-  PlusSquare,
   Search,
   ShieldCheck,
   Snowflake,
   Sun,
   User,
 } from "lucide-react";
-import { motion } from "framer-motion";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { WinterSnowCanvas } from "@/components/animations/WinterSnowCanvas";
@@ -26,8 +23,8 @@ import { Locale } from "@/types/hava";
 import { cn } from "@/lib/utils";
 
 const LOCALES: { code: Locale; label: string }[] = [
-  { code: "uz", label: "O‘Z" },
-  { code: "ru", label: "РУ" },
+  { code: "uz", label: "UZ" },
+  { code: "ru", label: "RU" },
   { code: "en", label: "EN" },
 ];
 
@@ -43,7 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setThemeMode,
   } = useAppState();
 
-  // Exact 4 main navigation tabs requested (1-Home, 2-Qidiruv, 3-Suhbatlar, 4-Profil)
+  // Exact 4 main tabs requested: 1-Home, 2-Qidiruv, 3-Suhbatlar, 4-Profil
   const mainTabs = [
     { href: "/", label: t.nav.home, icon: Home },
     { href: "/explore", label: t.nav.explore, icon: Search },
@@ -51,35 +48,41 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/me", label: t.nav.profile, icon: User },
   ];
 
+  const activeTabIdx = Math.max(
+    0,
+    mainTabs.findIndex((item) =>
+      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
+    )
+  );
+
+  const cycleLocale = () => {
+    const idx = LOCALES.findIndex((l) => l.code === locale);
+    setLocale(LOCALES[(idx + 1) % LOCALES.length].code);
+  };
+
   const isReelsPage = pathname === "/reels";
 
   return (
-    <div className="relative min-h-screen flex flex-col md:flex-row">
+    <div className="relative min-h-screen flex flex-col">
       <AuroraBackdrop />
       <WinterSnowCanvas />
 
-      {/* Desktop Instagram-Style Left Sidebar */}
-      <aside className="hidden md:flex md:w-20 lg:w-64 shrink-0 flex-col justify-between border-r border-white/10 bg-slate-950/35 backdrop-blur-xl sticky top-0 h-screen p-3 lg:p-5 z-40">
-        <div className="space-y-7">
-          {/* Brand */}
-          <Link href="/" className="flex items-center gap-3 px-2 pt-1 group">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-400 via-cyan-300 to-amber-300 text-slate-950 font-extrabold text-lg shadow-lg shadow-sky-500/20 group-hover:scale-105 transition">
-              H
+      {/* FLOATING PILL TOP HEADER (Desktop + Mobile, HosilBozori style) */}
+      <header className="sticky top-0 z-40 px-2.5 pt-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-full bg-[#0e1e2e]/95 px-3.5 py-2 sm:px-5 sm:py-2.5 text-white shadow-xl shadow-slate-950/15 backdrop-blur-xl border border-white/10">
+          {/* Left: Brand Logo */}
+          <Link href="/" className="flex items-center gap-2 shrink-0 group">
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-md shadow-sky-500/30 transition-transform group-hover:scale-105">
+              <Snowflake className="h-4 w-4" />
             </span>
-            <div className="hidden lg:block leading-tight">
-              <span className="font-display text-lg font-extrabold tracking-wider">
-                HAVA
-              </span>
-              <span className="block text-[10px] uppercase tracking-widest text-sky-300/80">
-                Uzbekistan
-              </span>
-            </div>
+            <span className="font-display text-lg font-extrabold tracking-tight">
+              HA<span className="text-sky-400">VA</span>
+            </span>
           </Link>
 
-          {/* 4 Primary Nav Tabs */}
-          <nav className="space-y-1.5">
+          {/* Center-Left Desktop Nav Links */}
+          <nav className="hidden lg:flex items-center gap-6 text-sm font-medium">
             {mainTabs.map((item) => {
-              const Icon = item.icon;
               const active =
                 item.href === "/"
                   ? pathname === "/"
@@ -89,230 +92,262 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "relative flex items-center gap-3.5 rounded-2xl px-3.5 py-3 text-sm font-semibold transition",
+                    "transition-colors",
                     active
-                      ? "bg-white/10 text-white shadow-sm"
-                      : "opacity-75 hover:opacity-100 hover:bg-white/5"
+                      ? "text-sky-400 font-semibold"
+                      : "text-white/80 hover:text-white"
                   )}
                 >
-                  <Icon
-                    className={cn(
-                      "h-6 w-6 shrink-0",
-                      active && "text-amber-300 scale-105"
-                    )}
-                  />
-                  <span className="hidden lg:inline">{item.label}</span>
-                  {active && (
-                    <motion.span
-                      layoutId="sidebar-active-dot"
-                      className="ml-auto hidden lg:block h-2 w-2 rounded-full bg-amber-400"
-                    />
-                  )}
+                  {item.label}
                 </Link>
               );
             })}
-
-            <div className="my-3 border-t border-white/10" />
-
-            {/* Secondary quick tools */}
             <Link
               href="/reels"
               className={cn(
-                "flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-sm font-medium transition",
+                "transition-colors",
                 pathname.startsWith("/reels")
-                  ? "bg-white/10 text-sky-300"
-                  : "opacity-70 hover:opacity-100 hover:bg-white/5"
+                  ? "text-sky-400 font-semibold"
+                  : "text-white/75 hover:text-white"
               )}
             >
-              <Film className="h-5 w-5 shrink-0" />
-              <span className="hidden lg:inline">{t.nav.reels}</span>
+              {t.nav.reels}
             </Link>
-
             <Link
               href="/map"
               className={cn(
-                "flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-sm font-medium transition",
+                "transition-colors",
                 pathname.startsWith("/map")
-                  ? "bg-white/10 text-sky-300"
-                  : "opacity-70 hover:opacity-100 hover:bg-white/5"
+                  ? "text-sky-400 font-semibold"
+                  : "text-white/75 hover:text-white"
               )}
             >
-              <MapPin className="h-5 w-5 shrink-0" />
-              <span className="hidden lg:inline">{t.nav.map}</span>
+              {t.nav.map}
             </Link>
-
-            <Link
-              href="/create"
-              className="flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-amber-300 hover:bg-amber-400/10 transition"
-            >
-              <PlusSquare className="h-5 w-5 shrink-0" />
-              <span className="hidden lg:inline">{t.nav.create}</span>
-            </Link>
-
-            {role === "admin" && (
-              <Link
-                href="/admin"
-                className="flex items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-sm font-semibold text-amber-400 hover:bg-amber-400/10 transition"
-              >
-                <ShieldCheck className="h-5 w-5 shrink-0" />
-                <span className="hidden lg:inline">{t.nav.admin}</span>
-              </Link>
-            )}
           </nav>
-        </div>
 
-        {/* Bottom Sidebar Controls */}
-        <div className="space-y-3 border-t border-white/10 pt-4">
-          <div className="hidden lg:flex items-center justify-between gap-2">
-            <div className="frost-glass flex items-center rounded-full p-0.5 text-[11px] font-bold">
-              {LOCALES.map((loc) => (
-                <button
-                  key={loc.code}
-                  type="button"
-                  onClick={() => setLocale(loc.code)}
-                  className={cn(
-                    "rounded-full px-2 py-1 transition",
-                    locale === loc.code
-                      ? "bg-sky-300 text-slate-950"
-                      : "opacity-70 hover:opacity-100"
-                  )}
-                >
-                  {loc.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setSnowEnabled(!snowEnabled)}
-                title={snowEnabled ? t.controls.snowOn : t.controls.snowOff}
+          {/* Right Controls Cluster */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Theme Pill Switch (Day/Night like HosilBozori) */}
+            <button
+              type="button"
+              onClick={() =>
+                setThemeMode(themeMode === "night" ? "day" : "night")
+              }
+              aria-label="Theme toggle"
+              className="relative flex h-7 w-13 items-center rounded-full bg-white/15 p-0.5 transition hover:bg-white/20"
+            >
+              <span
                 className={cn(
-                  "frost-glass flex h-8 w-8 items-center justify-center rounded-full",
-                  snowEnabled ? "text-sky-300" : "opacity-50"
+                  "flex h-6 w-6 items-center justify-center rounded-full bg-white text-slate-900 shadow transition-transform duration-300",
+                  themeMode === "night" ? "translate-x-6" : "translate-x-0"
                 )}
-              >
-                <Snowflake className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  setThemeMode(themeMode === "night" ? "day" : "night")
-                }
-                className="frost-glass flex h-8 w-8 items-center justify-center rounded-full text-amber-300"
               >
                 {themeMode === "night" ? (
-                  <Sun className="h-4 w-4" />
+                  <Moon className="h-3.5 w-3.5 text-sky-600" />
                 ) : (
-                  <Moon className="h-4 w-4 text-sky-600" />
+                  <Sun className="h-3.5 w-3.5 text-amber-500" />
                 )}
-              </button>
-            </div>
-          </div>
+              </span>
+            </button>
 
-          <div className="hidden lg:flex items-center justify-between gap-2">
-            <MusicCapsule />
-            <Link
-              href={role === "guest" ? "/auth" : "/me"}
-              className="frost-glass rounded-full px-3 py-1.5 text-xs font-semibold truncate max-w-[115px]"
-            >
-              {currentUser ? `@${currentUser.username}` : t.nav.login}
-            </Link>
-          </div>
-        </div>
-      </aside>
-
-      {/* Mobile Top Instagram-Style Header */}
-      <header className="md:hidden sticky top-0 z-40 border-b border-white/10 bg-slate-950/65 backdrop-blur-xl px-3.5 py-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-amber-300 text-slate-950 font-extrabold text-sm">
-              H
-            </span>
-            <span className="font-display text-base font-extrabold tracking-wide">
-              HAVA
-            </span>
-          </Link>
-
-          <div className="flex items-center gap-1.5">
-            <div className="frost-glass flex items-center rounded-full p-0.5 text-[10px] font-bold">
-              {LOCALES.map((loc) => (
-                <button
-                  key={loc.code}
-                  type="button"
-                  onClick={() => setLocale(loc.code)}
-                  className={cn(
-                    "rounded-full px-1.5 py-0.5 transition",
-                    locale === loc.code
-                      ? "bg-sky-300 text-slate-950"
-                      : "opacity-70"
-                  )}
-                >
-                  {loc.label}
-                </button>
-              ))}
-            </div>
-
+            {/* 6-sided Snow Toggle */}
             <button
               type="button"
               onClick={() => setSnowEnabled(!snowEnabled)}
-              aria-label="Snow"
+              title={snowEnabled ? t.controls.snowOn : t.controls.snowOff}
               className={cn(
-                "frost-glass flex h-8 w-8 items-center justify-center rounded-full",
-                snowEnabled ? "text-sky-300" : "opacity-50"
+                "flex h-8 w-8 items-center justify-center rounded-full border border-white/15 transition",
+                snowEnabled
+                  ? "bg-sky-400/20 text-sky-300"
+                  : "bg-white/5 text-white/50"
               )}
             >
               <Snowflake className="h-4 w-4" />
             </button>
 
+            {/* Desktop Segmented Language Pill */}
+            <div className="hidden sm:flex items-center rounded-full bg-white/10 p-0.5 text-[11px] font-bold">
+              {LOCALES.map((loc) => (
+                <button
+                  key={loc.code}
+                  type="button"
+                  onClick={() => setLocale(loc.code)}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 transition",
+                    locale === loc.code
+                      ? "bg-sky-500 text-white shadow"
+                      : "text-white/75 hover:text-white"
+                  )}
+                >
+                  {loc.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Mobile Compact Cycling Language Pill */}
+            <button
+              type="button"
+              onClick={cycleLocale}
+              className="sm:hidden rounded-full bg-sky-500 px-2.5 py-1 text-[11px] font-bold text-white"
+            >
+              {locale.toUpperCase()} ⇄
+            </button>
+
             <MusicCapsule />
 
+            {role === "admin" && (
+              <Link
+                href="/admin"
+                className="hidden md:inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 text-xs font-semibold text-amber-300"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {t.nav.admin}
+              </Link>
+            )}
+
+            {/* Desktop Kirish / Profile Pill */}
+            <Link
+              href={role === "guest" ? "/auth" : "/me"}
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/10 transition"
+            >
+              <User className="h-3.5 w-3.5 text-sky-300" />
+              <span>
+                {currentUser ? `@${currentUser.username}` : t.nav.login}
+              </span>
+            </Link>
+
+            {/* Mobile Circular Login/Profile Icon */}
+            <Link
+              href={role === "guest" ? "/auth" : "/me"}
+              aria-label={t.nav.profile}
+              className="sm:hidden flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white"
+            >
+              <User className="h-4 w-4" />
+            </Link>
+
+            {/* Desktop Primary White CTA Pill with dark circle arrow */}
             <Link
               href="/create"
-              aria-label={t.nav.create}
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-400 text-slate-950"
+              className="hidden md:inline-flex items-center gap-2 rounded-full bg-white pl-4 pr-1 py-1 text-xs font-bold text-slate-950 shadow hover:bg-sky-50 transition"
             >
-              <PlusSquare className="h-4 w-4" />
+              <span>{t.nav.create}</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0e1e2e] text-white">
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </span>
             </Link>
           </div>
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main
-        className={cn(
-          "flex-1 min-w-0",
-          !isReelsPage && "pb-24 md:pb-10"
-        )}
-      >
+      {/* Main Content */}
+      <main className={cn("flex-1", !isReelsPage && "pb-28 md:pb-12")}>
         {children}
       </main>
 
-      {/* Mobile Instagram-Style 4-Tab Bottom Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-slate-950/85 backdrop-blur-2xl px-2 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
-          {mainTabs.map((item) => {
+      {/* Editorial Footer (Desktop) */}
+      {!isReelsPage && (
+        <footer className="hidden md:block bg-[#0e1e2e] text-white mt-10">
+          <div className="mx-auto max-w-7xl px-6 py-10 grid gap-8 md:grid-cols-12 items-center border-b border-white/10">
+            <div className="md:col-span-5 space-y-2">
+              <div className="flex items-center gap-2 font-display text-xl font-extrabold">
+                <Snowflake className="h-5 w-5 text-sky-400" />
+                <span>
+                  HA<span className="text-sky-400">VA</span>
+                </span>
+              </div>
+              <p className="text-xs text-white/65 max-w-sm">{t.footer.note}</p>
+            </div>
+            <div className="md:col-span-7 flex flex-wrap justify-end gap-6 text-xs text-white/75">
+              {mainTabs.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="hover:text-sky-400 transition"
+                >
+                  {item.label}
+                </Link>
+              ))}
+              <Link href="/reels" className="hover:text-sky-400">
+                {t.nav.reels}
+              </Link>
+              <Link href="/map" className="hover:text-sky-400">
+                {t.nav.map}
+              </Link>
+            </div>
+          </div>
+          <div className="mx-auto max-w-7xl px-6 py-4 flex items-center justify-between text-[11px] text-white/50">
+            <span>© 2026 HAVA Uzbekistan</span>
+            <span>{t.footer.phase}</span>
+          </div>
+        </footer>
+      )}
+
+      {/* MOBILE CURVED-NOTCH FLOATING 4-TAB BOTTOM NAVIGATION (HosilBozori signature!) */}
+      <nav className="md:hidden fixed bottom-2.5 inset-x-3 z-40 mx-auto max-w-md h-[68px]">
+        {/* Animated Concave Notch Background Layer */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex overflow-hidden rounded-[26px] drop-shadow-[0_10px_28px_rgba(10,25,45,0.22)]"
+        >
+          <div
+            className="h-full transition-all duration-300 ease-out"
+            style={{
+              width: `calc(${activeTabIdx * 25 + 12.5}% - 44px)`,
+              backgroundColor: "var(--hava-surface)",
+            }}
+          />
+          <svg
+            viewBox="0 0 88 68"
+            className="h-full w-[88px] shrink-0"
+            preserveAspectRatio="none"
+          >
+            <path
+              d="M0,0 L12,0 C22,0 24,33 44,33 C64,33 66,0 76,0 L88,0 L88,68 L0,68 Z"
+              fill="var(--hava-surface)"
+            />
+          </svg>
+          <div
+            className="h-full flex-1"
+            style={{ backgroundColor: "var(--hava-surface)" }}
+          />
+        </div>
+
+        {/* Floating Active Gradient Orb */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-5 flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-lg shadow-sky-500/40 transition-all duration-300 ease-out"
+          style={{
+            left: `calc(${activeTabIdx * 25 + 12.5}% - 24px)`,
+          }}
+        >
+          {React.createElement(mainTabs[activeTabIdx].icon, {
+            className: "h-5 w-5",
+          })}
+        </div>
+
+        {/* 4 Interactive Tab Hit Areas */}
+        <div className="relative z-10 grid h-full grid-cols-4 items-end pb-2">
+          {mainTabs.map((item, idx) => {
             const Icon = item.icon;
-            const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
+            const active = idx === activeTabIdx;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition",
-                  active ? "text-amber-300" : "opacity-65 hover:opacity-100"
-                )}
+                className="flex flex-col items-center justify-end gap-1 h-full"
               >
-                <Icon
+                {!active && (
+                  <Icon className="h-5 w-5 opacity-60 transition-opacity" />
+                )}
+                <span
                   className={cn(
-                    "h-5 w-5 transition-transform",
-                    active && "scale-110"
+                    "text-[11px] font-semibold transition-colors",
+                    active ? "text-sky-600 dark:text-sky-400" : "opacity-65"
                   )}
-                />
-                <span>{item.label}</span>
+                >
+                  {item.label}
+                </span>
               </Link>
             );
           })}

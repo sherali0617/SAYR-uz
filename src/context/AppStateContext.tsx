@@ -137,7 +137,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   ]);
 
   const [snowEnabled, setSnowEnabled] = useState(true);
-  const [themeMode, setThemeMode] = useState<"night" | "day">("night");
+  const [themeMode, setThemeMode] = useState<"night" | "day">("day");
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [musicVolume, setMusicVolumeState] = useState(0.35);
 

@@ -54,7 +54,7 @@ export default function AuthPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={t.auth.fullName}
-                className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-4 py-3 text-sm outline-none focus:border-sky-300/60"
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-sky-500"
               />
               <input
                 type="text"
@@ -62,7 +62,7 @@ export default function AuthPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder={t.auth.username}
-                className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-4 py-3 text-sm outline-none focus:border-sky-300/60"
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-sky-500"
               />
             </>
           )}
@@ -73,7 +73,7 @@ export default function AuthPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t.auth.email}
-            className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-4 py-3 text-sm outline-none focus:border-sky-300/60"
+            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-sky-500"
           />
 
           {mode !== "forgot" && (
@@ -84,7 +84,7 @@ export default function AuthPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t.auth.password}
-              className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-4 py-3 text-sm outline-none focus:border-sky-300/60"
+              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-sky-500"
             />
           )}
 
@@ -96,7 +96,7 @@ export default function AuthPage() {
 
           <button
             type="submit"
-            className="w-full rounded-full bg-gradient-to-r from-sky-300 to-amber-300 py-3 text-sm font-bold text-slate-950 shadow-lg"
+            className="w-full rounded-full bg-[#0e1e2e] py-3 text-sm font-bold text-white shadow-lg hover:bg-slate-800 transition"
           >
             {mode === "login"
               ? t.auth.loginBtn

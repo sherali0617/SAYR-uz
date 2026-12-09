@@ -1,31 +1,42 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-jakarta), system-ui, sans-serif;
-  --font-serif: var(--font-cormorant), Georgia, serif;
+  --font-sans: var(--font-outfit), system-ui, sans-serif;
+  --font-display: var(--font-outfit), system-ui, sans-serif;
+  --font-serif: var(--font-serif), Georgia, serif;
+  --font-mono: var(--font-mono), monospace;
 }
 
 :root {
-  --hava-bg: #070b14;
-  --hava-surface: #0f172a;
-  --hava-text: #f8fafc;
-  --hava-muted: #94a3b8;
-  --hava-glass: rgba(15, 23, 42, 0.56);
-  --hava-glass-border: rgba(186, 230, 253, 0.16);
-  --hava-ice: #7dd3fc;
+  --hava-bg: #f4f7f9;
+  --hava-surface: #ffffff;
+  --hava-navy: #0e1e2e;
+  --hava-navy-deep: #091522;
+  --hava-text: #0f172a;
+  --hava-muted: #64748b;
+  --hava-border: rgba(15, 23, 42, 0.08);
+  --hava-glass: rgba(255, 255, 255, 0.88);
+  --hava-glass-border: rgba(14, 30, 46, 0.09);
+  --hava-ice: #0284c7;
+  --hava-ice-bright: #38bdf8;
+  --hava-ice-soft: #e0f2fe;
   --hava-gold: #f59e0b;
 }
 
-html[data-theme="day"] {
-  --hava-bg: #eef5fb;
-  --hava-surface: #ffffff;
-  --hava-text: #0f172a;
-  --hava-muted: #475569;
-  --hava-glass: rgba(255, 255, 255, 0.72);
-  --hava-glass-border: rgba(14, 116, 144, 0.18);
-  --hava-ice: #0284c7;
-  --hava-gold: #d97706;
+html[data-theme="night"] {
+  --hava-bg: #070d16;
+  --hava-surface: #0e1a2b;
+  --hava-navy: #0b1626;
+  --hava-navy-deep: #050a12;
+  --hava-text: #f1f5f9;
+  --hava-muted: #94a3b8;
+  --hava-border: rgba(186, 230, 253, 0.12);
+  --hava-glass: rgba(14, 26, 43, 0.78);
+  --hava-glass-border: rgba(186, 230, 253, 0.16);
+  --hava-ice: #38bdf8;
+  --hava-ice-bright: #7dd3fc;
+  --hava-ice-soft: rgba(56, 189, 248, 0.14);
+  --hava-gold: #fbbf24;
 }
 
 html {
@@ -35,12 +46,24 @@ html {
 body {
   background-color: var(--hava-bg);
   color: var(--hava-text);
-  font-family: var(--font-inter), system-ui, sans-serif;
-  transition: background-color 0.45s ease, color 0.35s ease;
+  font-family: var(--font-outfit), system-ui, sans-serif;
+  transition: background-color 0.35s ease, color 0.3s ease;
   overflow-x: hidden;
 }
 
-/* Custom Winter Frosted Glass */
+/* Crisp Editorial Surface & Glass */
+.hava-card {
+  background-color: var(--hava-surface);
+  border: 1px solid var(--hava-border);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s ease, border-color 0.25s ease;
+}
+
+.hava-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 36px -12px rgba(14, 30, 46, 0.14);
+}
+
 .frost-glass {
   background: var(--hava-glass);
   backdrop-filter: blur(18px) saturate(150%);
@@ -48,29 +71,20 @@ body {
   border: 1px solid var(--hava-glass-border);
 }
 
-.frost-shimmer {
-  position: relative;
-  overflow: hidden;
+.hava-navy-panel {
+  background-color: var(--hava-navy);
+  color: #f8fafc;
 }
 
-.frost-shimmer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(186, 230, 253, 0.14) 45%,
-    rgba(251, 191, 36, 0.12) 55%,
-    transparent 80%
-  );
-  transform: translateX(-120%);
-  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
+.font-editorial {
+  font-family: var(--font-serif), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
 }
 
-.frost-shimmer:hover::after {
-  transform: translateX(120%);
+.font-num {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -81,36 +95,16 @@ body {
   scrollbar-width: none;
 }
 
-/* Subtle custom scrollbars */
-::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(125, 211, 252, 0.25);
-  border-radius: 999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(125, 211, 252, 0.45);
-}
-
-/* Leaflet Winter Dark Theme Overrides */
+/* Leaflet Overrides */
 .leaflet-container {
-  background: #070b14 !important;
-  font-family: var(--font-inter), system-ui, sans-serif !important;
+  background: #0b1626 !important;
+  font-family: var(--font-outfit), system-ui, sans-serif !important;
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: rgba(15, 23, 42, 0.92) !important;
+  background: #0e1e2e !important;
   color: #f8fafc !important;
-  border: 1px solid rgba(125, 211, 252, 0.25);
-  backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.25);
   border-radius: 16px !important;
 }

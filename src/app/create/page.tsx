@@ -166,7 +166,7 @@ function CreateContent() {
           <select
             value={destinationSlug}
             onChange={(e) => setDestinationSlug(e.target.value)}
-            className="w-full rounded-xl border border-white/15 bg-slate-900/75 text-white px-3.5 py-2.5 text-sm outline-none"
+            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
           >
             {destinations.map((d) => (
               <option key={d.id} value={d.slug}>
@@ -183,7 +183,7 @@ function CreateContent() {
             required
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
-            className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-3.5 py-2.5 text-sm outline-none"
+            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
           />
         </label>
 

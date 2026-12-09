@@ -10,7 +10,11 @@ import {
   Bookmark,
   CheckCircle2,
   Film,
+  Heart,
+  List,
+  Map as MapIcon,
   MapPin,
+  MessageCircle,
   Mountain,
   Play,
   RotateCcw,
@@ -21,12 +25,20 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
+import { REGIONS_LIST } from "@/data/mockData";
 import { CategorySlug, Destination } from "@/types/hava";
 import { cn } from "@/lib/utils";
 
-const MiniMap = dynamic(
+const UzbekistanMap = dynamic(
   () => import("@/components/map/UzbekistanLeafletMap"),
-  { ssr: false }
+  {
+    ssr: false,
+    loading: () => (
+      <div className="hava-card h-[520px] rounded-[26px] flex items-center justify-center text-sm opacity-65">
+        Xarita yuklanmoqda...
+      </div>
+    ),
+  }
 );
 
 const FILTER_TABS: ("all" | CategorySlug)[] = [
@@ -54,21 +66,29 @@ function ExploreContent() {
     visitedDestinationIds,
     toggleSaveDestination,
     toggleVisitedDestination,
-    recentSearches,
     addRecentSearch,
   } = useAppState();
 
+  const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
   const [query, setQuery] = useState("");
+  const [region, setRegion] = useState("all");
   const [category, setCategory] = useState<"all" | CategorySlug>(
     initialCategory
+  );
+  const [sortBy, setSortBy] = useState<"popular" | "rating" | "coldest">(
+    "popular"
   );
   const [activeModalDest, setActiveModalDest] = useState<Destination | null>(
     null
   );
+  const [selectedMapDest, setSelectedMapDest] = useState<Destination | null>(
+    destinations[0] ?? null
+  );
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return destinations.filter((d) => {
+    const list = destinations.filter((d) => {
+      if (region !== "all" && d.regionKey !== region) return false;
       if (category !== "all" && d.category !== category) return false;
       if (!q) return true;
       return [
@@ -84,111 +104,180 @@ function ExploreContent() {
         .toLowerCase()
         .includes(q);
     });
-  }, [destinations, query, category, locale]);
+
+    return [...list].sort((a, b) => {
+      if (sortBy === "rating") return b.rating - a.rating;
+      if (sortBy === "coldest") return a.winterTempC - b.winterTempC;
+      return b.viewsCount - a.viewsCount;
+    });
+  }, [destinations, query, region, category, sortBy, locale]);
 
   const modalReels = activeModalDest
     ? reels.filter((r) => r.destinationSlug === activeModalDest.slug)
     : [];
 
   return (
-    <div className="mx-auto max-w-5xl px-3 py-4 sm:px-6 sm:py-6 space-y-5">
-      {/* Sticky Pro Search Bar */}
-      <div className="frost-glass rounded-3xl p-3.5 sm:p-5 space-y-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h1 className="font-display text-xl sm:text-2xl font-extrabold">
-              {t.explore.title}
-            </h1>
-            <p className="text-[11px] sm:text-xs opacity-70">
-              {t.explore.subtitle}
-            </p>
-          </div>
-          <Link
-            href="/map"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950"
-          >
-            <MapPin className="h-3.5 w-3.5" />
-            {t.explore.viewOnMap}
-          </Link>
+    <div className="mx-auto max-w-7xl px-3 py-5 sm:px-6 space-y-6">
+      {/* Header Row (HosilBozori #savdo style) */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="space-y-2">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#0e1e2e] px-3 py-1 text-[11px] font-bold text-white">
+            + {t.nav.explore}
+          </span>
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
+            {locale === "uz" ? (
+              <>
+                Bugungi <span className="font-editorial text-sky-600 dark:text-sky-400">sayohat</span> manzillari
+              </>
+            ) : (
+              t.explore.title
+            )}
+          </h1>
         </div>
+        <p className="text-xs sm:text-sm opacity-70 max-w-md">
+          {t.explore.subtitle}
+        </p>
+      </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (query.trim()) addRecentSearch(query);
-          }}
-          className="relative"
-        >
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-sky-300" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t.explore.searchPlaceholder}
-            className="w-full rounded-2xl border border-white/15 bg-slate-950/45 py-3 pl-10 pr-9 text-sm outline-none focus:border-sky-300/60"
-          />
-          {query && (
+      {/* Category Chips */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {FILTER_TABS.map((cat) => {
+          const active = category === cat;
+          return (
             <button
+              key={cat}
               type="button"
-              onClick={() => setQuery("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100"
+              onClick={() => setCategory(cat)}
+              className={cn(
+                "shrink-0 rounded-full px-4 py-2 text-xs font-bold transition border",
+                active
+                  ? "bg-[#0e1e2e] text-white border-[#0e1e2e]"
+                  : "hava-card opacity-80 hover:opacity-100"
+              )}
             >
-              <X className="h-4 w-4" />
+              {t.categories[cat]}
             </button>
-          )}
-        </form>
+          );
+        })}
+      </div>
 
-        {/* Quick Category Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-          {FILTER_TABS.map((cat) => {
-            const active = category === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategory(cat)}
-                className={cn(
-                  "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition",
-                  active
-                    ? "bg-sky-300 text-slate-950"
-                    : "bg-white/5 opacity-75 hover:opacity-100"
+      {/* Filter White Card + Ro'yxat | Xarita Switcher (HosilBozori exact layout) */}
+      <div className="grid gap-4 lg:grid-cols-12 items-stretch">
+        <div className="hava-card lg:col-span-9 rounded-[24px] p-4 space-y-3">
+          <div className="grid gap-3 sm:grid-cols-12 items-end">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (query.trim()) addRecentSearch(query);
+              }}
+              className="sm:col-span-5 relative"
+            >
+              <label className="block text-[11px] font-semibold opacity-60 mb-1">
+                {t.nav.explore}
+              </label>
+              <div className="relative">
+                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t.explore.searchPlaceholder}
+                  className="w-full rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] py-2.5 pl-10 pr-8 text-xs sm:text-sm outline-none focus:border-sky-500"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 opacity-55"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
                 )}
+              </div>
+            </form>
+
+            <label className="sm:col-span-4 block text-xs">
+              <span className="block text-[11px] font-semibold opacity-60 mb-1">
+                {t.explore.regionFilter}
+              </span>
+              <select
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                className="w-full rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-xs sm:text-sm outline-none"
               >
-                {t.categories[cat]}
-              </button>
-            );
-          })}
+                <option value="all">{t.explore.allRegions}</option>
+                {REGIONS_LIST.map((r) => (
+                  <option key={r.key} value={r.key}>
+                    {r[locale]}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="sm:col-span-3 block text-xs">
+              <span className="block text-[11px] font-semibold opacity-60 mb-1">
+                {t.explore.sortLabel}
+              </span>
+              <select
+                value={sortBy}
+                onChange={(e) =>
+                  setSortBy(e.target.value as "popular" | "rating" | "coldest")
+                }
+                className="w-full rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-xs sm:text-sm outline-none"
+              >
+                <option value="popular">{t.explore.sortPopular}</option>
+                <option value="rating">{t.explore.sortRating}</option>
+                <option value="coldest">{t.explore.sortColdest}</option>
+              </select>
+            </label>
+          </div>
         </div>
 
-        {/* Recent / Quick Tashkent chips */}
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="opacity-55 mr-1">{t.explore.recentSearches}:</span>
-          {recentSearches.map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => setQuery(item)}
-              className="rounded-full border border-white/10 px-2.5 py-0.5 opacity-80 hover:border-sky-300/40"
-            >
-              {item}
-            </button>
-          ))}
+        {/* Ro'yxat / Xarita Segmented Pill Switcher */}
+        <div className="hava-card lg:col-span-3 rounded-[24px] p-1.5 grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            className={cn(
+              "flex items-center justify-center gap-2 rounded-[18px] py-2.5 text-xs sm:text-sm font-bold transition",
+              viewMode === "grid"
+                ? "bg-[#0e1e2e] text-white shadow"
+                : "opacity-70 hover:opacity-100"
+            )}
+          >
+            <List className="h-4 w-4" />
+            <span>Ro‘yxat</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("map")}
+            className={cn(
+              "flex items-center justify-center gap-2 rounded-[18px] py-2.5 text-xs sm:text-sm font-bold transition",
+              viewMode === "map"
+                ? "bg-[#0e1e2e] text-white shadow"
+                : "opacity-70 hover:opacity-100"
+            )}
+          >
+            <MapIcon className="h-4 w-4" />
+            <span>{t.nav.map}</span>
+          </button>
         </div>
       </div>
 
       {/* Results Count */}
-      <div className="flex items-center justify-between px-1 text-xs">
-        <span className="font-semibold text-sky-300">
+      <div className="flex items-center justify-between text-xs px-1">
+        <span className="font-semibold opacity-70">
           {results.length} {t.explore.resultsCount}
         </span>
-        {(query || category !== "all") && (
+        {(query || region !== "all" || category !== "all") && (
           <button
             type="button"
             onClick={() => {
               setQuery("");
+              setRegion("all");
               setCategory("all");
             }}
-            className="inline-flex items-center gap-1 opacity-70 hover:opacity-100"
+            className="inline-flex items-center gap-1 font-semibold text-sky-600 dark:text-sky-400"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {t.explore.resetFilters}
@@ -196,62 +285,201 @@ function ExploreContent() {
         )}
       </div>
 
-      {/* INSTAGRAM EXPLORE PHOTO GRID (Tap photo -> Description + Videos + Map Modal!) */}
-      {results.length === 0 ? (
-        <div className="frost-glass rounded-3xl p-10 text-center space-y-3">
-          <p className="font-bold">{t.explore.emptyTitle}</p>
-          <p className="text-xs opacity-70">{t.explore.emptyDesc}</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
-          {results.map((dest) => (
-            <button
-              key={dest.id}
-              type="button"
-              onClick={() => setActiveModalDest(dest)}
-              className="group relative aspect-[4/5] overflow-hidden rounded-2xl sm:rounded-3xl border border-sky-200/15 text-left shadow-lg"
-            >
-              <img
-                src={dest.coverImage}
-                alt={pick(dest.name)}
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+      {/* MAIN GRID + DARK TELEMETRY SIDEBAR (HosilBozori 3+1 layout!) */}
+      <div className="grid gap-5 lg:grid-cols-12 items-start">
+        <div className="lg:col-span-9">
+          {viewMode === "map" ? (
+            <div className="space-y-4">
+              <UzbekistanMap
+                destinations={results}
+                selectedId={selectedMapDest?.id ?? null}
+                onSelect={(d) => {
+                  setSelectedMapDest(d);
+                  setActiveModalDest(d);
+                }}
+                heightClass="h-[520px]"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
+            </div>
+          ) : results.length === 0 ? (
+            <div className="hava-card rounded-[24px] p-12 text-center space-y-2">
+              <p className="font-bold">{t.explore.emptyTitle}</p>
+              <p className="text-xs opacity-65">{t.explore.emptyDesc}</p>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {results.map((dest) => {
+                const isSaved = savedDestinationIds.includes(dest.id);
+                const isVisited = visitedDestinationIds.includes(dest.id);
 
-              {/* Top badges */}
-              <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between gap-1">
-                {dest.isTashkentTop ? (
-                  <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold text-slate-950">
-                    {t.explore.tashkentBadge}
-                  </span>
-                ) : (
-                  <span />
-                )}
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-slate-950/65 px-2 py-0.5 text-[10px] font-semibold text-sky-200 backdrop-blur-md">
-                  <Snowflake className="h-2.5 w-2.5 text-sky-300" />
-                  {dest.winterTempC}°C
-                </span>
-              </div>
+                return (
+                  <article
+                    key={dest.id}
+                    className="hava-card rounded-[24px] p-3.5 flex flex-col justify-between gap-3.5"
+                  >
+                    {/* 1. Photo Header with clean non-overlapping badges */}
+                    <div
+                      onClick={() => setActiveModalDest(dest)}
+                      className="relative aspect-[4/3] overflow-hidden rounded-[18px] cursor-pointer group"
+                    >
+                      <img
+                        src={dest.coverImage}
+                        alt={pick(dest.name)}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
 
-              {/* Bottom caption */}
-              <div className="absolute bottom-2.5 inset-x-3 text-white space-y-0.5">
-                <div className="text-[10px] text-sky-200/90 flex items-center gap-1">
-                  <MapPin className="h-2.5 w-2.5 text-amber-400" />
-                  {pick(dest.region)}
-                </div>
-                <h3 className="font-display text-xs sm:text-sm font-bold leading-tight">
-                  {pick(dest.name)}
-                </h3>
-                <div className="text-[10px] opacity-70 hidden sm:block">
-                  {t.explore.tapForDetails}
-                </div>
-              </div>
-            </button>
-          ))}
+                      {dest.isTashkentTop && (
+                        <span className="absolute top-2.5 left-2.5 max-w-[140px] truncate rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-slate-900 shadow">
+                          {t.explore.tashkentBadge}
+                        </span>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (role === "guest") router.push("/auth");
+                          else toggleSaveDestination(dest.id);
+                        }}
+                        aria-label={t.destination.save}
+                        className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-slate-900 shadow transition hover:scale-105"
+                      >
+                        <Heart
+                          className={cn(
+                            "h-4 w-4",
+                            isSaved && "fill-rose-500 text-rose-500"
+                          )}
+                        />
+                      </button>
+
+                      <span className="font-num absolute bottom-2.5 right-2.5 rounded-full bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                        ❄️ {dest.winterTempC}°C
+                      </span>
+                    </div>
+
+                    {/* 2. Badges Row */}
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span className="rounded-full border border-[var(--hava-border)] px-2.5 py-0.5 font-semibold">
+                        {t.categories[dest.category]}
+                      </span>
+                      <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 font-semibold text-sky-600 dark:text-sky-300">
+                        {t.seasons[dest.bestSeason]}
+                      </span>
+                    </div>
+
+                    {/* 3. Title, Temp/Altitude, Region */}
+                    <div className="space-y-1.5">
+                      <h3
+                        onClick={() => setActiveModalDest(dest)}
+                        className="text-base font-bold leading-snug cursor-pointer hover:text-sky-600 dark:hover:text-sky-400"
+                      >
+                        {pick(dest.name)}
+                      </h3>
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-num text-xl font-extrabold">
+                          {dest.altitudeMeters}m
+                        </span>
+                        <span className="text-xs opacity-65 flex items-center gap-1">
+                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                          {dest.rating.toFixed(1)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 text-xs opacity-70">
+                        <MapPin className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{pick(dest.region)}</span>
+                      </div>
+                    </div>
+
+                    {/* 4. Two-Row Clean Action Buttons (HosilBozori signature) */}
+                    <div className="space-y-2 border-t border-[var(--hava-border)] pt-3">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveModalDest(dest)}
+                          className="flex-1 rounded-full bg-[#e0f2fe] dark:bg-sky-500/20 py-2 px-3 text-xs font-bold text-sky-900 dark:text-sky-200 hover:bg-sky-200 dark:hover:bg-sky-500/30 transition truncate"
+                        >
+                          Ta’rif & Video
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedMapDest(dest);
+                            setViewMode("map");
+                          }}
+                          title={t.nav.map}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--hava-border)] hover:bg-sky-500/10"
+                        >
+                          <MapPin className="h-4 w-4" />
+                        </button>
+                        <Link
+                          href="/chat"
+                          title={t.nav.chat}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--hava-border)] hover:bg-sky-500/10"
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                        </Link>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/destinations/${dest.slug}`}
+                          className="rounded-full border border-[var(--hava-border)] px-3.5 py-1.5 text-xs font-semibold hover:bg-sky-500/10"
+                        >
+                          {t.home.exploreBtn}
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (role === "guest") router.push("/auth");
+                            else toggleVisitedDestination(dest.id);
+                          }}
+                          className={cn(
+                            "rounded-full px-3 py-1.5 text-xs font-semibold transition",
+                            isVisited
+                              ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                              : "opacity-65 hover:opacity-100"
+                          )}
+                        >
+                          {isVisited ? t.destination.visitedMark : "+ Borganman"}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </div>
-      )}
 
-      {/* RICH DESTINATION POPUP: TA'RIF + VIDEOLAR + XARITA */}
+        {/* RIGHT DARK ARCTIC-NAVY TELEMETRY SIDEBAR */}
+        <aside className="lg:col-span-3 hava-navy-panel rounded-[26px] p-5 space-y-4 lg:sticky lg:top-20">
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-widest text-sky-400">
+              DEKABR HARORATI
+            </div>
+            <h3 className="text-lg font-bold">Toshkent va Manzillar</h3>
+          </div>
+
+          <div className="divide-y divide-white/10 text-xs">
+            {destinations.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => setActiveModalDest(d)}
+                className="w-full flex items-center justify-between py-2.5 text-left hover:text-sky-300 transition"
+              >
+                <span className="truncate pr-2 font-medium">
+                  {pick(d.name)}
+                </span>
+                <span className="font-num shrink-0 font-bold text-sky-300">
+                  {d.winterTempC > 0 ? `+${d.winterTempC}` : d.winterTempC}°C
+                </span>
+              </button>
+            ))}
+          </div>
+        </aside>
+      </div>
+
+      {/* DESTINATION DETAIL MODAL (Description + Videos + Live Map) */}
       <AnimatePresence>
         {activeModalDest && (
           <motion.div
@@ -259,17 +487,16 @@ function ExploreContent() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setActiveModalDest(null)}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4 backdrop-blur-md"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4 backdrop-blur-sm"
           >
             <motion.div
-              initial={{ y: 60, opacity: 0 }}
+              initial={{ y: 50, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 60, opacity: 0 }}
+              exit={{ y: 50, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="frost-glass relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-[2rem] sm:rounded-[2rem] p-4 sm:p-6 space-y-5 bg-[#0b1120]/95"
+              className="hava-card relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] sm:rounded-[28px] p-4 sm:p-6 space-y-5"
             >
-              {/* Header Image */}
-              <div className="relative h-56 sm:h-64 overflow-hidden rounded-2xl">
+              <div className="relative h-56 overflow-hidden rounded-2xl">
                 <img
                   src={activeModalDest.coverImage}
                   alt={pick(activeModalDest.name)}
@@ -284,17 +511,16 @@ function ExploreContent() {
                   <X className="h-4 w-4" />
                 </button>
                 <div className="absolute bottom-3 left-4 right-4 text-white">
-                  <div className="text-xs text-amber-300 flex items-center gap-1">
+                  <div className="text-xs text-sky-300 flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5" />
                     {pick(activeModalDest.region)}
                   </div>
-                  <h2 className="font-display text-2xl font-extrabold">
+                  <h2 className="text-2xl font-bold">
                     {pick(activeModalDest.name)}
                   </h2>
                 </div>
               </div>
 
-              {/* Action Buttons: Save, Visited, Full Page */}
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -303,10 +529,10 @@ function ExploreContent() {
                     else toggleSaveDestination(activeModalDest.id);
                   }}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold",
+                    "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold border border-[var(--hava-border)]",
                     savedDestinationIds.includes(activeModalDest.id)
-                      ? "bg-amber-400 text-slate-950"
-                      : "frost-glass"
+                      ? "bg-amber-400 text-slate-950 border-amber-400"
+                      : ""
                   )}
                 >
                   <Bookmark className="h-3.5 w-3.5" />
@@ -322,10 +548,10 @@ function ExploreContent() {
                     else toggleVisitedDestination(activeModalDest.id);
                   }}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold",
+                    "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold border border-[var(--hava-border)]",
                     visitedDestinationIds.includes(activeModalDest.id)
-                      ? "bg-emerald-400 text-slate-950"
-                      : "frost-glass"
+                      ? "bg-emerald-400 text-slate-950 border-emerald-400"
+                      : ""
                   )}
                 >
                   <CheckCircle2 className="h-3.5 w-3.5" />
@@ -336,32 +562,30 @@ function ExploreContent() {
 
                 <Link
                   href={`/destinations/${activeModalDest.slug}`}
-                  className="ml-auto inline-flex items-center gap-1 rounded-full bg-sky-300 px-4 py-2 text-xs font-bold text-slate-950"
+                  className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#0e1e2e] px-4 py-2 text-xs font-bold text-white"
                 >
                   {t.home.exploreBtn}
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
 
-              {/* Telemetry Chips */}
-              <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                <div className="rounded-2xl bg-white/5 p-2.5">
-                  <Snowflake className="h-4 w-4 text-sky-300 mx-auto mb-0.5" />
+              <div className="grid grid-cols-3 gap-2 text-center text-xs font-num">
+                <div className="rounded-2xl border border-[var(--hava-border)] p-2.5">
+                  <Snowflake className="h-4 w-4 text-sky-500 mx-auto mb-0.5" />
                   <span className="font-bold">{activeModalDest.winterTempC}°C</span>
                 </div>
-                <div className="rounded-2xl bg-white/5 p-2.5">
-                  <Mountain className="h-4 w-4 text-sky-300 mx-auto mb-0.5" />
+                <div className="rounded-2xl border border-[var(--hava-border)] p-2.5">
+                  <Mountain className="h-4 w-4 text-sky-500 mx-auto mb-0.5" />
                   <span className="font-bold">{activeModalDest.altitudeMeters}m</span>
                 </div>
-                <div className="rounded-2xl bg-white/5 p-2.5">
+                <div className="rounded-2xl border border-[var(--hava-border)] p-2.5">
                   <Star className="h-4 w-4 text-amber-400 fill-amber-400 mx-auto mb-0.5" />
                   <span className="font-bold">{activeModalDest.rating.toFixed(1)}</span>
                 </div>
               </div>
 
-              {/* Description (Ta'rif) */}
               <div className="space-y-1.5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-sky-300">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
                   {t.destination.descriptionTitle}
                 </h3>
                 <p className="text-xs sm:text-sm opacity-90 leading-relaxed">
@@ -373,10 +597,9 @@ function ExploreContent() {
                 </p>
               </div>
 
-              {/* Videos (Reels) for this place */}
               {modalReels.length > 0 && (
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
                     <Film className="h-3.5 w-3.5" />
                     {t.destination.relatedReels}
                   </h3>
@@ -385,7 +608,7 @@ function ExploreContent() {
                       <Link
                         key={r.id}
                         href={`/reels?start=${r.id}`}
-                        className="relative aspect-[9/16] w-28 shrink-0 overflow-hidden rounded-2xl border border-white/15 group"
+                        className="relative aspect-[9/16] w-28 shrink-0 overflow-hidden rounded-2xl border border-[var(--hava-border)] group"
                       >
                         <img
                           src={r.thumbnailUrl}
@@ -401,17 +624,16 @@ function ExploreContent() {
                 </div>
               )}
 
-              {/* Embedded Interactive Map */}
               <div className="space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-sky-300 flex items-center gap-1.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
                   <MapPin className="h-3.5 w-3.5" />
                   {t.destination.coordinates}
                 </h3>
-                <MiniMap
+                <UzbekistanMap
                   destinations={[activeModalDest]}
                   selectedId={activeModalDest.id}
                   onSelect={() => {}}
-                  heightClass="h-52"
+                  heightClass="h-48"
                 />
               </div>
             </motion.div>

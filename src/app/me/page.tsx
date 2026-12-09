@@ -56,17 +56,15 @@ export default function ProfilePage() {
   if (role === "guest" || !currentUser) {
     return (
       <div className="mx-auto max-w-md px-4 py-14">
-        <div className="frost-glass rounded-3xl p-8 text-center space-y-4">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-sky-400/15 text-sky-300">
+        <div className="hava-card rounded-[28px] p-8 text-center space-y-4">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400">
             <User className="h-8 w-8" />
           </div>
-          <h1 className="font-display text-2xl font-extrabold">
-            {t.profile.guestTitle}
-          </h1>
-          <p className="text-xs sm:text-sm opacity-75">{t.profile.guestDesc}</p>
+          <h1 className="text-2xl font-bold">{t.profile.guestTitle}</h1>
+          <p className="text-xs sm:text-sm opacity-70">{t.profile.guestDesc}</p>
           <Link
             href="/auth"
-            className="inline-flex rounded-full bg-amber-400 px-6 py-3 text-sm font-bold text-slate-950 shadow-lg hover:bg-amber-300"
+            className="inline-flex rounded-full bg-[#0e1e2e] px-6 py-3 text-sm font-bold text-white shadow-lg"
           >
             {t.profile.goLogin}
           </Link>
@@ -112,45 +110,45 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-3 py-5 sm:px-6 space-y-6">
-      {/* Instagram-style Profile Header */}
-      <div className="frost-glass rounded-[2rem] p-5 sm:p-7 space-y-5">
+    <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6 space-y-6">
+      {/* Header Card */}
+      <div className="hava-card rounded-[28px] p-5 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="rounded-full bg-gradient-to-tr from-amber-400 via-rose-400 to-sky-300 p-[3px] shrink-0">
-              <div className="flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full border-2 border-slate-950 bg-slate-900 text-xl sm:text-2xl font-extrabold text-white">
+            <div className="rounded-full bg-gradient-to-tr from-sky-500 via-cyan-400 to-amber-400 p-[3px] shrink-0">
+              <div className="flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full border-2 border-[var(--hava-surface)] bg-[#0e1e2e] text-xl sm:text-2xl font-extrabold text-white">
                 {currentUser.avatarUrl}
               </div>
             </div>
 
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-xl sm:text-2xl font-extrabold">
+                <h1 className="text-xl sm:text-2xl font-bold">
                   {currentUser.fullName}
                 </h1>
                 {role === "admin" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-400/40">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-300 border border-amber-400/40">
                     <ShieldCheck className="h-3 w-3" />
                     Admin
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-sky-300">
+              <div className="flex flex-wrap items-center gap-2 text-xs opacity-75">
                 <span>@{currentUser.username}</span>
-                <span className="opacity-40">•</span>
-                <span className="inline-flex items-center gap-1 text-amber-300">
+                <span>•</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-sky-600 dark:text-sky-400">
                   <MapPin className="h-3 w-3" />
                   {currentUser.homeCity}
                 </span>
               </div>
-              <p className="text-xs opacity-85 max-w-md">{pick(currentUser.bio)}</p>
+              <p className="text-xs opacity-80 max-w-md">{pick(currentUser.bio)}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-2">
             <Link
               href="/create"
-              className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950"
+              className="inline-flex items-center gap-1 rounded-full bg-[#0e1e2e] px-4 py-2 text-xs font-bold text-white"
             >
               <Plus className="h-3.5 w-3.5" />
               {t.nav.create}
@@ -158,7 +156,7 @@ export default function ProfilePage() {
             {role === "admin" && (
               <Link
                 href="/admin"
-                className="frost-glass inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-xs font-semibold text-amber-300"
+                className="rounded-full border border-amber-400/50 bg-amber-400/15 px-4 py-2 text-xs font-bold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {t.nav.admin}
@@ -167,7 +165,7 @@ export default function ProfilePage() {
             <button
               type="button"
               onClick={logout}
-              className="frost-glass inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-xs font-semibold opacity-75 hover:opacity-100"
+              className="rounded-full border border-[var(--hava-border)] px-3.5 py-2 text-xs font-semibold inline-flex items-center gap-1 hover:bg-rose-500/10"
             >
               <LogOut className="h-3.5 w-3.5" />
               {t.profile.logout}
@@ -175,17 +173,15 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Travel Note Highlight Box */}
         {currentUser.travelNote && (
-          <div className="rounded-2xl border border-sky-300/20 bg-sky-400/10 px-4 py-2.5 text-xs leading-relaxed">
+          <div className="rounded-2xl bg-[#e0f2fe] text-slate-900 dark:bg-sky-500/15 dark:text-sky-100 px-4 py-3 text-xs leading-relaxed">
             ✈️ {currentUser.travelNote}
           </div>
         )}
 
-        {/* Stats */}
-        <div className="grid grid-cols-4 gap-2 border-t border-white/10 pt-4 text-center">
+        <div className="grid grid-cols-4 gap-2 border-t border-[var(--hava-border)] pt-4 text-center">
           <div>
-            <div className="font-display text-lg sm:text-xl font-extrabold text-emerald-400">
+            <div className="font-num text-lg sm:text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
               {visitedDests.length}/{destinations.length}
             </div>
             <div className="text-[11px] opacity-65">
@@ -193,19 +189,19 @@ export default function ProfilePage() {
             </div>
           </div>
           <div>
-            <div className="font-display text-lg sm:text-xl font-extrabold">
+            <div className="font-num text-lg sm:text-xl font-extrabold">
               {userPosts.length + userReels.length}
             </div>
             <div className="text-[11px] opacity-65">{t.profile.postsCount}</div>
           </div>
           <div>
-            <div className="font-display text-lg sm:text-xl font-extrabold">
+            <div className="font-num text-lg sm:text-xl font-extrabold">
               {savedDests.length}
             </div>
             <div className="text-[11px] opacity-65">{t.profile.savedCount}</div>
           </div>
           <div>
-            <div className="font-display text-lg sm:text-xl font-extrabold">
+            <div className="font-num text-lg sm:text-xl font-extrabold">
               {currentUser.followersCount}
             </div>
             <div className="text-[11px] opacity-65">{t.profile.followers}</div>
@@ -224,10 +220,10 @@ export default function ProfilePage() {
               type="button"
               onClick={() => setTab(item.key)}
               className={cn(
-                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition",
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition border",
                 active
-                  ? "bg-sky-300 text-slate-950"
-                  : "frost-glass opacity-75 hover:opacity-100"
+                  ? "bg-[#0e1e2e] text-white border-[#0e1e2e]"
+                  : "hava-card opacity-75 hover:opacity-100"
               )}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -237,14 +233,14 @@ export default function ProfilePage() {
         })}
       </div>
 
-      {/* TAB 1: VISITED PLACES ("Qayerga borgani") */}
+      {/* TAB 1: VISITED */}
       {tab === "visited" && (
-        <div className="frost-glass rounded-3xl p-5 space-y-4">
+        <div className="hava-card rounded-[26px] p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-base sm:text-lg font-bold">
+            <h2 className="text-base sm:text-lg font-bold">
               {t.profile.visitedTitle}
             </h2>
-            <span className="rounded-full bg-emerald-400/20 px-3 py-1 text-xs font-bold text-emerald-300">
+            <span className="font-num rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
               {visitedDests.length} / {destinations.length}
             </span>
           </div>
@@ -258,8 +254,8 @@ export default function ProfilePage() {
                   className={cn(
                     "flex items-center justify-between gap-3 rounded-2xl p-3 border transition",
                     visited
-                      ? "bg-emerald-400/10 border-emerald-400/35"
-                      : "bg-white/5 border-white/10"
+                      ? "bg-emerald-500/10 border-emerald-500/35"
+                      : "bg-[var(--hava-bg)] border-[var(--hava-border)]"
                   )}
                 >
                   <Link
@@ -287,8 +283,8 @@ export default function ProfilePage() {
                     className={cn(
                       "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition",
                       visited
-                        ? "bg-emerald-400 text-slate-950"
-                        : "bg-white/10 hover:bg-white/20"
+                        ? "bg-emerald-500 text-white"
+                        : "border border-[var(--hava-border)] hover:bg-sky-500/10"
                     )}
                   >
                     {visited ? (
@@ -307,14 +303,11 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* TAB 2: POSTS & REELS */}
+      {/* TAB 2: POSTS */}
       {tab === "posts" && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {userPosts.map((p) => (
-            <div
-              key={p.id}
-              className="frost-glass overflow-hidden rounded-2xl group"
-            >
+            <div key={p.id} className="hava-card overflow-hidden rounded-2xl">
               <div className="relative aspect-square overflow-hidden">
                 <img
                   src={p.imageUrl}
@@ -324,8 +317,8 @@ export default function ProfilePage() {
               </div>
               <div className="p-3 text-xs space-y-1">
                 <p className="line-clamp-2 opacity-85">{pick(p.caption)}</p>
-                <span className="inline-flex items-center gap-1 text-rose-400">
-                  <Heart className="h-3 w-3 fill-rose-400" />
+                <span className="inline-flex items-center gap-1 text-rose-500 font-num">
+                  <Heart className="h-3 w-3 fill-rose-500" />
                   {p.likesCount}
                 </span>
               </div>
@@ -335,7 +328,7 @@ export default function ProfilePage() {
             <Link
               key={r.id}
               href={`/reels?start=${r.id}`}
-              className="relative aspect-square overflow-hidden rounded-2xl border border-sky-300/20"
+              className="relative aspect-square overflow-hidden rounded-2xl border border-[var(--hava-border)]"
             >
               <img
                 src={r.thumbnailUrl}
@@ -360,15 +353,13 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* TAB 4: PROFILE & GENERAL TRAVEL INFO EDITOR */}
+      {/* TAB 4: SETTINGS */}
       {tab === "settings" && (
         <form
           onSubmit={handleSaveSettings}
-          className="frost-glass max-w-xl rounded-3xl p-6 space-y-4"
+          className="hava-card max-w-xl rounded-[26px] p-6 space-y-4"
         >
-          <h3 className="font-display text-lg font-bold">
-            {t.profile.editProfile}
-          </h3>
+          <h3 className="text-lg font-bold">{t.profile.editProfile}</h3>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1 text-xs">
@@ -377,7 +368,7 @@ export default function ProfilePage() {
                 type="text"
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-3.5 py-2.5 text-sm outline-none"
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
               />
             </label>
             <label className="block space-y-1 text-xs">
@@ -386,7 +377,7 @@ export default function ProfilePage() {
                 type="text"
                 value={editCity}
                 onChange={(e) => setEditCity(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-3.5 py-2.5 text-sm outline-none"
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
               />
             </label>
           </div>
@@ -397,7 +388,7 @@ export default function ProfilePage() {
               rows={2}
               value={editBio}
               onChange={(e) => setEditBio(e.target.value)}
-              className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-3.5 py-2.5 text-sm outline-none"
+              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
             />
           </label>
 
@@ -408,13 +399,13 @@ export default function ProfilePage() {
               value={editNote}
               onChange={(e) => setEditNote(e.target.value)}
               placeholder={t.profile.travelNotePlaceholder}
-              className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-3.5 py-2.5 text-sm outline-none"
+              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
             />
           </label>
 
           <button
             type="submit"
-            className="rounded-full bg-amber-400 px-6 py-2.5 text-xs font-bold text-slate-950"
+            className="rounded-full bg-[#0e1e2e] px-6 py-2.5 text-xs font-bold text-white"
           >
             {savedMsg ? "✓" : t.profile.saveChanges}
           </button>

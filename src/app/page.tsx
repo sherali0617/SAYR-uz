@@ -5,13 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  ArrowUpRight,
   Bookmark,
   Check,
+  Compass,
   Film,
   Heart,
   MapPin,
   MessageCircle,
   Play,
+  Plus,
   Send,
   Share2,
   Snowflake,
@@ -25,7 +28,7 @@ import { cn, formatNumber } from "@/lib/utils";
 
 export default function HomePage() {
   const router = useRouter();
-  const { t, pick } = useLanguage();
+  const { t, locale, pick } = useLanguage();
   const {
     role,
     destinations,
@@ -91,77 +94,224 @@ export default function HomePage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
-      <div className="grid gap-8 xl:grid-cols-12 items-start">
-        {/* CENTER INSTAGRAM FEED COLUMN */}
-        <div className="xl:col-span-8 mx-auto w-full max-w-xl space-y-5">
-          {/* 1. STORIES RAIL (Instagram-style Winter Rings) */}
-          <div className="frost-glass rounded-3xl p-3.5">
-            <div className="flex items-center gap-3.5 overflow-x-auto no-scrollbar pb-1">
-              {destinations.map((dest, idx) => (
-                <button
-                  key={dest.id}
-                  type="button"
-                  onClick={() => setActiveStory(dest)}
-                  className="flex shrink-0 flex-col items-center gap-1.5 group w-[72px]"
-                >
-                  <div
-                    className={cn(
-                      "rounded-full p-[2.5px] transition-transform group-hover:scale-105",
-                      idx === 0
-                        ? "bg-gradient-to-tr from-amber-400 via-rose-400 to-sky-300"
-                        : "bg-gradient-to-tr from-sky-400 to-amber-300"
-                    )}
-                  >
-                    <div className="h-14 w-14 overflow-hidden rounded-full border-2 border-slate-950">
-                      <img
-                        src={dest.coverImage}
-                        alt={pick(dest.name)}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  </div>
-                  <span className="w-full truncate text-center text-[11px] font-medium opacity-85">
-                    {pick(dest.name).split(" ")[0]}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+    <div className="mx-auto max-w-7xl px-3 pt-4 sm:px-6 space-y-8">
+      {/* 1. EDITORIAL HERO BANNER (HosilBozori visual polish + Winter Silk Road) */}
+      <section className="relative overflow-hidden rounded-[28px] bg-[#0e1e2e] text-white shadow-2xl">
+        <img
+          src="/images/amirsoy-winter.jpg"
+          alt="Winter Uzbekistan"
+          className="absolute inset-0 h-full w-full object-cover opacity-55"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#091522] via-[#091522]/75 to-[#091522]/30" />
 
-          {/* 2. QUICK ACTION PILLS (Reels, Map, Tashkent) */}
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <div className="relative z-10 p-6 sm:p-10 lg:p-12 space-y-6">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-medium backdrop-blur-md">
+            + {t.brandTagline}
+          </span>
+
+          <h1 className="max-w-2xl text-3xl sm:text-5xl lg:text-[54px] font-bold leading-[1.08] tracking-tight">
+            {locale === "uz" ? (
+              <>
+                <span className="font-editorial text-sky-300 font-normal">
+                  Qishki
+                </span>{" "}
+                O‘zbekiston, to‘g‘ridan-to‘g‘ri{" "}
+                <span className="font-editorial text-sky-300 font-normal">
+                  manzilga
+                </span>
+              </>
+            ) : locale === "ru" ? (
+              <>
+                <span className="font-editorial text-sky-300 font-normal">
+                  Зимний
+                </span>{" "}
+                Узбекистан, прямо{" "}
+                <span className="font-editorial text-sky-300 font-normal">
+                  к мечте
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="font-editorial text-sky-300 font-normal">
+                  Winter
+                </span>{" "}
+                Uzbekistan, straight{" "}
+                <span className="font-editorial text-sky-300 font-normal">
+                  to snow
+                </span>
+              </>
+            )}
+          </h1>
+
+          <p className="max-w-xl text-sm sm:text-base text-white/80 leading-relaxed">
+            {locale === "uz"
+              ? "Toshkentning eng zo‘r joylari, Amirsoy tog‘lari, Reels videolar, jonli xarita va sayohatchilar suhbati bitta platformada."
+              : locale === "ru"
+              ? "Лучшие места Ташкента, горы Амирсоя, видео Reels, интерактивная карта и чаты путешественников в одном месте."
+              : "Top Tashkent landmarks, Amirsoy alpine slopes, vertical Reels, live map, and traveler chats in one crisp app."}
+          </p>
+
+          {/* Primary White CTA + Dark Circle Arrow (HosilBozori exact pattern) */}
+          <div className="flex flex-wrap items-center gap-4 pt-1">
             <Link
-              href="/reels"
-              className="frost-glass inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-amber-300 hover:border-amber-400/50"
+              href="/explore"
+              className="inline-flex items-center gap-3 rounded-full bg-white pl-5 pr-1.5 py-1.5 text-sm font-bold text-slate-950 shadow-lg hover:bg-sky-50 transition"
             >
-              <Film className="h-3.5 w-3.5" />
-              {t.home.openReels} ({reels.length})
+              <span>{t.home.heroPrimaryCta}</span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0e1e2e] text-white">
+                <ArrowUpRight className="h-4 w-4" />
+              </span>
             </Link>
+
             <Link
               href="/map"
-              className="frost-glass inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-sky-300 hover:border-sky-300/50"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-white/90 hover:text-sky-300 transition"
             >
-              <MapPin className="h-3.5 w-3.5" />
-              {t.home.openMap}
-            </Link>
-            <Link
-              href="/explore?category=city"
-              className="frost-glass inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold hover:border-white/30"
-            >
-              🏙️ {t.categories.city}
-            </Link>
-            <Link
-              href={`/destinations/${dailyPick.slug}`}
-              className="frost-glass inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold hover:border-white/30"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-              {t.home.todayBadge}
+              <span className="border-b border-white/40 pb-0.5">
+                {t.home.heroSecondaryCta}
+              </span>
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/15">
+                <Plus className="h-3.5 w-3.5" />
+              </span>
             </Link>
           </div>
 
-          {/* 3. INSTAGRAM-STYLE FEED POSTS */}
-          <div className="space-y-6">
+          {/* 4-Stat Monospace Row */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-white/15 pt-5 text-xs">
+            <div>
+              <div className="font-num text-xl sm:text-2xl font-bold text-sky-300">
+                {destinations.length}
+              </div>
+              <div className="text-white/65">{t.explore.resultsCount}</div>
+            </div>
+            <div>
+              <div className="font-num text-xl sm:text-2xl font-bold text-sky-300">
+                {reels.length}
+              </div>
+              <div className="text-white/65">{t.nav.reels}</div>
+            </div>
+            <div>
+              <div className="font-num text-xl sm:text-2xl font-bold text-sky-300">
+                3
+              </div>
+              <div className="text-white/65">{t.nav.chat}</div>
+            </div>
+            <div>
+              <div className="font-num text-xl sm:text-2xl font-bold text-amber-300">
+                -6°C
+              </div>
+              <div className="text-white/65">Amirsoy</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 2. INSTAGRAM STORIES RAIL */}
+      <section className="hava-card rounded-[24px] p-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-xs font-bold uppercase tracking-wider opacity-65">
+            {t.home.storiesTitle}
+          </h2>
+          <Link
+            href="/reels"
+            className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1"
+          >
+            <Film className="h-3.5 w-3.5" />
+            {t.home.openReels}
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-4 overflow-x-auto no-scrollbar pb-1">
+          {destinations.map((dest) => (
+            <button
+              key={dest.id}
+              type="button"
+              onClick={() => setActiveStory(dest)}
+              className="flex shrink-0 flex-col items-center gap-1.5 group w-[72px]"
+            >
+              <div className="rounded-full bg-gradient-to-tr from-amber-400 via-sky-400 to-cyan-300 p-[2.5px] transition-transform group-hover:scale-105">
+                <div className="h-14 w-14 overflow-hidden rounded-full border-2 border-[var(--hava-surface)]">
+                  <img
+                    src={dest.coverImage}
+                    alt={pick(dest.name)}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              </div>
+              <span className="w-full truncate text-center text-[11px] font-medium opacity-85">
+                {pick(dest.name).split(" ")[0]}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. ASYMMETRIC SPLIT FEATURE CARDS (HosilBozori signature dark vs soft mint/ice pair!) */}
+      <section className="grid gap-4 md:grid-cols-2">
+        <div className="hava-navy-panel rounded-[26px] p-6 sm:p-8 flex flex-col justify-between gap-6">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-sky-300">
+                <Sparkles className="h-3 w-3" />
+                {t.home.todayBadge}
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-bold">
+                {pick(dailyPick.name)}
+              </h2>
+              <p className="text-xs sm:text-sm text-white/75 line-clamp-2">
+                {pick(dailyPick.description)}
+              </p>
+            </div>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-sky-300">
+              <Snowflake className="h-5 w-5" />
+            </span>
+          </div>
+
+          <Link
+            href={`/destinations/${dailyPick.slug}`}
+            className="inline-flex w-fit items-center gap-2 rounded-full bg-sky-400 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-sky-300 transition"
+          >
+            <span>{t.home.exploreBtn}</span>
+            <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
+
+        <div className="rounded-[26px] bg-[#e0f2fe] text-slate-900 p-6 sm:p-8 flex flex-col justify-between gap-6 border border-sky-200">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-sky-700">
+                🏙️ {t.explore.tashkentBadge}
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-bold">
+                {t.explore.title} & {t.nav.map}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600">
+                {t.explore.subtitle}
+              </p>
+            </div>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-sky-600 shadow-sm">
+              <Compass className="h-5 w-5" />
+            </span>
+          </div>
+
+          <Link
+            href="/explore?category=city"
+            className="inline-flex w-fit items-center gap-2 rounded-full bg-[#0e1e2e] px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition"
+          >
+            <span>{t.categories.city}</span>
+            <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </section>
+
+      {/* 4. INSTAGRAM TRAVEL FEED + RIGHT TELEMETRY */}
+      <section className="grid gap-6 lg:grid-cols-12 items-start">
+        <div className="lg:col-span-8 space-y-5">
+          <h2 className="text-xl sm:text-2xl font-bold">
+            {t.home.feedTitle}
+          </h2>
+
+          <div className="grid gap-5 sm:grid-cols-2">
             {posts.map((post) => {
               const linkedDest = destinations.find(
                 (d) => d.slug === post.destinationSlug
@@ -177,166 +327,147 @@ export default function HomePage() {
               return (
                 <article
                   key={post.id}
-                  className="frost-glass overflow-hidden rounded-[1.75rem] shadow-xl"
+                  className="hava-card overflow-hidden rounded-[24px] flex flex-col"
                 >
-                  {/* Post Header */}
+                  {/* Author Header */}
                   <div className="flex items-center justify-between px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-sky-400 to-amber-300 text-xs font-extrabold text-slate-950">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-sky-500 text-xs font-bold text-white">
                         {post.authorAvatar}
                       </span>
                       <div className="leading-tight">
-                        <div className="text-xs sm:text-sm font-bold">
+                        <div className="text-xs font-bold">
                           @{post.authorUsername}
                         </div>
                         {linkedDest && (
                           <Link
                             href={`/destinations/${linkedDest.slug}`}
-                            className="inline-flex items-center gap-1 text-[11px] text-sky-300 hover:underline"
+                            className="text-[11px] text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-0.5"
                           >
-                            <MapPin className="h-3 w-3 text-amber-400" />
+                            <MapPin className="h-3 w-3" />
                             {pick(linkedDest.name)}
                           </Link>
                         )}
                       </div>
                     </div>
-
                     {linkedDest && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-medium">
-                        <Snowflake className="h-3 w-3 text-sky-300" />
+                      <span className="font-num rounded-full bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-600 dark:text-sky-300">
                         {linkedDest.winterTempC}°C
                       </span>
                     )}
                   </div>
 
-                  {/* Post Media */}
+                  {/* Image */}
                   <Link
                     href={
                       linkedDest
                         ? `/destinations/${linkedDest.slug}`
                         : "/explore"
                     }
-                    className="block relative aspect-[4/4] sm:aspect-[5/4] overflow-hidden bg-slate-950"
+                    className="relative aspect-[4/3] overflow-hidden bg-slate-900"
                   >
                     <img
                       src={post.imageUrl}
                       alt={pick(post.caption)}
-                      className="h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03]"
+                      className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
                     />
                   </Link>
 
-                  {/* Action Bar */}
-                  <div className="px-4 pt-3 pb-4 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-4">
+                  {/* Actions & Caption */}
+                  <div className="p-4 space-y-2.5 flex-1 flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3.5">
+                          <button
+                            type="button"
+                            onClick={() => handleLike(post.id)}
+                          >
+                            <Heart
+                              className={cn(
+                                "h-5 w-5",
+                                isLiked
+                                  ? "fill-rose-500 text-rose-500"
+                                  : "opacity-75 hover:opacity-100"
+                              )}
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenCommentPostId(
+                                openCommentPostId === post.id ? null : post.id
+                              )
+                            }
+                          >
+                            <MessageCircle className="h-5 w-5 opacity-75 hover:opacity-100" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleShare(post.destinationSlug, post.id)
+                            }
+                          >
+                            {copiedId === post.id ? (
+                              <Check className="h-5 w-5 text-emerald-500" />
+                            ) : (
+                              <Share2 className="h-5 w-5 opacity-75 hover:opacity-100" />
+                            )}
+                          </button>
+                        </div>
+
                         <button
                           type="button"
-                          onClick={() => handleLike(post.id)}
-                          className="transition active:scale-125"
+                          onClick={() => handleSaveDest(linkedDest?.id)}
                         >
-                          <Heart
+                          <Bookmark
                             className={cn(
-                              "h-6 w-6",
-                              isLiked
-                                ? "fill-rose-500 text-rose-500"
-                                : "hover:opacity-75"
+                              "h-5 w-5",
+                              isSaved
+                                ? "fill-amber-400 text-amber-400"
+                                : "opacity-75"
                             )}
                           />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpenCommentPostId(
-                              openCommentPostId === post.id ? null : post.id
-                            )
-                          }
-                          className="hover:opacity-75"
-                        >
-                          <MessageCircle className="h-6 w-6" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleShare(post.destinationSlug, post.id)
-                          }
-                          className="hover:opacity-75"
-                        >
-                          {copiedId === post.id ? (
-                            <Check className="h-5 w-5 text-emerald-400" />
-                          ) : (
-                            <Share2 className="h-5 w-5" />
-                          )}
-                        </button>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleSaveDest(linkedDest?.id)}
-                      >
-                        <Bookmark
-                          className={cn(
-                            "h-6 w-6",
-                            isSaved
-                              ? "fill-amber-400 text-amber-400"
-                              : "hover:opacity-75"
-                          )}
-                        />
-                      </button>
-                    </div>
+                      <div className="font-num text-xs font-bold">
+                        {formatNumber(post.likesCount)} {t.home.likeLabel}
+                      </div>
 
-                    <div className="text-xs font-bold">
-                      {formatNumber(post.likesCount)} {t.home.likeLabel}
-                    </div>
-
-                    <p className="text-xs sm:text-sm leading-relaxed">
-                      <span className="font-bold mr-2">
-                        @{post.authorUsername}
-                      </span>
-                      <span className="opacity-90">{pick(post.caption)}</span>
-                    </p>
-
-                    <div className="flex items-center justify-between text-[11px] opacity-60">
-                      <span>{post.createdAt}</span>
-                      {linkedDest && (
-                        <Link
-                          href={`/destinations/${linkedDest.slug}`}
-                          className="text-sky-300 font-semibold hover:underline"
-                        >
-                          {t.home.viewPlace} →
-                        </Link>
-                      )}
+                      <p className="text-xs leading-relaxed opacity-85">
+                        <span className="font-bold mr-1.5">
+                          @{post.authorUsername}
+                        </span>
+                        {pick(post.caption)}
+                      </p>
                     </div>
 
                     {openCommentPostId === post.id && (
-                      <div className="pt-2 border-t border-white/10 space-y-2.5">
+                      <div className="pt-2 border-t border-[var(--hava-border)] space-y-2">
                         {postComments.map((c) => (
                           <div key={c.id} className="text-xs">
-                            <span className="font-bold mr-1.5">
+                            <span className="font-bold mr-1">
                               @{c.authorUsername}
                             </span>
-                            <span className="opacity-85">{c.body}</span>
+                            <span className="opacity-80">{c.body}</span>
                           </div>
                         ))}
                         <form
                           onSubmit={(e) => handleSendComment(e, post.id)}
-                          className="flex gap-2"
+                          className="flex gap-1.5"
                         >
                           <input
                             type="text"
                             value={commentText}
                             onChange={(e) => setCommentText(e.target.value)}
-                            placeholder={
-                              role === "guest"
-                                ? t.destination.loginToComment
-                                : t.destination.commentPlaceholder
-                            }
-                            className="flex-1 rounded-full border border-white/15 bg-slate-950/40 px-3.5 py-1.5 text-xs outline-none"
+                            placeholder={t.destination.commentPlaceholder}
+                            className="flex-1 rounded-full border border-[var(--hava-border)] bg-transparent px-3 py-1.5 text-xs outline-none"
                           />
                           <button
                             type="submit"
-                            className="rounded-full bg-amber-400 px-3 py-1.5 text-slate-950"
+                            className="rounded-full bg-[#0e1e2e] px-3 py-1.5 text-white"
                           >
-                            <Send className="h-3.5 w-3.5" />
+                            <Send className="h-3 w-3" />
                           </button>
                         </form>
                       </div>
@@ -348,47 +479,46 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* DESKTOP RIGHT SIDEBAR (Today's Pick + Fresh Reels) */}
-        <aside className="hidden xl:block xl:col-span-4 sticky top-6 space-y-5">
-          {/* Today's Top Pick */}
-          <div className="frost-glass rounded-3xl overflow-hidden p-4 space-y-3">
-            <div className="flex items-center justify-between text-xs font-bold text-amber-300">
-              <span className="inline-flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4" />
-                {t.home.todayBadge}
-              </span>
-              <span>{dailyPick.winterTempC}°C</span>
-            </div>
-            <Link
-              href={`/destinations/${dailyPick.slug}`}
-              className="block relative h-44 overflow-hidden rounded-2xl group"
-            >
-              <img
-                src={dailyPick.coverImage}
-                alt={pick(dailyPick.name)}
-                className="h-full w-full object-cover group-hover:scale-105 transition duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 to-transparent" />
-              <div className="absolute bottom-3 left-3 right-3 text-white">
-                <div className="text-[11px] text-sky-200">
-                  {pick(dailyPick.region)}
+        {/* Right Sticky Reels + Winter Temps Sidebar */}
+        <aside className="lg:col-span-4 space-y-5 lg:sticky lg:top-20">
+          <div className="hava-navy-panel rounded-[26px] p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-widest text-sky-400">
+                  DEKABR HARORATI
                 </div>
-                <div className="font-display text-base font-bold">
-                  {pick(dailyPick.name)}
-                </div>
+                <h3 className="text-lg font-bold">Qishki manzillar</h3>
               </div>
-            </Link>
+              <Snowflake className="h-5 w-5 text-sky-400" />
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              {destinations.slice(0, 6).map((d) => (
+                <Link
+                  key={d.id}
+                  href={`/destinations/${d.slug}`}
+                  className="flex items-center justify-between rounded-xl px-2 py-1.5 hover:bg-white/10 transition"
+                >
+                  <span className="truncate font-medium">{pick(d.name)}</span>
+                  <div className="flex items-center gap-3 shrink-0 font-num">
+                    <span className="text-white/60">{d.altitudeMeters}m</span>
+                    <span className="font-bold text-sky-300">
+                      {d.winterTempC > 0 ? `+${d.winterTempC}` : d.winterTempC}°C
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
           </div>
 
-          {/* Reels Mini Preview */}
-          <div className="frost-glass rounded-3xl p-4 space-y-3">
+          <div className="hava-card rounded-[26px] p-4 space-y-3">
             <div className="flex items-center justify-between text-xs font-bold">
               <span className="flex items-center gap-1.5">
-                <Film className="h-4 w-4 text-sky-300" />
+                <Film className="h-4 w-4 text-sky-500" />
                 {t.nav.reels}
               </span>
-              <Link href="/reels" className="text-sky-300 hover:underline">
-                {t.home.viewAll}
+              <Link href="/reels" className="text-sky-600 dark:text-sky-400">
+                {t.home.viewAll} →
               </Link>
             </div>
             <div className="grid grid-cols-2 gap-2.5">
@@ -411,7 +541,7 @@ export default function HomePage() {
             </div>
           </div>
         </aside>
-      </div>
+      </section>
 
       {/* FULLSCREEN STORY MODAL */}
       <AnimatePresence>
@@ -435,16 +565,10 @@ export default function HomePage() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-slate-950/50" />
 
-              {/* Story Header */}
               <div className="absolute top-4 inset-x-4 flex items-center justify-between text-white">
-                <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-bold text-slate-950">
-                    {activeStory.winterTempC}°C
-                  </span>
-                  <span className="text-xs font-bold">
-                    {pick(activeStory.region)}
-                  </span>
-                </div>
+                <span className="font-num rounded-full bg-sky-400 px-2.5 py-0.5 text-[11px] font-bold text-slate-950">
+                  {activeStory.winterTempC}°C
+                </span>
                 <button
                   type="button"
                   onClick={() => setActiveStory(null)}
@@ -454,9 +578,8 @@ export default function HomePage() {
                 </button>
               </div>
 
-              {/* Story Bottom */}
               <div className="absolute bottom-5 inset-x-5 text-white space-y-3">
-                <h3 className="font-display text-2xl font-extrabold">
+                <h3 className="text-2xl font-extrabold">
                   {pick(activeStory.name)}
                 </h3>
                 <p className="text-xs opacity-85 line-clamp-3">
@@ -465,7 +588,7 @@ export default function HomePage() {
                 <Link
                   href={`/destinations/${activeStory.slug}`}
                   onClick={() => setActiveStory(null)}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 py-3 text-xs font-bold text-slate-950"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white py-3 text-xs font-bold text-slate-950"
                 >
                   {t.home.viewPlace}
                 </Link>
