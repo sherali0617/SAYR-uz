@@ -59,6 +59,7 @@ function ChatContent() {
       (f) => f.username.toLowerCase() === targetUsername.toLowerCase()
     );
     if (exists) return friends;
+    const myUname = currentUser?.username.toLowerCase();
     const extra: FriendContact = {
       id: `dm-${targetUsername}`,
       username: targetUsername,
@@ -68,10 +69,12 @@ function ChatContent() {
       roleTag: "traveler",
       isOnline: false,
       lastSeen: "SAYR a’zosi",
-      roomId: `dm-${targetUsername}`,
+      roomId: myUname
+        ? `dm:${[myUname, targetUsername.toLowerCase()].sort().join(":")}`
+        : `dm-${targetUsername}`,
     };
     return [extra, ...friends];
-  }, [friends, targetUsername]);
+  }, [friends, targetUsername, currentUser?.username]);
 
   const activeThreadRoomIds = useMemo(
     () => new Set(chatMessages.map((m) => m.roomId)),
@@ -117,9 +120,17 @@ function ChatContent() {
   const currentThreadId =
     chatScope === "friends" ? activeFriend?.roomId || "" : activeRoom?.id || "";
 
-  const threadMessages = chatMessages.filter(
-    (m) => m.roomId === currentThreadId
-  );
+  const threadMessages = chatMessages.filter((m) => {
+    if (m.roomId === currentThreadId) return true;
+    if (
+      chatScope === "friends" &&
+      activeFriend &&
+      m.roomId === `dm-${activeFriend.username}`
+    ) {
+      return true;
+    }
+    return false;
+  });
 
   const handleFollowToggle = (username: string, e?: React.MouseEvent) => {
     e?.stopPropagation();

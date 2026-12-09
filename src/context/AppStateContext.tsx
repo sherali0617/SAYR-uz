@@ -689,7 +689,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setMusicPlaying(true);
   }, [musicVolume, sendYtCommand]);
 
-  // Live Supabase Presence for online status in Friends Chat
+  // Live Supabase Presence + Broadcast for instant online friends & live messages
+  const liveChatChannelRef = useRef<ReturnType<NonNullable<typeof supabase>["channel"]> | null>(null);
+
   useEffect(() => {
     if (!supabase || !currentUser) return;
     const channel = supabase.channel("sayr-online", {
@@ -712,8 +714,17 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           )
         );
       })
+      .on("broadcast", { event: "new_message" }, ({ payload }) => {
+        const incoming = payload as ChatMessage | undefined;
+        if (!incoming || !incoming.id || !incoming.roomId) return;
+        if (incoming.authorUsername === currentUser.username) return;
+        setChatMessages((prev) =>
+          prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
+        );
+      })
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
+          liveChatChannelRef.current = channel;
           await channel.track({
             username: currentUser.username,
             online_at: new Date().toISOString(),
@@ -722,6 +733,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       });
 
     return () => {
+      liveChatChannelRef.current = null;
       void supabase.removeChannel(channel);
     };
   }, [supabase, currentUser]);
@@ -737,16 +749,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         byUsername.set(key, prof);
       }
     }
+    const myUname = currentUser?.username.toLowerCase();
     return Array.from(byUsername.values())
       .filter(
-        (f) =>
-          !currentUser ||
-          f.username.toLowerCase() !== currentUser.username.toLowerCase()
+        (f) => !myUname || f.username.toLowerCase() !== myUname
       )
       .map((f) => {
         const isLiveOnline = onlineUsernames.includes(f.username);
+        const canonicalRoom = myUname
+          ? `dm:${[myUname, f.username.toLowerCase()].sort().join(":")}`
+          : f.roomId;
         return {
           ...f,
+          roomId: canonicalRoom,
           isOnline: isLiveOnline || f.isOnline,
           lastSeen: isLiveOnline || f.isOnline ? "Onlayn" : f.lastSeen,
         };
@@ -1262,6 +1277,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       createdAt: timeStr,
     };
     setChatMessages((prev) => [...prev, msg]);
+    if (liveChatChannelRef.current) {
+      void liveChatChannelRef.current.send({
+        type: "broadcast",
+        event: "new_message",
+        payload: msg,
+      });
+    }
     if (supabase) {
       runDb(
         supabase.from("chat_messages").insert({
