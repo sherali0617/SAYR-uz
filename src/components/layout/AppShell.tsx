@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -30,6 +30,8 @@ const LOCALES: { code: Locale; label: string }[] = [
   { code: "en", label: "EN" },
 ];
 
+type Season = "spring" | "summer" | "autumn" | "winter";
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { locale, setLocale, t } = useLanguage();
@@ -42,6 +44,53 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     themeMode,
     setThemeMode,
   } = useAppState();
+
+  const [season, setSeason] = useState<Season>("winter");
+  const [seasonReady, setSeasonReady] = useState(false);
+
+  useEffect(() => {
+    let savedSeason: Season = "winter";
+    try {
+      const stored = localStorage.getItem("hava_season");
+      if (
+        stored === "spring" ||
+        stored === "summer" ||
+        stored === "autumn" ||
+        stored === "winter"
+      ) {
+        savedSeason = stored;
+      }
+    } catch {
+      // Keep the winter default when browser storage is unavailable.
+    }
+    setSeason(savedSeason);
+    setSnowEnabled(savedSeason === "winter");
+    document.documentElement.dataset.season = savedSeason;
+    setSeasonReady(true);
+  }, [setSnowEnabled]);
+
+  useEffect(() => {
+    if (!seasonReady) return;
+    document.documentElement.dataset.season = season;
+    try {
+      localStorage.setItem("hava_season", season);
+    } catch {
+      // The selected season still works for the current session.
+    }
+  }, [season, seasonReady]);
+
+  const seasonLabels =
+    locale === "ru"
+      ? { spring: "Весна", summer: "Лето", autumn: "Осень", winter: "Зима" }
+      : locale === "en"
+      ? { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" }
+      : { spring: "Bahor", summer: "Yoz", autumn: "Kuz", winter: "Qish" };
+
+  const handleSeasonChange = (value: string) => {
+    const nextSeason = value as Season;
+    setSeason(nextSeason);
+    setSnowEnabled(nextSeason === "winter");
+  };
 
   // Exact 5 main mobile tabs: 1-Home, 2-Qidiruv, 3-Reels, 4-Sayohatlar, 5-Profil
   const mainTabs = [
@@ -132,6 +181,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Right Controls Cluster */}
           <div className="flex items-center gap-1.5 sm:gap-2">
+            {/* Minimal four-season background selector */}
+            <label className="sr-only" htmlFor="hava-season-select">
+              Faslni tanlang
+            </label>
+            <select
+              id="hava-season-select"
+              aria-label="Faslni tanlang"
+              title="Faslni tanlang"
+              value={season}
+              onChange={(event) => handleSeasonChange(event.target.value)}
+              className="h-8 w-[78px] sm:w-[108px] rounded-full border border-white/15 bg-white/10 px-2 text-[11px] font-semibold text-white outline-none transition hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-sky-300"
+            >
+              <option className="text-slate-900" value="spring">🌸 {seasonLabels.spring}</option>
+              <option className="text-slate-900" value="summer">☀️ {seasonLabels.summer}</option>
+              <option className="text-slate-900" value="autumn">🍂 {seasonLabels.autumn}</option>
+              <option className="text-slate-900" value="winter">❄️ {seasonLabels.winter}</option>
+            </select>
+
             {/* Theme Pill Switch */}
             <button
               type="button"
@@ -153,21 +220,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Sun className="h-3.5 w-3.5 text-amber-500" />
                 )}
               </span>
-            </button>
-
-            {/* 6-sided Snow Toggle */}
-            <button
-              type="button"
-              onClick={() => setSnowEnabled(!snowEnabled)}
-              title={snowEnabled ? t.controls.snowOn : t.controls.snowOff}
-              className={cn(
-                "flex h-8 w-8 items-center justify-center rounded-full border border-white/15 transition",
-                snowEnabled
-                  ? "bg-sky-400/20 text-sky-300"
-                  : "bg-white/5 text-white/50"
-              )}
-            >
-              <Snowflake className="h-4 w-4" />
             </button>
 
             {/* Desktop Segmented Language Pill */}
