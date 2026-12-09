@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
+import { HavaAiConcierge } from "@/components/ai/HavaAiConcierge";
 import { REGIONS_LIST } from "@/data/mockData";
 import { CategorySlug, Destination } from "@/types/hava";
 import { cn } from "@/lib/utils";
@@ -147,6 +148,9 @@ function ExploreContent() {
           {t.explore.subtitle}
         </p>
       </div>
+
+      {/* Minimalist HAVA AI Concierge */}
+      <HavaAiConcierge />
 
       {/* Category Chips */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">

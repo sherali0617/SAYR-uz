@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
+import { HavaAiConcierge } from "@/components/ai/HavaAiConcierge";
 import { Destination } from "@/types/hava";
 import { cn, formatNumber } from "@/lib/utils";
 
@@ -255,6 +256,9 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* 2.5. MINIMALIST HAVA AI CONCIERGE ("Qayerga borsam?") */}
+      <HavaAiConcierge />
 
       {/* 3. ASYMMETRIC SPLIT FEATURE CARDS (HosilBozori signature dark vs soft mint/ice pair!) */}
       <section className="grid gap-4 md:grid-cols-2">
