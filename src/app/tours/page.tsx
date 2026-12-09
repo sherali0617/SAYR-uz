@@ -33,6 +33,7 @@ function ToursContent() {
     destinations,
     bookedTourIds,
     followingUsernames,
+    pendingFollowingUsernames,
     bookTour,
     addTour,
     togglePromoteTour,
@@ -234,13 +235,20 @@ function ToursContent() {
                       }}
                       className={cn(
                         "rounded-full px-2.5 py-0.5 text-[10px] font-bold border transition",
-                        followingUsernames.includes(tour.organizerUsername)
+                        followingUsernames.includes(tour.organizerUsername) ||
+                          pendingFollowingUsernames.includes(
+                            tour.organizerUsername
+                          )
                           ? "border-[var(--hava-border)] opacity-75"
                           : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
                       )}
                     >
                       {followingUsernames.includes(tour.organizerUsername)
                         ? "Obuna ✓"
+                        : pendingFollowingUsernames.includes(
+                            tour.organizerUsername
+                          )
+                        ? "So‘rov ✓"
                         : "+ Obuna"}
                     </button>
                   )}

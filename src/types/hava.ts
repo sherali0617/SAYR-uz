@@ -70,9 +70,25 @@ export interface FriendContact {
   roomId: string;
 }
 
+export interface FollowRequestItem {
+  username: string;
+  fullName: string;
+  avatar: string;
+  city: string;
+  createdAt: string;
+}
+
 export interface ActivityNotification {
   id: string;
-  type: "like" | "comment" | "follow" | "invite" | "tour" | "booking";
+  type:
+    | "like"
+    | "comment"
+    | "follow"
+    | "follow_request"
+    | "follow_accepted"
+    | "invite"
+    | "tour"
+    | "booking";
   actorUsername: string;
   actorAvatar: string;
   targetUsername?: string;

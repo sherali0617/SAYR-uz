@@ -33,6 +33,7 @@ function ReelsContent() {
     tours,
     likedReelIds,
     followingUsernames,
+    pendingFollowingUsernames,
     currentUser,
     toggleLikeReel,
     toggleFollowUser,
@@ -307,13 +308,18 @@ function ReelsContent() {
                         }}
                         className={cn(
                           "rounded-full px-2.5 py-1 text-[10px] font-bold border transition",
-                          followingUsernames.includes(reel.authorUsername)
+                          followingUsernames.includes(reel.authorUsername) ||
+                            pendingFollowingUsernames.includes(reel.authorUsername)
                             ? "border-white/30 bg-white/15 text-white"
                             : "border-white bg-white text-slate-950"
                         )}
                       >
                         {followingUsernames.includes(reel.authorUsername)
                           ? "Obunadasiz"
+                          : pendingFollowingUsernames.includes(
+                              reel.authorUsername
+                            )
+                          ? "So‘rov ✓"
                           : "+ Obuna"}
                       </button>
                       <Link

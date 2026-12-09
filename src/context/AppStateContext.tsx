@@ -15,6 +15,7 @@ import {
   INITIAL_CHAT_ROOMS,
   INITIAL_COMMENTS,
   INITIAL_DESTINATIONS,
+  INITIAL_FOLLOW_REQUESTS,
   INITIAL_FRIENDS,
   INITIAL_NOTIFICATIONS,
   INITIAL_POSTS,
@@ -42,6 +43,7 @@ import {
   ChatRoom,
   CommentItem,
   Destination,
+  FollowRequestItem,
   FriendContact,
   PostItem,
   ReelItem,
@@ -68,6 +70,9 @@ interface AppStateContextValue {
   friends: FriendContact[];
   onlineCount: number;
   followingUsernames: string[];
+  pendingFollowingUsernames: string[];
+  followerUsernames: string[];
+  incomingFollowRequests: FollowRequestItem[];
   notifications: ActivityNotification[];
   unreadNotificationsCount: number;
   markAllNotificationsRead: () => void;
@@ -111,6 +116,8 @@ interface AppStateContextValue {
   toggleLikeReel: (reelId: string) => boolean;
   toggleLikePost: (postId: string) => boolean;
   toggleFollowUser: (username: string) => boolean;
+  acceptFollowRequest: (username: string) => void;
+  declineFollowRequest: (username: string) => void;
   addComment: (
     targetType: CommentItem["targetType"],
     targetId: string,
@@ -251,6 +258,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [followingUsernames, setFollowingUsernames] = useState<string[]>([
     "alisher_uz",
   ]);
+  const [pendingFollowingUsernames, setPendingFollowingUsernames] = useState<
+    string[]
+  >([]);
+  const [followerUsernames, setFollowerUsernames] = useState<string[]>([
+    "alisher_uz",
+  ]);
+  const [incomingFollowRequests, setIncomingFollowRequests] = useState<
+    FollowRequestItem[]
+  >(INITIAL_FOLLOW_REQUESTS);
   const [notifications, setNotifications] = useState<ActivityNotification[]>(
     INITIAL_NOTIFICATIONS
   );
@@ -285,6 +301,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     return Array.from(names);
   }, [rawPosts, rawReels, likedPostIds, likedReelIds]);
 
+  const commentedAuthorUsernames = useMemo(() => {
+    const names = new Set<string>();
+    const myUname = currentUser?.username;
+    for (const c of comments) {
+      if (myUname && c.authorUsername === myUname) {
+        const p = rawPosts.find((item) => item.id === c.targetId);
+        if (p) names.add(p.authorUsername);
+        const r = rawReels.find((item) => item.id === c.targetId);
+        if (r) names.add(r.authorUsername);
+      }
+    }
+    return Array.from(names);
+  }, [comments, currentUser?.username, rawPosts, rawReels]);
+
   // Ranked feeds using Instagram-style SAYR algorithm
   const posts = useMemo(
     () =>
@@ -294,8 +324,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         likedPostIds,
         likedReelIds,
         followingUsernames,
+        followerUsernames,
         chattedUsernames,
         likedAuthorUsernames,
+        commentedAuthorUsernames,
         destinations,
       }),
     [
@@ -305,8 +337,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       likedPostIds,
       likedReelIds,
       followingUsernames,
+      followerUsernames,
       chattedUsernames,
       likedAuthorUsernames,
+      commentedAuthorUsernames,
       destinations,
     ]
   );
@@ -319,8 +353,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         likedPostIds,
         likedReelIds,
         followingUsernames,
+        followerUsernames,
         chattedUsernames,
         likedAuthorUsernames,
+        commentedAuthorUsernames,
         destinations,
       }),
     [
@@ -330,8 +366,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       likedPostIds,
       likedReelIds,
       followingUsernames,
+      followerUsernames,
       chattedUsernames,
       likedAuthorUsernames,
+      commentedAuthorUsernames,
       destinations,
     ]
   );
@@ -475,24 +513,38 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           if (localFollowed) {
             setFollowingUsernames(JSON.parse(localFollowed) as string[]);
           }
+          const localPending = localStorage.getItem(
+            `sayr_pending_following_${user.id}`
+          );
+          if (localPending) {
+            setPendingFollowingUsernames(JSON.parse(localPending) as string[]);
+          }
         } catch {
           // ignore
         }
         void Promise.resolve(
           supabase
             .from("follows")
-            .select("following_username")
+            .select("following_username, status")
             .eq("follower_id", user.id)
         ).then(({ data: dbFollows }) => {
           if (dbFollows && dbFollows.length > 0) {
-            setFollowingUsernames((prev) =>
-              Array.from(
-                new Set([
-                  ...prev,
-                  ...dbFollows.map((f) => String(f.following_username)),
-                ])
-              )
-            );
+            const accepted = dbFollows
+              .filter((f) => (f.status ?? "accepted") === "accepted")
+              .map((f) => String(f.following_username));
+            const pending = dbFollows
+              .filter((f) => f.status === "pending")
+              .map((f) => String(f.following_username));
+            if (accepted.length > 0) {
+              setFollowingUsernames((prev) =>
+                Array.from(new Set([...prev, ...accepted]))
+              );
+            }
+            if (pending.length > 0) {
+              setPendingFollowingUsernames((prev) =>
+                Array.from(new Set([...prev, ...pending]))
+              );
+            }
           }
         });
         if (isAdm) {
@@ -821,6 +873,88 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           prev.some((n) => n.id === incoming.id)
             ? prev
             : [{ ...incoming, read: false }, ...prev.slice(0, 29)]
+        );
+      })
+      .on("broadcast", { event: "follow_request" }, ({ payload }) => {
+        const req = payload as
+          | (FollowRequestItem & { targetUsername: string })
+          | undefined;
+        if (
+          !req ||
+          req.targetUsername.toLowerCase() !== currentUser.username.toLowerCase()
+        ) {
+          return;
+        }
+        setIncomingFollowRequests((prev) =>
+          prev.some((item) => item.username === req.username)
+            ? prev
+            : [
+                {
+                  username: req.username,
+                  fullName: req.fullName,
+                  avatar: req.avatar,
+                  city: req.city,
+                  createdAt: "Hozir",
+                },
+                ...prev,
+              ]
+        );
+        setNotifications((prev) => [
+          {
+            id: `notif-req-${req.username}-${Date.now()}`,
+            type: "follow_request",
+            actorUsername: req.username,
+            actorAvatar: req.avatar,
+            text: "sizga obuna so‘rovi yubordi",
+            href: `/chat?to=${encodeURIComponent(req.username)}`,
+            createdAt: "Hozir",
+            read: false,
+          },
+          ...prev.slice(0, 29),
+        ]);
+      })
+      .on("broadcast", { event: "follow_accepted" }, ({ payload }) => {
+        const acc = payload as
+          | { fromUsername: string; targetUsername: string; avatar: string }
+          | undefined;
+        if (
+          !acc ||
+          acc.targetUsername.toLowerCase() !== currentUser.username.toLowerCase()
+        ) {
+          return;
+        }
+        setPendingFollowingUsernames((prev) =>
+          prev.filter((u) => u !== acc.fromUsername)
+        );
+        setFollowingUsernames((prev) =>
+          Array.from(new Set([...prev, acc.fromUsername]))
+        );
+        setNotifications((prev) => [
+          {
+            id: `notif-acc-${acc.fromUsername}-${Date.now()}`,
+            type: "follow_accepted",
+            actorUsername: acc.fromUsername,
+            actorAvatar: acc.avatar,
+            text: "obuna so‘rovingizni qabul qildi ✓",
+            href: `/chat?to=${encodeURIComponent(acc.fromUsername)}`,
+            createdAt: "Hozir",
+            read: false,
+          },
+          ...prev.slice(0, 29),
+        ]);
+      })
+      .on("broadcast", { event: "follow_declined" }, ({ payload }) => {
+        const dec = payload as
+          | { fromUsername: string; targetUsername: string }
+          | undefined;
+        if (
+          !dec ||
+          dec.targetUsername.toLowerCase() !== currentUser.username.toLowerCase()
+        ) {
+          return;
+        }
+        setPendingFollowingUsernames((prev) =>
+          prev.filter((u) => u !== dec.fromUsername)
         );
       })
       .subscribe(async (status) => {
@@ -1177,23 +1311,31 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (role === "guest" || !currentUser) return false;
     const clean = targetUsername.trim().replace(/^@/, "");
     if (!clean || clean === currentUser.username) return false;
+
     const isFollowing = followingUsernames.includes(clean);
-    const nextList = isFollowing
-      ? followingUsernames.filter((u) => u !== clean)
-      : [...followingUsernames, clean];
-    setFollowingUsernames(nextList);
+    const isPending = pendingFollowingUsernames.includes(clean);
 
-    try {
-      localStorage.setItem(
-        `sayr_following_${currentUser.id}`,
-        JSON.stringify(nextList)
-      );
-    } catch {
-      // ignore
-    }
+    // 1. Unfollow or Cancel pending request
+    if (isFollowing || isPending) {
+      const nextAccepted = followingUsernames.filter((u) => u !== clean);
+      const nextPending = pendingFollowingUsernames.filter((u) => u !== clean);
+      setFollowingUsernames(nextAccepted);
+      setPendingFollowingUsernames(nextPending);
 
-    if (supabase) {
-      if (isFollowing) {
+      try {
+        localStorage.setItem(
+          `sayr_following_${currentUser.id}`,
+          JSON.stringify(nextAccepted)
+        );
+        localStorage.setItem(
+          `sayr_pending_following_${currentUser.id}`,
+          JSON.stringify(nextPending)
+        );
+      } catch {
+        // ignore
+      }
+
+      if (supabase) {
         void Promise.resolve(
           supabase
             .from("follows")
@@ -1201,30 +1343,161 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             .eq("follower_id", currentUser.id)
             .eq("following_username", clean)
         ).catch(() => undefined);
-      } else {
-        emitSocialNotification(
-          "follow",
-          clean,
-          "sizga obuna bo‘ldi",
-          `/chat?to=${encodeURIComponent(currentUser.username)}`
-        );
-        void Promise.resolve(
-          supabase.from("follows").upsert({
-            follower_id: currentUser.id,
-            following_username: clean,
-          })
-        ).catch(() => undefined);
       }
-    } else if (!isFollowing) {
+      return true;
+    }
+
+    // 2. Tour Organizers auto-accept; Travel Friends receive live Follow Request
+    const targetFriend = friends.find(
+      (f) => f.username.toLowerCase() === clean.toLowerCase()
+    );
+    const isOrganizerAccount = targetFriend?.roleTag === "organizer";
+
+    if (isOrganizerAccount) {
+      const nextAccepted = [...followingUsernames, clean];
+      setFollowingUsernames(nextAccepted);
+      try {
+        localStorage.setItem(
+          `sayr_following_${currentUser.id}`,
+          JSON.stringify(nextAccepted)
+        );
+      } catch {
+        // ignore
+      }
       emitSocialNotification(
         "follow",
         clean,
         "sizga obuna bo‘ldi",
         `/chat?to=${encodeURIComponent(currentUser.username)}`
       );
+      if (supabase) {
+        void Promise.resolve(
+          supabase.from("follows").upsert({
+            follower_id: currentUser.id,
+            following_username: clean,
+            status: "accepted",
+          })
+        ).catch(() => undefined);
+      }
+      return true;
+    }
+
+    // Send real-time Follow Request (pending until friend clicks Qabul qilish)
+    const nextPending = [...pendingFollowingUsernames, clean];
+    setPendingFollowingUsernames(nextPending);
+    try {
+      localStorage.setItem(
+        `sayr_pending_following_${currentUser.id}`,
+        JSON.stringify(nextPending)
+      );
+    } catch {
+      // ignore
+    }
+
+    const myAvatar = currentUser.avatarUrl.startsWith("http")
+      ? currentUser.fullName.slice(0, 2).toUpperCase()
+      : currentUser.avatarUrl.slice(0, 2).toUpperCase();
+
+    if (liveChatChannelRef.current) {
+      void liveChatChannelRef.current.send({
+        type: "broadcast",
+        event: "follow_request",
+        payload: {
+          username: currentUser.username,
+          fullName: currentUser.fullName,
+          avatar: myAvatar,
+          city: currentUser.homeCity,
+          targetUsername: clean,
+        },
+      });
+    }
+
+    if (supabase) {
+      void Promise.resolve(
+        supabase.from("follows").upsert({
+          follower_id: currentUser.id,
+          following_username: clean,
+          status: "pending",
+        })
+      ).catch(() => undefined);
     }
     return true;
   };
+
+  const acceptFollowRequest = useCallback(
+    (requesterUsername: string) => {
+      if (!currentUser) return;
+      const clean = requesterUsername.trim().replace(/^@/, "");
+      setIncomingFollowRequests((prev) =>
+        prev.filter((r) => r.username !== clean)
+      );
+      setFollowerUsernames((prev) => Array.from(new Set([...prev, clean])));
+      setNotifications((prev) =>
+        prev.map((n) =>
+          n.actorUsername === clean && n.type === "follow_request"
+            ? {
+                ...n,
+                type: "follow",
+                text: "obunangizga qo‘shildi (qabul qilindi ✓)",
+                read: true,
+              }
+            : n
+        )
+      );
+
+      const myAvatar = currentUser.avatarUrl.startsWith("http")
+        ? currentUser.fullName.slice(0, 2).toUpperCase()
+        : currentUser.avatarUrl.slice(0, 2).toUpperCase();
+
+      if (liveChatChannelRef.current) {
+        void liveChatChannelRef.current.send({
+          type: "broadcast",
+          event: "follow_accepted",
+          payload: {
+            fromUsername: currentUser.username,
+            targetUsername: clean,
+            avatar: myAvatar,
+          },
+        });
+      }
+
+      if (supabase) {
+        void Promise.resolve(
+          supabase
+            .from("follows")
+            .update({ status: "accepted" })
+            .eq("following_username", currentUser.username)
+        ).catch(() => undefined);
+      }
+    },
+    [currentUser, supabase]
+  );
+
+  const declineFollowRequest = useCallback(
+    (requesterUsername: string) => {
+      if (!currentUser) return;
+      const clean = requesterUsername.trim().replace(/^@/, "");
+      setIncomingFollowRequests((prev) =>
+        prev.filter((r) => r.username !== clean)
+      );
+      setNotifications((prev) =>
+        prev.filter(
+          (n) => !(n.actorUsername === clean && n.type === "follow_request")
+        )
+      );
+      if (liveChatChannelRef.current) {
+        void liveChatChannelRef.current.send({
+          type: "broadcast",
+          event: "follow_declined",
+          payload: {
+            fromUsername: currentUser.username,
+            targetUsername: clean,
+          },
+        });
+      }
+    },
+    [currentUser]
+  );
 
 
   const toggleSaveDestination = (destinationId: string) => {
@@ -1900,6 +2173,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         friends,
         onlineCount,
         followingUsernames,
+        pendingFollowingUsernames,
+        followerUsernames,
+        incomingFollowRequests,
         notifications,
         unreadNotificationsCount,
         markAllNotificationsRead,
@@ -1927,6 +2203,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         toggleLikeReel,
         toggleLikePost,
         toggleFollowUser,
+        acceptFollowRequest,
+        declineFollowRequest,
         addComment,
         sendChatMessage,
         inviteFriendToChat,

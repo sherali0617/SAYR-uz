@@ -4,6 +4,7 @@ import {
   ChatRoom,
   CommentItem,
   Destination,
+  FollowRequestItem,
   FriendContact,
   PostItem,
   ReelItem,
@@ -846,15 +847,25 @@ export const DEMO_ADMIN: UserProfile = {
   followersCount: 9800,
 };
 
+export const INITIAL_FOLLOW_REQUESTS: FollowRequestItem[] = [
+  {
+    username: "madina_travels",
+    fullName: "Madina Azizova",
+    avatar: "MA",
+    city: "Toshkent",
+    createdAt: "10 daqiqa oldin",
+  },
+];
+
 export const INITIAL_NOTIFICATIONS: ActivityNotification[] = [
   {
     id: "notif-1",
-    type: "follow",
+    type: "follow_request",
     actorUsername: "madina_travels",
     actorAvatar: "MA",
-    text: "sizga obuna bo‘ldi va sayohat lentangizni kuzatmoqda",
+    text: "sizga obuna so‘rovi yubordi",
     href: "/chat?to=madina_travels",
-    createdAt: "12 daq",
+    createdAt: "10 daq",
     read: false,
   },
   {

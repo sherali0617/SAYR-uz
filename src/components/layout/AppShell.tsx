@@ -46,6 +46,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     unreadNotificationsCount,
     markAllNotificationsRead,
     markNotificationRead,
+    acceptFollowRequest,
+    declineFollowRequest,
     snowEnabled,
     setSnowEnabled,
     themeMode,
@@ -276,19 +278,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         </div>
                       ) : (
                         notifications.map((n) => (
-                          <Link
+                          <div
                             key={n.id}
-                            href={n.href}
-                            onClick={() => {
-                              markNotificationRead(n.id);
-                              setNotifOpen(false);
-                            }}
                             className={cn(
-                              "flex items-center gap-3 px-4 py-3 text-xs transition hover:bg-[var(--hava-bg)]",
+                              "flex items-start gap-3 px-4 py-3 text-xs transition hover:bg-[var(--hava-bg)]",
                               !n.read && "bg-[var(--hava-ice-soft)]/45"
                             )}
                           >
-                            <div className="relative shrink-0">
+                            <Link
+                              href={n.href}
+                              onClick={() => {
+                                markNotificationRead(n.id);
+                                setNotifOpen(false);
+                              }}
+                              className="relative shrink-0"
+                            >
                               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0c1b2a] text-[11px] font-bold text-white">
                                 {n.actorAvatar}
                               </span>
@@ -297,7 +301,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                   "absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full text-white ring-2 ring-[var(--hava-surface)]",
                                   n.type === "like"
                                     ? "bg-rose-500"
-                                    : n.type === "follow"
+                                    : n.type === "follow" ||
+                                      n.type === "follow_request" ||
+                                      n.type === "follow_accepted"
                                     ? "bg-[var(--hava-ice)]"
                                     : n.type === "invite"
                                     ? "bg-emerald-500"
@@ -308,7 +314,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               >
                                 {n.type === "like" ? (
                                   <Heart className="h-2.5 w-2.5 fill-white" />
-                                ) : n.type === "follow" ? (
+                                ) : n.type === "follow" ||
+                                  n.type === "follow_request" ||
+                                  n.type === "follow_accepted" ? (
                                   <UserPlus className="h-2.5 w-2.5" />
                                 ) : n.type === "tour" || n.type === "booking" ? (
                                   <Compass className="h-2.5 w-2.5" />
@@ -316,22 +324,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                                   <MessageCircle className="h-2.5 w-2.5" />
                                 )}
                               </span>
-                            </div>
+                            </Link>
 
-                            <div className="min-w-0 flex-1 leading-snug">
-                              <span className="font-bold mr-1">
-                                @{n.actorUsername}
-                              </span>
-                              <span className="opacity-80">{n.text}</span>
-                              <div className="font-num text-[10px] opacity-55 mt-0.5">
-                                {n.createdAt}
-                              </div>
+                            <div className="min-w-0 flex-1 space-y-2">
+                              <Link
+                                href={n.href}
+                                onClick={() => {
+                                  markNotificationRead(n.id);
+                                  setNotifOpen(false);
+                                }}
+                                className="block leading-snug"
+                              >
+                                <span className="font-bold mr-1">
+                                  @{n.actorUsername}
+                                </span>
+                                <span className="opacity-80">{n.text}</span>
+                                <span className="font-num text-[10px] opacity-55 ml-1.5">
+                                  {n.createdAt}
+                                </span>
+                              </Link>
+
+                              {n.type === "follow_request" && (
+                                <div className="flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => acceptFollowRequest(n.actorUsername)}
+                                    className="rounded-full bg-[#246a8f] px-3 py-1 text-[11px] font-bold text-white hover:opacity-90"
+                                  >
+                                    Qabul qilish
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => declineFollowRequest(n.actorUsername)}
+                                    className="rounded-full border border-[var(--hava-border)] px-3 py-1 text-[11px] font-semibold opacity-75 hover:opacity-100"
+                                  >
+                                    Rad etish
+                                  </button>
+                                </div>
+                              )}
                             </div>
 
                             {!n.read && (
-                              <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--hava-ice)]" />
+                              <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[var(--hava-ice)]" />
                             )}
-                          </Link>
+                          </div>
                         ))
                       )}
                     </div>

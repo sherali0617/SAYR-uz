@@ -43,6 +43,7 @@ export default function HomePage() {
     likedPostIds,
     savedDestinationIds,
     followingUsernames,
+    pendingFollowingUsernames,
     toggleLikePost,
     toggleSaveDestination,
     toggleFollowUser,
@@ -483,13 +484,20 @@ export default function HomePage() {
                               }}
                               className={cn(
                                 "rounded-full px-2 py-0.5 text-[10px] font-bold transition",
-                                followingUsernames.includes(post.authorUsername)
-                                  ? "bg-[var(--hava-bg)] opacity-70"
+                                followingUsernames.includes(post.authorUsername) ||
+                                  pendingFollowingUsernames.includes(
+                                    post.authorUsername
+                                  )
+                                  ? "bg-[var(--hava-bg)] opacity-75"
                                   : "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]"
                               )}
                             >
                               {followingUsernames.includes(post.authorUsername)
                                 ? "Obuna ✓"
+                                : pendingFollowingUsernames.includes(
+                                    post.authorUsername
+                                  )
+                                ? "So‘rov ✓"
                                 : "+ Obuna"}
                             </button>
                           )}
@@ -840,6 +848,9 @@ export default function HomePage() {
             (p) => p.authorUsername.toLowerCase() === activeAuthorUsername.toLowerCase()
           );
           const isFollowingAuthor = followingUsernames.includes(activeAuthorUsername);
+          const isPendingAuthor = pendingFollowingUsernames.includes(
+            activeAuthorUsername
+          );
           const displayName =
             authorFriend?.fullName ||
             authorPosts[0]?.authorName ||
@@ -924,12 +935,16 @@ export default function HomePage() {
                     }}
                     className={cn(
                       "rounded-full py-2.5 text-xs font-bold border transition",
-                      isFollowingAuthor
+                      isFollowingAuthor || isPendingAuthor
                         ? "border-[var(--hava-border)] bg-[var(--hava-bg)]"
                         : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
                     )}
                   >
-                    {isFollowingAuthor ? "Obunadasiz ✓" : "+ Obuna bo‘lish"}
+                    {isFollowingAuthor
+                      ? "Obunadasiz ✓"
+                      : isPendingAuthor
+                      ? "So‘rov yuborildi"
+                      : "+ Obuna bo‘lish"}
                   </button>
                   <button
                     type="button"

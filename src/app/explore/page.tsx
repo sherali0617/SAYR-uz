@@ -67,6 +67,7 @@ function ExploreContent() {
     reels,
     friends,
     followingUsernames,
+    pendingFollowingUsernames,
     savedDestinationIds,
     visitedDestinationIds,
     toggleSaveDestination,
@@ -296,6 +297,9 @@ function ExploreContent() {
         <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
           {matchingPeople.map((person) => {
             const isFollowing = followingUsernames.includes(person.username);
+            const isPending = pendingFollowingUsernames.includes(
+              person.username
+            );
             return (
               <div
                 key={person.id}
@@ -328,12 +332,16 @@ function ExploreContent() {
                   }}
                   className={cn(
                     "rounded-full px-2.5 py-1 text-[10px] font-bold border transition",
-                    isFollowing
+                    isFollowing || isPending
                       ? "border-[var(--hava-border)] opacity-75"
                       : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
                   )}
                 >
-                  {isFollowing ? "Obuna ✓" : "+ Obuna"}
+                  {isFollowing
+                    ? "Obuna ✓"
+                    : isPending
+                    ? "So‘rov ✓"
+                    : "+ Obuna"}
                 </button>
                 <Link
                   href={`/chat?to=${encodeURIComponent(person.username)}`}

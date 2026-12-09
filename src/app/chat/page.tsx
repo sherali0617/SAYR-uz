@@ -41,7 +41,11 @@ function ChatContent() {
     friends,
     onlineCount,
     followingUsernames,
+    pendingFollowingUsernames,
+    incomingFollowRequests,
     toggleFollowUser,
+    acceptFollowRequest,
+    declineFollowRequest,
     chatRooms,
     chatMessages,
     destinations,
@@ -103,11 +107,12 @@ function ChatContent() {
     [chatMessages]
   );
 
-  // Instagram-style algorithmic ranking for Friends Search + Follow ("Padpiska")
+  // Instagram-style algorithmic ranking for Friends Search + Follow Requests ("Padpiska")
   const visibleFriends = useMemo(() => {
     const ranked = rankFriendsForUser(allContacts, {
       query: friendQuery,
       followingUsernames,
+      incomingRequestUsernames: incomingFollowRequests.map((r) => r.username),
       homeCity: currentUser?.homeCity,
       activeThreadRoomIds,
     });
@@ -122,6 +127,7 @@ function ChatContent() {
     allContacts,
     friendQuery,
     followingUsernames,
+    incomingFollowRequests,
     currentUser?.homeCity,
     activeThreadRoomIds,
     friendFilter,
@@ -281,6 +287,46 @@ function ChatContent() {
                 ))}
               </div>
 
+              {/* Incoming Follow Requests (Instagram Qabul qilish / Rad etish) */}
+              {incomingFollowRequests.length > 0 && (
+                <div className="rounded-2xl border border-[var(--hava-ice)]/30 bg-[var(--hava-ice-soft)]/50 p-2.5 space-y-2">
+                  <div className="text-[11px] font-bold text-[var(--hava-ice)] flex items-center justify-between">
+                    <span>Obuna so‘rovlari ({incomingFollowRequests.length})</span>
+                  </div>
+                  {incomingFollowRequests.map((req) => (
+                    <div
+                      key={req.username}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-[var(--hava-surface)] px-2.5 py-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold truncate">
+                          @{req.username}
+                        </div>
+                        <div className="text-[10px] opacity-65 truncate">
+                          {req.fullName}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => acceptFollowRequest(req.username)}
+                          className="rounded-full bg-[#246a8f] px-2.5 py-1 text-[10px] font-bold text-white"
+                        >
+                          Qabul
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => declineFollowRequest(req.username)}
+                          className="rounded-full border border-[var(--hava-border)] px-2 py-1 text-[10px] opacity-70"
+                        >
+                          Rad
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="space-y-1.5 max-h-[46vh] overflow-y-auto no-scrollbar">
                 {visibleFriends.length === 0 ? (
                   <p className="py-6 text-center text-xs opacity-60">
@@ -290,6 +336,9 @@ function ChatContent() {
                   visibleFriends.map((friend) => {
                     const active = friend.username === activeFriend?.username;
                     const isFollowing = followingUsernames.includes(
+                      friend.username
+                    );
+                    const isPending = pendingFollowingUsernames.includes(
                       friend.username
                     );
                     const lastMsg = chatMessages
@@ -351,11 +400,17 @@ function ChatContent() {
                         <button
                           type="button"
                           onClick={(e) => handleFollowToggle(friend.username, e)}
-                          title={isFollowing ? "Obunadasiz" : "Obuna bo'lish"}
+                          title={
+                            isFollowing
+                              ? "Obunadasiz"
+                              : isPending
+                              ? "So'rov yuborilgan"
+                              : "Obuna bo'lish"
+                          }
                           className={cn(
                             "shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold border transition inline-flex items-center gap-1",
-                            isFollowing
-                              ? "border-[var(--hava-border)] bg-[var(--hava-bg)] opacity-80"
+                            isFollowing || isPending
+                              ? "border-[var(--hava-border)] bg-[var(--hava-bg)] opacity-85"
                               : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
                           )}
                         >
@@ -364,6 +419,8 @@ function ChatContent() {
                               <UserCheck className="h-3 w-3 text-emerald-500" />
                               Obuna
                             </>
+                          ) : isPending ? (
+                            "So‘rov ✓"
                           ) : (
                             <>
                               <UserPlus className="h-3 w-3" />
@@ -503,7 +560,8 @@ function ChatContent() {
                   onClick={() => handleFollowToggle(activeFriend.username)}
                   className={cn(
                     "rounded-full px-3 py-1.5 text-[11px] font-bold border transition inline-flex items-center gap-1",
-                    followingUsernames.includes(activeFriend.username)
+                    followingUsernames.includes(activeFriend.username) ||
+                      pendingFollowingUsernames.includes(activeFriend.username)
                       ? "border-[var(--hava-border)] bg-[var(--hava-bg)]"
                       : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
                   )}
@@ -513,6 +571,10 @@ function ChatContent() {
                       <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
                       Obunadasiz
                     </>
+                  ) : pendingFollowingUsernames.includes(
+                      activeFriend.username
+                    ) ? (
+                    "So‘rov yuborildi"
                   ) : (
                     <>
                       <UserPlus className="h-3.5 w-3.5" />
@@ -546,6 +608,22 @@ function ChatContent() {
               </div>
             </div>
           </div>
+
+          {/* Telegram-Style Pinned Travel Announcement in Group Chats */}
+          {chatScope === "groups" && activeRoom && (
+            <Link
+              href="/tours"
+              className="flex items-center justify-between gap-2 border-b border-[var(--hava-border)] bg-[var(--hava-ice-soft)]/50 px-4 py-2 text-[11px] hover:opacity-90 transition"
+            >
+              <span className="truncate font-semibold">
+                📌 <span className="text-[var(--hava-ice)]">Muhim e’lon:</span>{" "}
+                {pick(activeRoom.subtitle)}
+              </span>
+              <span className="shrink-0 font-bold text-[var(--hava-ice)]">
+                Turlar →
+              </span>
+            </Link>
+          )}
 
           {/* Messages */}
           <div className="flex-1 space-y-3 overflow-y-auto p-4 max-h-[50vh]">
