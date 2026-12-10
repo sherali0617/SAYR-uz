@@ -321,6 +321,7 @@ function ReelsContent() {
         /* VERTICAL 9:16 REELS PLAYER */
         <div
           ref={containerRef}
+          style={{ overflowAnchor: "none" }}
           className="relative h-full w-full snap-y snap-mandatory overflow-y-scroll rounded-3xl border border-[var(--hava-border)] shadow-xl no-scrollbar"
         >
           {orderedReels.map((reel) => {
