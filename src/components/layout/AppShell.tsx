@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isOrganizer = currentUser?.accountType === "organizer";
 
   return (
-    <div className="relative min-h-screen flex flex-col">
+    <div className="relative min-h-screen flex flex-col overflow-x-clip">
       <AuroraBackdrop />
       <WinterSnowCanvas />
 
@@ -437,7 +437,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main Content */}
-      <main className={cn("flex-1", !isReelsPage && "pb-24 md:pb-12")}>
+      <main className={cn("flex-1 w-full min-w-0", !isReelsPage && "pb-24 md:pb-12")}>
         {children}
       </main>
 

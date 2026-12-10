@@ -213,9 +213,9 @@ export default function HomePage() {
             </div>
             <div>
               <div className="font-num text-xl sm:text-2xl font-bold text-[#8ec9b2]">
-                -6°C
+                8
               </div>
-              <div className="text-white/65">Amirsoy</div>
+              <div className="text-white/65">{t.home.categoriesTitle}</div>
             </div>
           </div>
         </div>
@@ -368,10 +368,10 @@ export default function HomePage() {
 
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/explore?category=city"
+              href="/explore?category=parks"
               className="inline-flex items-center gap-2 rounded-full bg-[#0b1622] px-5 py-2.5 text-xs font-bold text-white hover:opacity-90 transition"
             >
-              <span>{t.categories.city}</span>
+              <span>{t.categories.parks}</span>
               <ArrowUpRight className="h-4 w-4" />
             </Link>
             <Link
@@ -536,7 +536,7 @@ export default function HomePage() {
                         )}
                         {linkedDest && (
                           <span className="font-num rounded-full bg-[var(--hava-ice-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--hava-ice)]">
-                            {linkedDest.winterTempC}°C
+                            {pick(linkedDest.city)}
                           </span>
                         )}
                       </div>
@@ -740,11 +740,11 @@ export default function HomePage() {
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-[10px] font-bold uppercase tracking-widest text-[#8ec9b2]">
-                  DEKABR HARORATI
+                  TASDIQLANGAN MANZILLAR
                 </div>
-                <h3 className="text-lg font-bold">Qishki manzillar</h3>
+                <h3 className="text-lg font-bold">Asosiy yo‘nalishlar</h3>
               </div>
-              <Snowflake className="h-5 w-5 text-[#8ec9b2]" />
+              <MapPin className="h-5 w-5 text-[#8ec9b2]" />
             </div>
 
             <div className="space-y-1.5 text-xs">
@@ -756,10 +756,9 @@ export default function HomePage() {
                 >
                   <span className="truncate font-medium">{pick(d.name)}</span>
                   <div className="flex items-center gap-3 shrink-0 font-num">
-                    <span className="text-white/55">{d.altitudeMeters}m</span>
+                    <span className="text-white/55">{pick(d.city)}</span>
                     <span className="font-bold text-[#8ec9b2]">
-                      {d.winterTempC > 0 ? `+${d.winterTempC}` : d.winterTempC}
-                      °C
+                      {d.altitudeMeters}m
                     </span>
                   </div>
                 </Link>
@@ -824,8 +823,8 @@ export default function HomePage() {
               <div className="absolute inset-0 bg-gradient-to-t from-[#071019]/90 via-transparent to-[#071019]/50" />
 
               <div className="absolute top-4 inset-x-4 flex items-center justify-between text-white">
-                <span className="font-num rounded-full bg-[#1f5c47] px-2.5 py-0.5 text-[11px] font-bold text-white">
-                  {activeStory.winterTempC}°C
+                <span className="rounded-full bg-[#1f5c47] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  {pick(activeStory.city)}
                 </span>
                 <button
                   type="button"

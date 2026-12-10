@@ -121,7 +121,8 @@ interface AppStateContextValue {
   addComment: (
     targetType: CommentItem["targetType"],
     targetId: string,
-    body: string
+    body: string,
+    rating?: number
   ) => boolean;
   sendChatMessage: (roomId: string, body: string, placeSlug?: string) => boolean;
   inviteFriendToChat: (
@@ -172,7 +173,7 @@ interface AppStateContextValue {
   // Admin Actions
   setDailyPickId: (destinationId: string) => void;
   addDestination: (
-    dest: Omit<Destination, "id" | "viewsCount" | "rating">
+    dest: Omit<Destination, "id" | "viewsCount" | "rating" | "reviewsCount">
   ) => void;
   deleteDestination: (id: string) => void;
   resolveReport: (id: string, status: "resolved" | "dismissed") => void;
@@ -788,6 +789,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const mappedComments: CommentItem[] = dbComments.map(
           (c: Record<string, unknown>) => {
             const prof = c.profiles as Record<string, string> | null;
+            const rawRating = Number(c.rating);
             return {
               id: String(c.id),
               targetType: c.target_type as CommentItem["targetType"],
@@ -796,6 +798,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               authorUsername: prof?.username || "sayr_user",
               authorAvatar: prof?.avatar_url || "SU",
               body: String(c.body || ""),
+              rating:
+                Number.isFinite(rawRating) && rawRating >= 1 && rawRating <= 5
+                  ? rawRating
+                  : undefined,
               createdAt: "Yaqinda",
             };
           }
@@ -1780,7 +1786,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const addComment = (
     targetType: CommentItem["targetType"],
     targetId: string,
-    body: string
+    body: string,
+    rating?: number
   ) => {
     if (role === "guest" || !currentUser || !body.trim()) return false;
     if (!checkActionCooldown(`comment-${currentUser.id}`, 1800)) {
@@ -1792,6 +1799,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       triggerSafetyAlert(mod.messageUz || "Izoh qoidalarga mos emas.");
       return false;
     }
+    const safeRating =
+      typeof rating === "number" && rating >= 1 && rating <= 5
+        ? Math.round(rating)
+        : undefined;
     const cleanBody = mod.sanitized;
     const newComment: CommentItem = {
       id: `c-${Date.now()}`,
@@ -1801,6 +1812,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       authorUsername: currentUser.username,
       authorAvatar: currentUser.avatarUrl,
       body: cleanBody,
+      rating: safeRating,
       createdAt: "Hozirgina",
     };
     setComments((prev) => [newComment, ...prev]);
@@ -1838,14 +1850,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       );
     }
     if (supabase) {
-      runDb(
-        supabase.from("comments").insert({
+      void (async () => {
+        const payload: Record<string, unknown> = {
           author_id: currentUser.id,
           target_type: targetType,
           target_id: targetId,
           body: cleanBody,
-        })
-      );
+        };
+        if (safeRating) payload.rating = safeRating;
+        const { error } = await supabase.from("comments").insert(payload);
+        if (error && safeRating) {
+          // Fallback if 006 rating column hasn't been applied yet
+          await supabase.from("comments").insert({
+            author_id: currentUser.id,
+            target_type: targetType,
+            target_id: targetId,
+            body: cleanBody,
+          });
+        }
+      })();
     }
     return true;
   };
@@ -2312,15 +2335,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addDestination = (
-    dest: Omit<Destination, "id" | "viewsCount" | "rating">
+    dest: Omit<Destination, "id" | "viewsCount" | "rating" | "reviewsCount">
   ) => {
     if (role !== "admin") return;
     setDestinations((prev) => [
       {
         ...dest,
         id: `dest-${Date.now()}`,
-        viewsCount: 1,
-        rating: 4.9,
+        viewsCount: 0,
+        reviewsCount: 0,
+        rating: null,
       },
       ...prev,
     ]);

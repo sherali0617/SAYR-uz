@@ -83,7 +83,7 @@ export default function UzbekistanLeafletMap({
 
       const marker = L.marker([d.coordinates.lat, d.coordinates.lng], { icon })
         .addTo(group)
-        .bindTooltip(`${pick(d.name)} (${d.winterTempC}°C)`, {
+        .bindTooltip(`${pick(d.name)} • ${pick(d.city)}`, {
           direction: "top",
           offset: [0, -8],
         });

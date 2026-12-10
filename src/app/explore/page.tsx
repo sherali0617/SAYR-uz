@@ -9,9 +9,11 @@ import {
   ArrowUpRight,
   Bookmark,
   CheckCircle2,
+  Clock,
   Film,
   Heart,
   List,
+  LocateFixed,
   Map as MapIcon,
   MapPin,
   MessageCircle,
@@ -19,7 +21,7 @@ import {
   Play,
   RotateCcw,
   Search,
-  Snowflake,
+  Share2,
   Star,
   X,
 } from "lucide-react";
@@ -29,7 +31,8 @@ import { HavaAiConcierge } from "@/components/ai/HavaAiConcierge";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { REGIONS_LIST } from "@/data/mockData";
 import { rankFriendsForUser } from "@/lib/algorithm";
-import { CategorySlug, Destination } from "@/types/hava";
+import { GeoCoords, searchDestinations } from "@/lib/search";
+import { CategorySlug, Destination, PriceTier } from "@/types/hava";
 import { cn } from "@/lib/utils";
 
 const UzbekistanMap = dynamic(
@@ -46,19 +49,34 @@ const UzbekistanMap = dynamic(
 
 const FILTER_TABS: ("all" | CategorySlug)[] = [
   "all",
-  "city",
-  "mountain",
-  "historical",
-  "lake",
   "nature",
-  "resort",
+  "parks",
+  "hotels",
+  "dining",
+  "entertainment",
+  "historical",
+  "local",
+  "international",
+];
+
+const QUICK_NL_PROMPTS = [
+  "Bepul parklar",
+  "Tog‘ va ko‘l",
+  "Oila bilan dam olish",
+  "Toshkent osh",
+  "Samarqand tarixi",
+  "Xalqaro",
 ];
 
 function ExploreContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialCategory =
-    (searchParams.get("category") as "all" | CategorySlug) || "all";
+  const rawCat = searchParams.get("category") || "all";
+  const initialCategory: "all" | CategorySlug = FILTER_TABS.includes(
+    rawCat as "all" | CategorySlug
+  )
+    ? (rawCat as "all" | CategorySlug)
+    : "all";
 
   const { t, locale, pick } = useLanguage();
   const {
@@ -66,6 +84,7 @@ function ExploreContent() {
     currentUser,
     destinations,
     reels,
+    comments,
     friends,
     followingUsernames,
     pendingFollowingUsernames,
@@ -78,20 +97,26 @@ function ExploreContent() {
   } = useAppState();
 
   const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
-  const [query, setQuery] = useState("");
-  const [region, setRegion] = useState("all");
+  const [query, setQuery] = useState(searchParams.get("q") || "");
+  const [region, setRegion] = useState(searchParams.get("region") || "all");
   const [category, setCategory] = useState<"all" | CategorySlug>(
     initialCategory
   );
-  const [sortBy, setSortBy] = useState<"popular" | "rating" | "coldest">(
-    "popular"
-  );
+  const [priceTier, setPriceTier] = useState<"all" | PriceTier>("all");
+  const [maxDistanceKm, setMaxDistanceKm] = useState<number | null>(null);
+  const [minRating, setMinRating] = useState<number>(0);
+  const [sortBy, setSortBy] = useState<
+    "relevance" | "nearest" | "rating" | "price_asc"
+  >("relevance");
+  const [userCoords, setUserCoords] = useState<GeoCoords | null>(null);
+  const [locStatus, setLocStatus] = useState("");
   const [activeModalDest, setActiveModalDest] = useState<Destination | null>(
     null
   );
   const [selectedMapDest, setSelectedMapDest] = useState<Destination | null>(
     destinations[0] ?? null
   );
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
 
   useEffect(() => {
     if (!activeModalDest) return;
@@ -102,6 +127,28 @@ function ExploreContent() {
     return () => window.removeEventListener("keydown", onKey);
   }, [activeModalDest]);
 
+  const requestNearby = () => {
+    if (!navigator.geolocation) {
+      setLocStatus(t.map.locationDenied);
+      return;
+    }
+    setLocStatus(t.map.locating);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        };
+        setUserCoords(coords);
+        setSortBy("nearest");
+        setLocStatus("");
+      },
+      () => {
+        setLocStatus(t.map.locationDenied);
+      }
+    );
+  };
+
   const matchingPeople = useMemo(() => {
     if (!query.trim()) return [];
     return rankFriendsForUser(friends, {
@@ -111,51 +158,87 @@ function ExploreContent() {
     }).slice(0, 4);
   }, [friends, query, followingUsernames, currentUser?.homeCity]);
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = destinations.filter((d) => {
-      if (region !== "all" && d.regionKey !== region) return false;
-      if (category !== "all" && d.category !== category) return false;
-      if (!q) return true;
-      return [
-        d.name.uz,
-        d.name.ru,
-        d.name.en,
-        d.region.uz,
-        d.region.ru,
-        d.region.en,
-        d.description[locale],
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(q);
+  const searchResults = useMemo(() => {
+    return searchDestinations(destinations, comments, {
+      query,
+      category,
+      region,
+      priceTier,
+      maxDistanceKm,
+      minRating,
+      sortBy,
+      userCoords,
+      locale,
     });
+  }, [
+    destinations,
+    comments,
+    query,
+    category,
+    region,
+    priceTier,
+    maxDistanceKm,
+    minRating,
+    sortBy,
+    userCoords,
+    locale,
+  ]);
 
-    return [...list].sort((a, b) => {
-      if (sortBy === "rating") return b.rating - a.rating;
-      if (sortBy === "coldest") return a.winterTempC - b.winterTempC;
-      return b.viewsCount - a.viewsCount;
-    });
-  }, [destinations, query, region, category, sortBy, locale]);
+  const resultDestinations = useMemo(
+    () => searchResults.map((r) => r.destination),
+    [searchResults]
+  );
 
   const modalReels = activeModalDest
     ? reels.filter((r) => r.destinationSlug === activeModalDest.slug)
     : [];
 
+  const hasActiveFilters = Boolean(
+    query ||
+      region !== "all" ||
+      category !== "all" ||
+      priceTier !== "all" ||
+      maxDistanceKm !== null ||
+      minRating > 0
+  );
+
+  const resetAllFilters = () => {
+    setQuery("");
+    setRegion("all");
+    setCategory("all");
+    setPriceTier("all");
+    setMaxDistanceKm(null);
+    setMinRating(0);
+    setSortBy("relevance");
+  };
+
+  const handleShareDest = async (slug: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/destinations/${slug}`
+      );
+      setCopiedSlug(slug);
+      setTimeout(() => setCopiedSlug(null), 1800);
+    } catch {
+      // ignore
+    }
+  };
+
   return (
-    <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6 space-y-6">
-      {/* Header Row */}
+    <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6 space-y-5">
+      {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#0b1622] px-3 py-1 text-[11px] font-bold text-white">
-            {t.nav.explore}
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#0b1622] px-3 py-1 text-[11px] font-bold text-[#8ec9b2]">
+            {t.nav.explore} • {destinations.length} {t.explore.resultsCount}
           </span>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
             {locale === "uz" ? (
               <>
-                O‘zbekiston{" "}
-                <span className="text-[var(--hava-ice)]">sayohat</span>{" "}
-                manzillari
+                Manzillar va{" "}
+                <span className="text-[var(--hava-ice)]">dam olish</span>{" "}
+                maskanlari
               </>
             ) : (
               t.explore.title
@@ -167,10 +250,21 @@ function ExploreContent() {
         </p>
       </div>
 
-      {/* SAYR AI Concierge */}
-      <HavaAiConcierge />
+      {/* Natural Language Quick Intents */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {QUICK_NL_PROMPTS.map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            onClick={() => setQuery(chip)}
+            className="shrink-0 rounded-full border border-[var(--hava-border)] bg-[var(--hava-surface)] px-3 py-1.5 text-[11px] font-semibold hover:border-[var(--hava-ice)] transition"
+          >
+            {chip}
+          </button>
+        ))}
+      </div>
 
-      {/* Category Chips */}
+      {/* Category Chips (All 8 Categories) */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
         {FILTER_TABS.map((cat) => {
           const active = category === cat;
@@ -183,7 +277,7 @@ function ExploreContent() {
                 "shrink-0 rounded-full px-4 py-2 text-xs font-bold transition border",
                 active
                   ? "bg-[#0b1622] text-white border-[#0b1622]"
-                  : "hava-card opacity-80 hover:opacity-100"
+                  : "hava-card opacity-85 hover:opacity-100"
               )}
             >
               {t.categories[cat]}
@@ -192,19 +286,20 @@ function ExploreContent() {
         })}
       </div>
 
-      {/* Filter Bar + List/Map Switcher */}
+      {/* Search + Structured Filters + List/Map Switcher */}
       <div className="grid gap-4 lg:grid-cols-12 items-stretch">
-        <div className="hava-card lg:col-span-9 rounded-2xl p-4 space-y-3">
+        <div className="hava-card lg:col-span-9 min-w-0 rounded-2xl p-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-12 items-end">
+            {/* Search Input */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 if (query.trim()) addRecentSearch(query);
               }}
-              className="sm:col-span-5 relative"
+              className="sm:col-span-6 relative"
             >
               <label className="block text-[11px] font-semibold opacity-60 mb-1">
-                {t.nav.explore}
+                Nomi, shahar yoki ehtiyoj bo‘yicha qidirish
               </label>
               <div className="relative">
                 <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" />
@@ -212,13 +307,14 @@ function ExploreContent() {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t.explore.searchPlaceholder}
+                  placeholder="Masalan: bepul park, Samarqand, osh, mehmonxona..."
                   className="w-full rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] py-2.5 pl-10 pr-8 text-xs sm:text-sm outline-none focus:border-[var(--hava-ice)]"
                 />
                 {query && (
                   <button
                     type="button"
                     onClick={() => setQuery("")}
+                    aria-label="Clear search"
                     className="absolute right-3 top-1/2 -translate-y-1/2 opacity-55"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -227,14 +323,15 @@ function ExploreContent() {
               </div>
             </form>
 
-            <label className="sm:col-span-4 block text-xs">
+            {/* City / Region Filter */}
+            <label className="sm:col-span-3 block text-xs">
               <span className="block text-[11px] font-semibold opacity-60 mb-1">
                 {t.explore.regionFilter}
               </span>
               <select
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
-                className="w-full rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-xs sm:text-sm outline-none"
+                className="w-full rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-xs outline-none"
               >
                 <option value="all">{t.explore.allRegions}</option>
                 {REGIONS_LIST.map((r) => (
@@ -245,20 +342,110 @@ function ExploreContent() {
               </select>
             </label>
 
-            <label className="sm:col-span-3 block text-xs">
-              <span className="block text-[11px] font-semibold opacity-60 mb-1">
+            {/* Nearby Geolocation Trigger */}
+            <div className="sm:col-span-3">
+              <button
+                type="button"
+                onClick={requestNearby}
+                className={cn(
+                  "w-full inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-bold border transition",
+                  userCoords
+                    ? "bg-[#1f5c47] text-white border-[#1f5c47]"
+                    : "border-[var(--hava-border)] bg-[var(--hava-bg)] hover:border-[var(--hava-ice)]"
+                )}
+              >
+                <LocateFixed className="h-3.5 w-3.5" />
+                <span>
+                  {locStatus ||
+                    (userCoords ? "Yaqindagilar ✓" : t.map.nearMe)}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Secondary Filter Row: Price, Distance, Rating, Sort */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 border-t border-[var(--hava-border)]">
+            <label className="block text-xs">
+              <span className="block text-[10px] font-semibold opacity-60 mb-1">
+                Narx toifasi
+              </span>
+              <select
+                value={priceTier}
+                onChange={(e) =>
+                  setPriceTier(e.target.value as "all" | PriceTier)
+                }
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-xs outline-none"
+              >
+                <option value="all">Barcha narxlar</option>
+                <option value="free">Bepul</option>
+                <option value="budget">Byudjet</option>
+                <option value="mid">O‘rta</option>
+                <option value="premium">Premium</option>
+              </select>
+            </label>
+
+            <label className="block text-xs">
+              <span className="block text-[10px] font-semibold opacity-60 mb-1">
+                Masofa
+              </span>
+              <select
+                value={maxDistanceKm === null ? "all" : String(maxDistanceKm)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === "all") {
+                    setMaxDistanceKm(null);
+                  } else {
+                    if (!userCoords) requestNearby();
+                    setMaxDistanceKm(Number(val));
+                  }
+                }}
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-xs outline-none"
+              >
+                <option value="all">Istalgan masofa</option>
+                <option value="15">15 km gacha</option>
+                <option value="50">50 km gacha</option>
+                <option value="150">150 km gacha</option>
+                <option value="500">500 km gacha</option>
+              </select>
+            </label>
+
+            <label className="block text-xs">
+              <span className="block text-[10px] font-semibold opacity-60 mb-1">
+                Minimal baho
+              </span>
+              <select
+                value={String(minRating)}
+                onChange={(e) => setMinRating(Number(e.target.value))}
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-xs outline-none"
+              >
+                <option value="0">Barcha baholar</option>
+                <option value="3">3.0+ yulduz</option>
+                <option value="4">4.0+ yulduz</option>
+                <option value="4.5">4.5+ yulduz</option>
+              </select>
+            </label>
+
+            <label className="block text-xs">
+              <span className="block text-[10px] font-semibold opacity-60 mb-1">
                 {t.explore.sortLabel}
               </span>
               <select
                 value={sortBy}
                 onChange={(e) =>
-                  setSortBy(e.target.value as "popular" | "rating" | "coldest")
+                  setSortBy(
+                    e.target.value as
+                      | "relevance"
+                      | "nearest"
+                      | "rating"
+                      | "price_asc"
+                  )
                 }
-                className="w-full rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-xs sm:text-sm outline-none"
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-xs outline-none"
               >
-                <option value="popular">{t.explore.sortPopular}</option>
-                <option value="rating">{t.explore.sortRating}</option>
-                <option value="coldest">{t.explore.sortColdest}</option>
+                <option value="relevance">Moslik bo‘yicha</option>
+                <option value="nearest">Eng yaqin</option>
+                <option value="rating">Yuqori baho</option>
+                <option value="price_asc">Avval bepul / arzon</option>
               </select>
             </label>
           </div>
@@ -295,7 +482,7 @@ function ExploreContent() {
         </div>
       </div>
 
-      {/* Matching People & Businesses */}
+      {/* Matching People */}
       {matchingPeople.length > 0 && (
         <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
           {matchingPeople.map((person) => {
@@ -308,17 +495,12 @@ function ExploreContent() {
                 key={person.id}
                 className="hava-card shrink-0 flex items-center gap-2.5 rounded-2xl px-3 py-2"
               >
-                <div className="relative shrink-0">
-                  <UserAvatar
-                    avatar={person.avatar}
-                    name={person.fullName}
-                    sizeClass="h-9 w-9"
-                    textClass="text-[11px]"
-                  />
-                  {person.isOnline && (
-                    <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-[#4ea885] ring-2 ring-[var(--hava-surface)]" />
-                  )}
-                </div>
+                <UserAvatar
+                  avatar={person.avatar}
+                  name={person.fullName}
+                  sizeClass="h-9 w-9"
+                  textClass="text-[11px]"
+                />
                 <div className="min-w-0">
                   {person.roleTag === "organizer" ? (
                     <Link
@@ -374,16 +556,12 @@ function ExploreContent() {
       {/* Results Count */}
       <div className="flex items-center justify-between text-xs px-1">
         <span className="font-semibold opacity-70">
-          {results.length} {t.explore.resultsCount}
+          {searchResults.length} {t.explore.resultsCount}
         </span>
-        {(query || region !== "all" || category !== "all") && (
+        {hasActiveFilters && (
           <button
             type="button"
-            onClick={() => {
-              setQuery("");
-              setRegion("all");
-              setCategory("all");
-            }}
+            onClick={resetAllFilters}
             className="inline-flex items-center gap-1 font-semibold text-[var(--hava-ice)]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
@@ -392,143 +570,153 @@ function ExploreContent() {
         )}
       </div>
 
-      {/* MAIN GRID + TELEMETRY SIDEBAR */}
+      {/* Main Results Grid + AI Concierge */}
       <div className="grid gap-5 lg:grid-cols-12 items-start">
-        <div className="lg:col-span-9">
+        <div className="lg:col-span-9 min-w-0 space-y-5">
           {viewMode === "map" ? (
-            <div className="space-y-4">
-              <UzbekistanMap
-                destinations={results}
-                selectedId={selectedMapDest?.id ?? null}
-                onSelect={(d) => {
-                  setSelectedMapDest(d);
-                  setActiveModalDest(d);
-                }}
-                heightClass="h-[520px]"
-              />
-            </div>
-          ) : results.length === 0 ? (
-            <div className="hava-card rounded-2xl p-12 text-center space-y-2">
-              <p className="font-bold">{t.explore.emptyTitle}</p>
-              <p className="text-xs opacity-65">{t.explore.emptyDesc}</p>
+            <UzbekistanMap
+              destinations={resultDestinations}
+              selectedId={selectedMapDest?.id ?? null}
+              onSelect={(d) => {
+                setSelectedMapDest(d);
+                setActiveModalDest(d);
+              }}
+              userCoords={userCoords}
+              heightClass="h-[520px]"
+            />
+          ) : searchResults.length === 0 ? (
+            <div className="hava-card rounded-3xl p-12 text-center space-y-4">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]">
+                <Search className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-base font-bold">{t.explore.emptyTitle}</p>
+                <p className="text-xs opacity-65 max-w-md mx-auto">
+                  {t.explore.emptyDesc}
+                </p>
+              </div>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#0b1622] px-5 py-2.5 text-xs font-bold text-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {t.explore.resetFilters}
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {results.map((dest) => {
-                const isSaved = savedDestinationIds.includes(dest.id);
-                const isVisited = visitedDestinationIds.includes(dest.id);
+              {searchResults.map(
+                ({ destination: dest, distanceKm, realRating, reviewsCount }) => {
+                  const isSaved = savedDestinationIds.includes(dest.id);
+                  const isVisited = visitedDestinationIds.includes(dest.id);
 
-                return (
-                  <article
-                    key={dest.id}
-                    className="hava-card rounded-2xl p-3.5 flex flex-col justify-between gap-3.5"
-                  >
-                    <div
-                      onClick={() => setActiveModalDest(dest)}
-                      className="relative aspect-[4/3] overflow-hidden rounded-xl cursor-pointer group bg-slate-900"
+                  return (
+                    <article
+                      key={dest.id}
+                      className="hava-card rounded-2xl p-3.5 flex flex-col justify-between gap-3.5"
                     >
-                      <img
-                        src={dest.coverImage}
-                        alt={pick(dest.name)}
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-
-                      {dest.isTashkentTop && (
-                        <span className="absolute top-2.5 left-2.5 max-w-[140px] truncate rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-[#0b1622] shadow-sm">
-                          {t.explore.tashkentBadge}
-                        </span>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (role === "guest") router.push("/auth");
-                          else toggleSaveDestination(dest.id);
-                        }}
-                        aria-label={t.destination.save}
-                        className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0b1622] shadow-sm transition hover:scale-105"
-                      >
-                        <Heart
-                          className={cn(
-                            "h-4 w-4",
-                            isSaved && "fill-rose-500 text-rose-500"
-                          )}
-                        />
-                      </button>
-
-                      <span className="font-num absolute bottom-2.5 right-2.5 rounded-full bg-[#0b1622]/85 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                        {dest.winterTempC > 0
-                          ? `+${dest.winterTempC}`
-                          : dest.winterTempC}
-                        °C
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="rounded-full border border-[var(--hava-border)] px-2.5 py-0.5 font-semibold">
-                        {t.categories[dest.category]}
-                      </span>
-                      <span className="rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-0.5 font-semibold text-[var(--hava-ice)]">
-                        {t.seasons[dest.bestSeason]}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <h3
+                      <div
                         onClick={() => setActiveModalDest(dest)}
-                        className="text-base font-bold leading-snug cursor-pointer hover:text-[var(--hava-ice)] transition"
+                        className="relative aspect-[4/3] overflow-hidden rounded-xl cursor-pointer group bg-slate-900"
                       >
-                        {pick(dest.name)}
-                      </h3>
-                      <div className="flex items-baseline gap-2">
-                        <span className="font-num text-lg font-extrabold">
-                          {dest.altitudeMeters}m
-                        </span>
-                        <span className="text-xs opacity-70 flex items-center gap-1">
-                          <Star className="h-3.5 w-3.5 fill-[#8c6d3b] text-[#8c6d3b]" />
-                          {dest.rating.toFixed(1)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1 text-xs opacity-65">
-                        <MapPin className="h-3.5 w-3.5 shrink-0" />
-                        <span className="truncate">{pick(dest.region)}</span>
-                      </div>
-                    </div>
+                        <img
+                          src={dest.coverImage}
+                          alt={pick(dest.name)}
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        />
 
-                    <div className="space-y-2 border-t border-[var(--hava-border)] pt-3">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
+                        {dest.verifiedPrice?.isFree && (
+                          <span className="absolute top-2.5 left-2.5 rounded-full bg-[#1f5c47] px-2.5 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                            Bepul
+                          </span>
+                        )}
+
+                        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => handleShareDest(dest.slug, e)}
+                            aria-label={t.destination.share}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0b1622] shadow-sm transition hover:scale-105"
+                          >
+                            <Share2 className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (role === "guest") router.push("/auth");
+                              else toggleSaveDestination(dest.id);
+                            }}
+                            aria-label={t.destination.save}
+                            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0b1622] shadow-sm transition hover:scale-105"
+                          >
+                            <Heart
+                              className={cn(
+                                "h-4 w-4",
+                                isSaved && "fill-rose-500 text-rose-500"
+                              )}
+                            />
+                          </button>
+                        </div>
+
+                        {distanceKm !== null && (
+                          <span className="font-num absolute bottom-2.5 right-2.5 rounded-full bg-[#0b1622]/85 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                            {distanceKm < 1
+                              ? `${Math.round(distanceKm * 1000)} m`
+                              : `${distanceKm.toFixed(1)} km`}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                        <span className="rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-0.5 font-semibold text-[var(--hava-ice)]">
+                          {t.categories[dest.category]}
+                        </span>
+                        <span className="font-num flex items-center gap-1 font-semibold opacity-80">
+                          <Star
+                            className={cn(
+                              "h-3.5 w-3.5",
+                              realRating !== null
+                                ? "fill-[#8c6d3b] text-[#8c6d3b]"
+                                : "opacity-40"
+                            )}
+                          />
+                          {realRating !== null
+                            ? `${realRating.toFixed(1)} (${reviewsCount})`
+                            : "Sharh yo‘q"}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <h3
                           onClick={() => setActiveModalDest(dest)}
-                          className="flex-1 rounded-full bg-[var(--hava-ice-soft)] py-2 px-3 text-xs font-bold text-[var(--hava-ice)] hover:opacity-90 transition truncate"
+                          className="text-base font-bold leading-snug cursor-pointer hover:text-[var(--hava-ice)] transition"
                         >
-                          Ta’rif & Video
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedMapDest(dest);
-                            setViewMode("map");
-                          }}
-                          title={t.nav.map}
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--hava-border)] hover:bg-[var(--hava-bg)]"
-                        >
-                          <MapPin className="h-4 w-4" />
-                        </button>
-                        <Link
-                          href="/chat"
-                          title={t.nav.chat}
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--hava-border)] hover:bg-[var(--hava-bg)]"
-                        >
-                          <MessageCircle className="h-4 w-4" />
-                        </Link>
+                          {pick(dest.name)}
+                        </h3>
+                        <div className="flex items-center gap-1 text-xs opacity-65">
+                          <MapPin className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">
+                            {pick(dest.city)}, {pick(dest.country)}
+                          </span>
+                        </div>
+                        {dest.openingHours && (
+                          <div className="flex items-center gap-1 text-[11px] opacity-60">
+                            <Clock className="h-3 w-3 shrink-0" />
+                            <span className="truncate">
+                              {pick(dest.openingHours)}
+                            </span>
+                          </div>
+                        )}
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-between gap-2 border-t border-[var(--hava-border)] pt-3">
                         <Link
                           href={`/destinations/${dest.slug}`}
-                          className="rounded-full border border-[var(--hava-border)] px-3.5 py-1.5 text-xs font-semibold hover:bg-[var(--hava-bg)]"
+                          className="rounded-full bg-[#0b1622] px-4 py-1.5 text-xs font-bold text-white hover:opacity-90 transition"
                         >
                           {t.home.exploreBtn}
                         </Link>
@@ -548,24 +736,32 @@ function ExploreContent() {
                           {isVisited ? t.destination.visitedMark : "+ Borganman"}
                         </button>
                       </div>
-                    </div>
-                  </article>
-                );
-              })}
+
+                      {copiedSlug === dest.slug && (
+                        <div className="text-[11px] font-semibold text-[var(--hava-ice)]">
+                          ✓ {t.destination.copied}
+                        </div>
+                      )}
+                    </article>
+                  );
+                }
+              )}
             </div>
           )}
+
+          <HavaAiConcierge />
         </div>
 
-        {/* TELEMETRY SIDEBAR */}
+        {/* Right Quick Regions / Destinations Index */}
         <aside className="lg:col-span-3 hava-navy-panel rounded-2xl p-5 space-y-4 lg:sticky lg:top-20 border border-white/10">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-widest text-[#8ec9b2]">
-              DEKABR HARORATI
+              TASDIQLANGAN BAZA
             </div>
-            <h3 className="text-lg font-bold">Toshkent va Manzillar</h3>
+            <h3 className="text-lg font-bold">Manzillar katalogi</h3>
           </div>
 
-          <div className="divide-y divide-white/10 text-xs">
+          <div className="divide-y divide-white/10 text-xs max-h-[60vh] overflow-y-auto no-scrollbar">
             {destinations.map((d) => (
               <button
                 key={d.id}
@@ -576,8 +772,8 @@ function ExploreContent() {
                 <span className="truncate pr-2 font-medium">
                   {pick(d.name)}
                 </span>
-                <span className="font-num shrink-0 font-bold text-[#8ec9b2]">
-                  {d.winterTempC > 0 ? `+${d.winterTempC}` : d.winterTempC}°C
+                <span className="text-[10px] text-white/60 shrink-0">
+                  {pick(d.city)}
                 </span>
               </button>
             ))}
@@ -585,7 +781,7 @@ function ExploreContent() {
         </aside>
       </div>
 
-      {/* DESTINATION DETAIL MODAL */}
+      {/* Quick Preview Modal */}
       <AnimatePresence>
         {activeModalDest && (
           <motion.div
@@ -621,7 +817,7 @@ function ExploreContent() {
                 <div className="absolute bottom-3 left-4 right-4 text-white">
                   <div className="text-xs text-[#8ec9b2] flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5" />
-                    {pick(activeModalDest.region)}
+                    {pick(activeModalDest.city)}, {pick(activeModalDest.country)}
                   </div>
                   <h2 className="text-2xl font-bold">
                     {pick(activeModalDest.name)}
@@ -677,39 +873,35 @@ function ExploreContent() {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 text-center text-xs font-num">
-                <div className="rounded-2xl border border-[var(--hava-border)] p-2.5">
-                  <Snowflake className="h-4 w-4 text-[var(--hava-ice)] mx-auto mb-0.5" />
-                  <span className="font-bold">
-                    {activeModalDest.winterTempC}°C
-                  </span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                <div className="rounded-2xl border border-[var(--hava-border)] p-3">
+                  <div className="opacity-60 text-[10px]">Manzil</div>
+                  <div className="font-semibold line-clamp-2">
+                    {pick(activeModalDest.address)}
+                  </div>
                 </div>
-                <div className="rounded-2xl border border-[var(--hava-border)] p-2.5">
-                  <Mountain className="h-4 w-4 text-[var(--hava-ice)] mx-auto mb-0.5" />
-                  <span className="font-bold">
+                <div className="rounded-2xl border border-[var(--hava-border)] p-3">
+                  <div className="opacity-60 text-[10px]">Ish vaqti</div>
+                  <div className="font-semibold">
+                    {activeModalDest.openingHours
+                      ? pick(activeModalDest.openingHours)
+                      : "Tasdiqlanmagan"}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-[var(--hava-border)] p-3">
+                  <div className="opacity-60 text-[10px] flex items-center gap-1">
+                    <Mountain className="h-3 w-3 text-[var(--hava-ice)]" />
+                    Balandlik
+                  </div>
+                  <div className="font-num font-bold">
                     {activeModalDest.altitudeMeters}m
-                  </span>
-                </div>
-                <div className="rounded-2xl border border-[var(--hava-border)] p-2.5">
-                  <Star className="h-4 w-4 text-[#8c6d3b] fill-[#8c6d3b] mx-auto mb-0.5" />
-                  <span className="font-bold">
-                    {activeModalDest.rating.toFixed(1)}
-                  </span>
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--hava-ice)]">
-                  {t.destination.descriptionTitle}
-                </h3>
-                <p className="text-xs sm:text-sm opacity-90 leading-relaxed">
-                  {pick(activeModalDest.description)}
-                </p>
-                <p className="text-xs opacity-70">
-                  <strong>{t.destination.directions}:</strong>{" "}
-                  {pick(activeModalDest.directions)}
-                </p>
-              </div>
+              <p className="text-xs sm:text-sm opacity-90 leading-relaxed">
+                {pick(activeModalDest.description)}
+              </p>
 
               {modalReels.length > 0 && (
                 <div className="space-y-2">
@@ -738,18 +930,12 @@ function ExploreContent() {
                 </div>
               )}
 
-              <div className="space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--hava-ice)] flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {t.destination.coordinates}
-                </h3>
-                <UzbekistanMap
-                  destinations={[activeModalDest]}
-                  selectedId={activeModalDest.id}
-                  onSelect={() => {}}
-                  heightClass="h-48"
-                />
-              </div>
+              <UzbekistanMap
+                destinations={[activeModalDest]}
+                selectedId={activeModalDest.id}
+                onSelect={() => {}}
+                heightClass="h-48"
+              />
             </motion.div>
           </motion.div>
         )}

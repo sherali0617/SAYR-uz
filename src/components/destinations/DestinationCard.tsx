@@ -7,13 +7,19 @@ import { Heart, MapPin, Mountain, Star } from "lucide-react";
 import { Destination } from "@/types/hava";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
+import { computeDestinationRating } from "@/lib/search";
 import { cn } from "@/lib/utils";
 
 export function DestinationCard({ destination }: { destination: Destination }) {
   const router = useRouter();
   const { pick, t } = useLanguage();
-  const { savedDestinationIds, toggleSaveDestination, role } = useAppState();
+  const { savedDestinationIds, toggleSaveDestination, role, comments } =
+    useAppState();
   const isSaved = savedDestinationIds.includes(destination.id);
+  const { realRating, reviewsCount } = computeDestinationRating(
+    destination.id,
+    comments
+  );
 
   const handleSave = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -47,12 +53,11 @@ export function DestinationCard({ destination }: { destination: Destination }) {
               )}
             />
           </button>
-          <span className="font-num absolute bottom-2.5 right-2.5 rounded-full bg-[#0b1622]/85 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-            {destination.winterTempC > 0
-              ? `+${destination.winterTempC}`
-              : destination.winterTempC}
-            °C
-          </span>
+          {destination.verifiedPrice?.isFree && (
+            <span className="absolute bottom-2.5 left-2.5 rounded-full bg-[#1f5c47] px-2.5 py-0.5 text-[10px] font-bold text-white">
+              Bepul
+            </span>
+          )}
         </div>
 
         <div className="space-y-1 px-0.5">
@@ -61,8 +66,17 @@ export function DestinationCard({ destination }: { destination: Destination }) {
               {t.categories[destination.category]}
             </span>
             <span className="font-num flex items-center gap-1 font-bold opacity-85">
-              <Star className="h-3 w-3 fill-[#8c6d3b] text-[#8c6d3b]" />
-              {destination.rating.toFixed(1)}
+              <Star
+                className={cn(
+                  "h-3 w-3",
+                  realRating !== null
+                    ? "fill-[#8c6d3b] text-[#8c6d3b]"
+                    : "opacity-40"
+                )}
+              />
+              {realRating !== null
+                ? `${realRating.toFixed(1)} (${reviewsCount})`
+                : "Sharh yo‘q"}
             </span>
           </div>
 
@@ -71,7 +85,9 @@ export function DestinationCard({ destination }: { destination: Destination }) {
           </h3>
           <div className="flex items-center gap-2 text-xs opacity-65">
             <MapPin className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{pick(destination.region)}</span>
+            <span className="truncate">
+              {pick(destination.city)}, {pick(destination.country)}
+            </span>
             <span>•</span>
             <Mountain className="h-3.5 w-3.5 shrink-0" />
             <span className="font-num">{destination.altitudeMeters}m</span>

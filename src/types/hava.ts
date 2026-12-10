@@ -3,12 +3,16 @@ export type Locale = "uz" | "ru" | "en";
 export type Season = "winter" | "spring" | "summer" | "autumn";
 
 export type CategorySlug =
-  | "mountain"
-  | "historical"
-  | "lake"
   | "nature"
-  | "resort"
-  | "city";
+  | "parks"
+  | "hotels"
+  | "dining"
+  | "entertainment"
+  | "historical"
+  | "local"
+  | "international";
+
+export type PriceTier = "free" | "budget" | "mid" | "premium" | "unverified";
 
 export type UserRole = "guest" | "user" | "admin";
 
@@ -22,24 +26,42 @@ export interface Destination {
   id: string;
   slug: string;
   name: LocalizedText;
+  city: LocalizedText;
   region: LocalizedText;
+  country: LocalizedText;
   regionKey: string;
   category: CategorySlug;
+  isInternational?: boolean;
   description: LocalizedText;
+  address: LocalizedText;
   directions: LocalizedText;
   bestSeason: Season;
   travelTips: LocalizedText;
+  openingHours?: LocalizedText;
+  verifiedPrice?: {
+    label: LocalizedText;
+    minUzs?: number;
+    isFree?: boolean;
+  };
+  priceTier: PriceTier;
+  contact?: {
+    phone?: string;
+    website?: string;
+  };
+  tags: string[];
   coordinates: {
     lat: number;
     lng: number;
   };
   altitudeMeters: number;
-  winterTempC: number;
+  winterTempC?: number;
   coverImage: string;
   gallery: string[];
   videoUrl?: string;
-  rating: number;
+  rating: number | null;
+  reviewsCount: number;
   viewsCount: number;
+  lastUpdated: string;
   isTrending?: boolean;
   isWinterPick?: boolean;
   isTashkentTop?: boolean;
@@ -162,6 +184,7 @@ export interface CommentItem {
   authorUsername: string;
   authorAvatar: string;
   body: string;
+  rating?: number;
   createdAt: string;
 }
 

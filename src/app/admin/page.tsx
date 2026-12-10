@@ -32,8 +32,7 @@ export default function AdminDashboardPage() {
 
   const [nameUz, setNameUz] = useState("");
   const [regionUz, setRegionUz] = useState("Toshkent viloyati");
-  const [category, setCategory] = useState<CategorySlug>("mountain");
-  const [winterTempC, setWinterTempC] = useState(-4);
+  const [category, setCategory] = useState<CategorySlug>("nature");
   const [altitudeMeters, setAltitudeMeters] = useState(1950);
   const [descUz, setDescUz] = useState("");
 
@@ -71,31 +70,35 @@ export default function AdminDashboardPage() {
     addDestination({
       slug,
       name: { uz: nameUz, ru: nameUz, en: nameUz },
+      city: { uz: regionUz, ru: regionUz, en: regionUz },
       region: { uz: regionUz, ru: regionUz, en: regionUz },
+      country: { uz: "O‘zbekiston", ru: "Узбекистан", en: "Uzbekistan" },
       regionKey: "tashkent",
       category,
       description: { uz: descUz, ru: descUz, en: descUz },
+      address: { uz: regionUz, ru: regionUz, en: regionUz },
       directions: {
         uz: "Markaziy yo‘l orqali qulay yetib borish mumkin.",
         ru: "Удобный подъезд по основной трассе.",
         en: "Accessible via the main regional highway.",
       },
-      bestSeason: "winter",
+      bestSeason: "spring",
       travelTips: {
-        uz: "Qishda issiq kiyim va kamera olishni unutmang.",
-        ru: "Не забудьте тёплую одежду и камеру зимой.",
-        en: "Pack warm layers and a camera for clear winter views.",
+        uz: "Mavsumga mos kiyim va kamera olishni unutmang.",
+        ru: "Возьмите подходящую по сезону одежду и камеру.",
+        en: "Pack seasonal gear and a camera.",
       },
+      priceTier: "unverified",
+      tags: [category, regionUz.toLowerCase()],
       coordinates: {
-        lat: 41.3 + Math.random() * 0.4,
-        lng: 69.2 + Math.random() * 0.8,
+        lat: 41.3,
+        lng: 69.2,
       },
       altitudeMeters,
-      winterTempC,
       coverImage: "/images/zomin-winter.jpg",
       gallery: ["/images/zomin-winter.jpg"],
+      lastUpdated: new Date().toISOString().slice(0, 10),
       isTrending: true,
-      isWinterPick: true,
     });
 
     setNameUz("");
@@ -169,33 +172,25 @@ export default function AdminDashboardPage() {
               onChange={(e) => setCategory(e.target.value as CategorySlug)}
               className="rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2.5 text-sm outline-none"
             >
-              <option value="mountain">{t.categories.mountain}</option>
-              <option value="historical">{t.categories.historical}</option>
-              <option value="lake">{t.categories.lake}</option>
               <option value="nature">{t.categories.nature}</option>
-              <option value="resort">{t.categories.resort}</option>
+              <option value="parks">{t.categories.parks}</option>
+              <option value="hotels">{t.categories.hotels}</option>
+              <option value="dining">{t.categories.dining}</option>
+              <option value="entertainment">{t.categories.entertainment}</option>
+              <option value="historical">{t.categories.historical}</option>
+              <option value="local">{t.categories.local}</option>
+              <option value="international">{t.categories.international}</option>
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <label className="space-y-1">
-              <span className="opacity-70">{t.destination.winterTemp} (°C)</span>
-              <input
-                type="number"
-                value={winterTempC}
-                onChange={(e) => setWinterTempC(Number(e.target.value))}
-                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-sm outline-none"
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="opacity-70">{t.destination.altitude} (m)</span>
-              <input
-                type="number"
-                value={altitudeMeters}
-                onChange={(e) => setAltitudeMeters(Number(e.target.value))}
-                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-sm outline-none"
-              />
-            </label>
-          </div>
+          <label className="block space-y-1 text-xs">
+            <span className="opacity-70">{t.destination.altitude} (m)</span>
+            <input
+              type="number"
+              value={altitudeMeters}
+              onChange={(e) => setAltitudeMeters(Number(e.target.value))}
+              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-sm outline-none"
+            />
+          </label>
           <textarea
             rows={3}
             required

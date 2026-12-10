@@ -6,15 +6,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
+  Clock,
   LocateFixed,
   MapPin,
   Mountain,
-  Snowflake,
   Star,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { REGIONS_LIST } from "@/data/mockData";
+import { computeDestinationRating, haversineKm } from "@/lib/search";
 import { CategorySlug, Destination } from "@/types/hava";
 
 const DynamicMap = dynamic(
@@ -32,7 +33,7 @@ const DynamicMap = dynamic(
 function MapContent() {
   const searchParams = useSearchParams();
   const { t, locale, pick } = useLanguage();
-  const { destinations } = useAppState();
+  const { destinations, comments } = useAppState();
 
   const [region, setRegion] = useState(searchParams.get("region") || "all");
   const [category, setCategory] = useState<"all" | CategorySlug>(
@@ -49,7 +50,10 @@ function MapContent() {
 
   const filtered = useMemo(() => {
     return destinations.filter((d) => {
-      if (region !== "all" && d.regionKey !== region) return false;
+      if (region !== "all") {
+        if (region === "international" && !d.isInternational) return false;
+        if (region !== "international" && d.regionKey !== region) return false;
+      }
       if (category !== "all" && d.category !== category) return false;
       return true;
     });
@@ -74,6 +78,13 @@ function MapContent() {
       }
     );
   };
+
+  const selectedStats = selected
+    ? computeDestinationRating(selected.id, comments)
+    : { realRating: null, reviewsCount: 0 };
+
+  const selectedDist =
+    selected && userCoords ? haversineKm(userCoords, selected.coordinates) : null;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
@@ -108,12 +119,14 @@ function MapContent() {
             className="hava-card rounded-full px-4 py-2 text-xs font-semibold outline-none"
           >
             <option value="all">{t.categories.all}</option>
-            <option value="city">{t.categories.city}</option>
-            <option value="mountain">{t.categories.mountain}</option>
-            <option value="historical">{t.categories.historical}</option>
-            <option value="lake">{t.categories.lake}</option>
             <option value="nature">{t.categories.nature}</option>
-            <option value="resort">{t.categories.resort}</option>
+            <option value="parks">{t.categories.parks}</option>
+            <option value="hotels">{t.categories.hotels}</option>
+            <option value="dining">{t.categories.dining}</option>
+            <option value="entertainment">{t.categories.entertainment}</option>
+            <option value="historical">{t.categories.historical}</option>
+            <option value="local">{t.categories.local}</option>
+            <option value="international">{t.categories.international}</option>
           </select>
 
           <button
@@ -154,7 +167,7 @@ function MapContent() {
                 <div className="absolute bottom-3 left-4 right-4 text-white">
                   <div className="text-[11px] text-[#8ec9b2] flex items-center gap-1 font-semibold">
                     <MapPin className="h-3 w-3" />
-                    {pick(selected.region)}
+                    {pick(selected.city)}, {pick(selected.country)}
                   </div>
                   <h2 className="font-display text-xl font-bold">
                     {pick(selected.name)}
@@ -167,19 +180,34 @@ function MapContent() {
                   {pick(selected.description)}
                 </p>
 
+                <div className="text-xs opacity-75 space-y-1">
+                  <div>
+                    <strong>Manzil:</strong> {pick(selected.address)}
+                  </div>
+                  {selected.openingHours && (
+                    <div className="flex items-center gap-1">
+                      <Clock className="h-3 w-3 text-[var(--hava-ice)]" />
+                      <span>{pick(selected.openingHours)}</span>
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex flex-wrap gap-2 text-xs font-num">
-                  <span className="rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-1 flex items-center gap-1 font-semibold text-[var(--hava-ice)]">
-                    <Snowflake className="h-3 w-3" />
-                    {selected.winterTempC}°C
-                  </span>
                   <span className="rounded-full border border-[var(--hava-border)] px-2.5 py-1 flex items-center gap-1">
                     <Mountain className="h-3 w-3 text-[var(--hava-ice)]" />
                     {selected.altitudeMeters}m
                   </span>
                   <span className="rounded-full border border-[var(--hava-border)] px-2.5 py-1 flex items-center gap-1 font-bold">
                     <Star className="h-3 w-3 fill-[#8c6d3b] text-[#8c6d3b]" />
-                    {selected.rating.toFixed(1)}
+                    {selectedStats.realRating !== null
+                      ? `${selectedStats.realRating.toFixed(1)} (${selectedStats.reviewsCount})`
+                      : "Sharh yo‘q"}
                   </span>
+                  {selectedDist !== null && (
+                    <span className="rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-1 font-bold text-[var(--hava-ice)]">
+                      {selectedDist.toFixed(1)} km
+                    </span>
+                  )}
                 </div>
 
                 <Link
@@ -209,8 +237,8 @@ function MapContent() {
                 <span className="font-semibold truncate pr-2">
                   {pick(d.name)}
                 </span>
-                <span className="font-num font-bold shrink-0">
-                  {d.winterTempC > 0 ? `+${d.winterTempC}` : d.winterTempC}°C
+                <span className="text-[11px] opacity-65 shrink-0">
+                  {pick(d.city)}
                 </span>
               </button>
             ))}

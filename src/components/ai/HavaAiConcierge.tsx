@@ -227,7 +227,7 @@ export function HavaAiConcierge() {
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-[#071019]/90 via-transparent to-transparent" />
                           <span className="font-num absolute top-2 right-2 rounded-full bg-[#0b1622]/85 px-2 py-0.5 text-[10px] font-bold text-white">
-                            {d.winterTempC}°C
+                            {d.altitudeMeters}m
                           </span>
                           <div className="absolute bottom-2.5 inset-x-2.5 text-white">
                             <div className="text-[10px] text-[#8ec9b2] flex items-center gap-0.5">
