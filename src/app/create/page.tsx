@@ -125,15 +125,28 @@ function CreateContent() {
     }
 
     if (mode === "reel") {
-      await addUserReel(destinationSlug, finalUrl, mod.sanitized, isVideo);
+      const res = await addUserReel(
+        destinationSlug,
+        finalUrl,
+        mod.sanitized,
+        isVideo
+      );
       setUploading(false);
+      if (!res.ok) {
+        setError(res.error || "Videoni saqlashda xatolik yuz berdi.");
+        return;
+      }
       setDone(true);
-      setTimeout(() => router.push("/reels"), 800);
+      setTimeout(() => router.push("/reels"), 700);
     } else {
-      await addUserPost(destinationSlug, finalUrl, mod.sanitized);
+      const res = await addUserPost(destinationSlug, finalUrl, mod.sanitized);
       setUploading(false);
+      if (!res.ok) {
+        setError(res.error || "Postni saqlashda xatolik yuz berdi.");
+        return;
+      }
       setDone(true);
-      setTimeout(() => router.push("/me"), 800);
+      setTimeout(() => router.push("/"), 700);
     }
   };
 

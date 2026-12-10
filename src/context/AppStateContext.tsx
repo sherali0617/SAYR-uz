@@ -141,13 +141,13 @@ interface AppStateContextValue {
     destinationSlug: string,
     imageUrl: string,
     caption: string
-  ) => Promise<void>;
+  ) => Promise<{ ok: boolean; error?: string }>;
   addUserReel: (
     destinationSlug: string,
     mediaUrl: string,
     caption: string,
     isVideo: boolean
-  ) => Promise<void>;
+  ) => Promise<{ ok: boolean; error?: string }>;
   addTour: (tour: {
     destinationSlug: string;
     title: string;
@@ -399,6 +399,47 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
+  const ensureSupabaseProfile = useCallback(
+    async (user: {
+      id: string;
+      username: string;
+      fullName: string;
+      avatarUrl: string;
+      homeCity?: string;
+    }) => {
+      if (!supabase) return true;
+      const { data: existing } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (existing) return true;
+
+      const baseUname =
+        user.username.replace(/[^a-zA-Z0-9_]/g, "_").slice(0, 24) ||
+        `sayr_${user.id.slice(0, 6)}`;
+      const { error: firstErr } = await supabase.from("profiles").insert({
+        id: user.id,
+        username: baseUname,
+        full_name: user.fullName || baseUname,
+        avatar_url: user.avatarUrl || baseUname.slice(0, 2).toUpperCase(),
+        home_city: user.homeCity || "Toshkent",
+      });
+      if (!firstErr) return true;
+
+      const fallbackUname = `${baseUname}_${user.id.slice(0, 4)}`;
+      const { error: secondErr } = await supabase.from("profiles").insert({
+        id: user.id,
+        username: fallbackUname,
+        full_name: user.fullName || fallbackUname,
+        avatar_url: user.avatarUrl || fallbackUname.slice(0, 2).toUpperCase(),
+        home_city: user.homeCity || "Toshkent",
+      });
+      return !secondErr;
+    },
+    [supabase]
+  );
+
   // Sync live Supabase session & public tables when configured
   useEffect(() => {
     if (!supabase) return;
@@ -444,6 +485,27 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const meta = (user.user_metadata || {}) as Record<string, string>;
         const googleName = meta.full_name || meta.name;
         const googlePic = meta.avatar_url || meta.picture;
+        const resolvedUsername =
+          profile?.username ||
+          meta.username ||
+          user.email?.split("@")[0] ||
+          `traveler_${user.id.slice(0, 4)}`;
+        const resolvedFullName =
+          profile?.full_name || googleName || "SAYR Sayohatchi";
+        const resolvedAvatar =
+          profile?.avatar_url ||
+          googlePic ||
+          resolvedFullName[0].toUpperCase();
+
+        if (!profile) {
+          void ensureSupabaseProfile({
+            id: user.id,
+            username: resolvedUsername,
+            fullName: resolvedFullName,
+            avatarUrl: resolvedAvatar,
+          });
+        }
+
         const isAdm = Boolean(adminRow);
         let savedAccType: "traveler" | "organizer" =
           meta.account_type === "organizer" ? "organizer" : "traveler";
@@ -458,15 +520,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setRole(isAdm ? "admin" : "user");
         setCurrentUser({
           id: user.id,
-          username:
-            profile?.username ||
-            user.email?.split("@")[0] ||
-            "traveler",
-          fullName: profile?.full_name || googleName || "SAYR Sayohatchi",
-          avatarUrl:
-            profile?.avatar_url ||
-            googlePic ||
-            ((profile?.full_name || googleName || "S")[0]).toUpperCase(),
+          username: resolvedUsername,
+          fullName: resolvedFullName,
+          avatarUrl: resolvedAvatar,
           bio: {
             uz: profile?.bio || DEMO_USER.bio.uz,
             ru: profile?.bio || DEMO_USER.bio.ru,
@@ -606,7 +662,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         supabase
           .from("chat_messages")
           .select("*, profiles(username, full_name, avatar_url)")
-          .order("created_at", { ascending: true })
+          .order("created_at", { ascending: false })
           .limit(60),
         supabase
           .from("profiles")
@@ -748,7 +804,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (dbChat && dbChat.length > 0) {
-        const mappedChat: ChatMessage[] = dbChat.map(
+        const mappedChat: ChatMessage[] = [...dbChat].reverse().map(
           (m: Record<string, unknown>) => {
             const prof = m.profiles as Record<string, string> | null;
             const dt = new Date(String(m.created_at));
@@ -774,6 +830,41 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
 
     loadSupabaseSessionAndData();
+  }, [supabase, ensureSupabaseProfile]);
+
+  // Public Realtime Feed Sync (so newly uploaded posts & reels appear live for everyone)
+  const feedChannelRef = useRef<ReturnType<
+    NonNullable<typeof supabase>["channel"]
+  > | null>(null);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const channel = supabase
+      .channel("sayr-feed")
+      .on("broadcast", { event: "new_post" }, ({ payload }) => {
+        const incoming = payload as PostItem | undefined;
+        if (!incoming || !incoming.id) return;
+        setRawPosts((prev) =>
+          prev.some((p) => p.id === incoming.id) ? prev : [incoming, ...prev]
+        );
+      })
+      .on("broadcast", { event: "new_reel" }, ({ payload }) => {
+        const incoming = payload as ReelItem | undefined;
+        if (!incoming || !incoming.id) return;
+        setRawReels((prev) =>
+          prev.some((r) => r.id === incoming.id) ? prev : [incoming, ...prev]
+        );
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          feedChannelRef.current = channel;
+        }
+      });
+
+    return () => {
+      feedChannelRef.current = null;
+      void supabase.removeChannel(channel);
+    };
   }, [supabase]);
 
   // Official YouTube Track: Dean Martin – Let It Snow! Let It Snow! Let It Snow! (Rnil5LyK_B0)
@@ -1462,12 +1553,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (supabase) {
-        void Promise.resolve(
-          supabase
-            .from("follows")
-            .update({ status: "accepted" })
-            .eq("following_username", currentUser.username)
-        ).catch(() => undefined);
+        void (async () => {
+          const { data: reqProf } = await supabase
+            .from("profiles")
+            .select("id")
+            .eq("username", clean)
+            .maybeSingle();
+          if (reqProf?.id) {
+            await supabase
+              .from("follows")
+              .update({ status: "accepted" })
+              .eq("follower_id", reqProf.id)
+              .eq("following_username", currentUser.username);
+          }
+        })().catch(() => undefined);
       }
     },
     [currentUser, supabase]
@@ -1495,8 +1594,24 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           },
         });
       }
+      if (supabase) {
+        void (async () => {
+          const { data: reqProf } = await supabase
+            .from("profiles")
+            .select("id")
+            .eq("username", clean)
+            .maybeSingle();
+          if (reqProf?.id) {
+            await supabase
+              .from("follows")
+              .delete()
+              .eq("follower_id", reqProf.id)
+              .eq("following_username", currentUser.username);
+          }
+        })().catch(() => undefined);
+      }
     },
-    [currentUser]
+    [currentUser, supabase]
   );
 
 
@@ -1846,12 +1961,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     destinationSlug: string,
     imageUrl: string,
     caption: string
-  ) => {
-    if (!currentUser) return;
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!currentUser) return { ok: false, error: "Avval tizimga kiring." };
     const mod = moderateText(caption, { maxLength: 600 });
     if (!mod.ok || !mod.sanitized) {
-      triggerSafetyAlert(mod.messageUz || "Matn qoidalarga mos emas.");
-      return;
+      const msg = mod.messageUz || "Matn qoidalarga mos emas.";
+      triggerSafetyAlert(msg);
+      return { ok: false, error: msg };
     }
     const cleanCaption = mod.sanitized;
     const tempId = `post-${Date.now()}`;
@@ -1871,8 +1987,29 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
     setRawPosts((prev) => [newPost, ...prev]);
 
-    if (supabase && !imageUrl.startsWith("blob:")) {
-      const { data } = await supabase
+    if (supabase) {
+      if (imageUrl.startsWith("blob:")) {
+        setRawPosts((prev) => prev.filter((p) => p.id !== tempId));
+        return {
+          ok: false,
+          error: "Rasm Supabase Storage'ga yuklanmadi. Qayta urinib ko‘ring.",
+        };
+      }
+      const profileOk = await ensureSupabaseProfile({
+        id: currentUser.id,
+        username: currentUser.username,
+        fullName: currentUser.fullName,
+        avatarUrl: currentUser.avatarUrl,
+        homeCity: currentUser.homeCity,
+      });
+      if (!profileOk) {
+        setRawPosts((prev) => prev.filter((p) => p.id !== tempId));
+        return {
+          ok: false,
+          error: "Profil bazada yaratilmadi. Qayta login qilib ko‘ring.",
+        };
+      }
+      const { data, error } = await supabase
         .from("posts")
         .insert({
           author_id: currentUser.id,
@@ -1882,12 +2019,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         })
         .select("id")
         .single();
-      if (data?.id) {
-        setRawPosts((prev) =>
-          prev.map((p) => (p.id === tempId ? { ...p, id: String(data.id) } : p))
-        );
+      if (error || !data?.id) {
+        setRawPosts((prev) => prev.filter((p) => p.id !== tempId));
+        const errMsg =
+          error?.message || "Postni bazaga saqlab bo‘lmadi.";
+        triggerSafetyAlert(errMsg);
+        return { ok: false, error: errMsg };
+      }
+      const savedPost: PostItem = { ...newPost, id: String(data.id) };
+      setRawPosts((prev) =>
+        prev.map((p) => (p.id === tempId ? savedPost : p))
+      );
+      if (feedChannelRef.current) {
+        void feedChannelRef.current.send({
+          type: "broadcast",
+          event: "new_post",
+          payload: savedPost,
+        });
       }
     }
+    return { ok: true };
   };
 
   const addUserReel = async (
@@ -1895,12 +2046,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     mediaUrl: string,
     caption: string,
     isVideo: boolean
-  ) => {
-    if (!currentUser) return;
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!currentUser) return { ok: false, error: "Avval tizimga kiring." };
     const mod = moderateText(caption, { maxLength: 600 });
     if (!mod.ok || !mod.sanitized) {
-      triggerSafetyAlert(mod.messageUz || "Matn qoidalarga mos emas.");
-      return;
+      const msg = mod.messageUz || "Matn qoidalarga mos emas.";
+      triggerSafetyAlert(msg);
+      return { ok: false, error: msg };
     }
     const cleanCaption = mod.sanitized;
     const dest =
@@ -1927,8 +2079,29 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     };
     setRawReels((prev) => [newReel, ...prev]);
 
-    if (supabase && !mediaUrl.startsWith("blob:")) {
-      const { data } = await supabase
+    if (supabase) {
+      if (mediaUrl.startsWith("blob:")) {
+        setRawReels((prev) => prev.filter((r) => r.id !== tempId));
+        return {
+          ok: false,
+          error: "Video Supabase Storage'ga yuklanmadi. Qayta urinib ko‘ring.",
+        };
+      }
+      const profileOk = await ensureSupabaseProfile({
+        id: currentUser.id,
+        username: currentUser.username,
+        fullName: currentUser.fullName,
+        avatarUrl: currentUser.avatarUrl,
+        homeCity: currentUser.homeCity,
+      });
+      if (!profileOk) {
+        setRawReels((prev) => prev.filter((r) => r.id !== tempId));
+        return {
+          ok: false,
+          error: "Profil bazada yaratilmadi. Qayta login qilib ko‘ring.",
+        };
+      }
+      const { data, error } = await supabase
         .from("reels")
         .insert({
           author_id: currentUser.id,
@@ -1939,12 +2112,26 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         })
         .select("id")
         .single();
-      if (data?.id) {
-        setRawReels((prev) =>
-          prev.map((r) => (r.id === tempId ? { ...r, id: String(data.id) } : r))
-        );
+      if (error || !data?.id) {
+        setRawReels((prev) => prev.filter((r) => r.id !== tempId));
+        const errMsg =
+          error?.message || "Videoni bazaga saqlab bo‘lmadi.";
+        triggerSafetyAlert(errMsg);
+        return { ok: false, error: errMsg };
+      }
+      const savedReel: ReelItem = { ...newReel, id: String(data.id) };
+      setRawReels((prev) =>
+        prev.map((r) => (r.id === tempId ? savedReel : r))
+      );
+      if (feedChannelRef.current) {
+        void feedChannelRef.current.send({
+          type: "broadcast",
+          event: "new_reel",
+          payload: savedReel,
+        });
       }
     }
+    return { ok: true };
   };
 
   const addTour = async (tourInput: {

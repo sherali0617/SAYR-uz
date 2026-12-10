@@ -48,6 +48,7 @@ export function rankPostsForUser(
   }
 
   const now = Date.now();
+  const isSeedPost = (id: string) => /^post-\d$/.test(id);
 
   const rawScored = posts.map((p) => {
     const hoursOld = Math.max(
@@ -56,7 +57,9 @@ export function rankPostsForUser(
     );
     const dest = signals.destinations.find((d) => d.slug === p.destinationSlug);
     const isSavedPlace = preferredSlugs.has(p.destinationSlug);
+    const isRealPost = !isSeedPost(p.id);
     const engagement =
+      (isRealPost ? 60 : 0) +
       p.likesCount * 1.5 +
       (p.commentsCount ?? 2) * 4.5 +
       (isSavedPlace ? 18 : 0);
@@ -75,11 +78,18 @@ export function rankPostsForUser(
     if (dest && preferredCategories.has(dest.category)) affinityBoost += 0.2;
     if (signals.likedPostIds.includes(p.id)) affinityBoost *= 0.88;
 
-    return { post: p, baseScore: engagement * recencyFactor * affinityBoost };
+    return {
+      post: p,
+      isRealPost,
+      baseScore: engagement * recencyFactor * affinityBoost,
+    };
   });
 
-  // Author diversity pass (prevents one author from flooding consecutive top slots)
-  rawScored.sort((a, b) => b.baseScore - a.baseScore);
+  // Author diversity pass (real user posts rank ahead of static demo seed items)
+  rawScored.sort((a, b) => {
+    if (a.isRealPost !== b.isRealPost) return a.isRealPost ? -1 : 1;
+    return b.baseScore - a.baseScore;
+  });
   const authorCounts = new Map<string, number>();
   return rawScored
     .map((item) => {
@@ -87,10 +97,14 @@ export function rankPostsForUser(
       authorCounts.set(item.post.authorUsername, seen + 1);
       return {
         post: item.post,
+        isRealPost: item.isRealPost,
         finalScore: item.baseScore / (1 + 0.35 * seen),
       };
     })
-    .sort((a, b) => b.finalScore - a.finalScore)
+    .sort((a, b) => {
+      if (a.isRealPost !== b.isRealPost) return a.isRealPost ? -1 : 1;
+      return b.finalScore - a.finalScore;
+    })
     .map((x) => x.post);
 }
 
@@ -112,14 +126,19 @@ export function rankReelsForUser(
   const chatted = new Set(signals.chattedUsernames ?? []);
   const likedAuthors = new Set(signals.likedAuthorUsernames ?? []);
   const now = Date.now();
+  const isSeedReel = (id: string) => /^reel-\d$/.test(id);
 
   return [...reels].sort((a, b) => {
+    const realA = !isSeedReel(a.id);
+    const realB = !isSeedReel(b.id);
+    if (realA !== realB) return realA ? -1 : 1;
+
     const scoreReel = (r: ReelItem) => {
       const hoursOld = Math.max(
         0.5,
         (now - (r.createdAtMs ?? now - 4 * 3600 * 1000)) / 3600000
       );
-      const viral = r.likesCount * 1.3 + r.commentsCount * 4.5;
+      const viral = 50 + r.likesCount * 1.3 + r.commentsCount * 4.5;
       const freshness = 1 / Math.pow(hoursOld + 2, 0.55);
       let affinity = preferredSlugs.has(r.destinationSlug) ? 1.35 : 1.0;
       const isFollowed = followed.has(r.authorUsername);
