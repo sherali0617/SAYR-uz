@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, MapPin, Mountain, Snowflake, Star } from "lucide-react";
+import { Heart, MapPin, Mountain, Star } from "lucide-react";
 import { Destination } from "@/types/hava";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
@@ -26,9 +26,9 @@ export function DestinationCard({ destination }: { destination: Destination }) {
   };
 
   return (
-    <article className="hava-card rounded-[24px] p-3.5 flex flex-col justify-between gap-3">
+    <article className="hava-card rounded-2xl p-3 flex flex-col justify-between gap-3">
       <Link href={`/destinations/${destination.slug}`} className="space-y-3">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-[18px]">
+        <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900">
           <img
             src={destination.coverImage}
             alt={pick(destination.name)}
@@ -38,7 +38,7 @@ export function DestinationCard({ destination }: { destination: Destination }) {
             type="button"
             onClick={handleSave}
             aria-label={t.destination.save}
-            className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-slate-900 shadow"
+            className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0b1622] shadow-sm transition hover:scale-105"
           >
             <Heart
               className={cn(
@@ -47,29 +47,33 @@ export function DestinationCard({ destination }: { destination: Destination }) {
               )}
             />
           </button>
-          <span className="font-num absolute bottom-2.5 right-2.5 rounded-full bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-white">
-            <Snowflake className="inline h-3 w-3 mr-1 text-sky-300" />
-            {destination.winterTempC}°C
+          <span className="font-num absolute bottom-2.5 right-2.5 rounded-full bg-[#0b1622]/85 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+            {destination.winterTempC > 0
+              ? `+${destination.winterTempC}`
+              : destination.winterTempC}
+            °C
           </span>
         </div>
 
-        <div className="space-y-1">
-          <div className="flex items-center justify-between text-xs">
-            <span className="rounded-full border border-[var(--hava-border)] px-2.5 py-0.5 font-semibold">
+        <div className="space-y-1 px-0.5">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-0.5 font-semibold text-[var(--hava-ice)]">
               {t.categories[destination.category]}
             </span>
-            <span className="font-num flex items-center gap-1 font-bold text-amber-500">
-              <Star className="h-3.5 w-3.5 fill-amber-400" />
+            <span className="font-num flex items-center gap-1 font-bold opacity-85">
+              <Star className="h-3 w-3 fill-[#8c6d3b] text-[#8c6d3b]" />
               {destination.rating.toFixed(1)}
             </span>
           </div>
 
-          <h3 className="text-base font-bold">{pick(destination.name)}</h3>
-          <div className="flex items-center gap-2 text-xs opacity-70">
-            <MapPin className="h-3.5 w-3.5" />
-            <span>{pick(destination.region)}</span>
+          <h3 className="text-base font-bold leading-snug">
+            {pick(destination.name)}
+          </h3>
+          <div className="flex items-center gap-2 text-xs opacity-65">
+            <MapPin className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{pick(destination.region)}</span>
             <span>•</span>
-            <Mountain className="h-3.5 w-3.5" />
+            <Mountain className="h-3.5 w-3.5 shrink-0" />
             <span className="font-num">{destination.altitudeMeters}m</span>
           </div>
         </div>

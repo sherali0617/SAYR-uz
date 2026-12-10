@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.youtube.com https://s.ytimg.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
-      "img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com https://*.tile.openstreetmap.org https://i.ytimg.com https://unpkg.com",
+      "img-src 'self' data: blob: https://*.supabase.co https://*.googleusercontent.com https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://i.ytimg.com https://unpkg.com",
       "media-src 'self' blob: https://*.supabase.co",
       "font-src 'self' data: https://fonts.gstatic.com",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://accounts.google.com",

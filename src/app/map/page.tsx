@@ -4,7 +4,14 @@ import React, { Suspense, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, LocateFixed, MapPin, Mountain, Snowflake, Star } from "lucide-react";
+import {
+  ArrowRight,
+  LocateFixed,
+  MapPin,
+  Mountain,
+  Snowflake,
+  Star,
+} from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { REGIONS_LIST } from "@/data/mockData";
@@ -15,8 +22,8 @@ const DynamicMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="frost-glass h-[540px] w-full rounded-3xl flex items-center justify-center text-sm opacity-75">
-        Map loading...
+      <div className="hava-card h-[540px] w-full rounded-2xl flex items-center justify-center text-sm opacity-75">
+        Xarita yuklanmoqda...
       </div>
     ),
   }
@@ -69,21 +76,21 @@ function MapContent() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-6">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
       {/* Header & Filters */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold">
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
             {t.map.title}
           </h1>
-          <p className="text-sm opacity-75 mt-1">{t.map.subtitle}</p>
+          <p className="text-xs sm:text-sm opacity-70 mt-1">{t.map.subtitle}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={region}
             onChange={(e) => setRegion(e.target.value)}
-            className="rounded-full border border-white/15 bg-slate-900/75 text-white px-4 py-2 text-xs outline-none"
+            className="hava-card rounded-full px-4 py-2 text-xs font-semibold outline-none"
           >
             <option value="all">{t.explore.allRegions}</option>
             {REGIONS_LIST.map((r) => (
@@ -98,7 +105,7 @@ function MapContent() {
             onChange={(e) =>
               setCategory(e.target.value as "all" | CategorySlug)
             }
-            className="rounded-full border border-white/15 bg-slate-900/75 text-white px-4 py-2 text-xs outline-none"
+            className="hava-card rounded-full px-4 py-2 text-xs font-semibold outline-none"
           >
             <option value="all">{t.categories.all}</option>
             <option value="city">{t.categories.city}</option>
@@ -112,7 +119,7 @@ function MapContent() {
           <button
             type="button"
             onClick={requestLocation}
-            className="frost-glass inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-sky-300 hover:border-sky-300/50"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#1f5c47] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2b755b] transition"
           >
             <LocateFixed className="h-3.5 w-3.5" />
             {locStatus || t.map.nearMe}
@@ -129,23 +136,23 @@ function MapContent() {
             onSelect={(d) => setSelected(d)}
             userCoords={userCoords}
           />
-          <div className="absolute bottom-4 left-4 z-20 rounded-full bg-slate-950/75 px-3.5 py-1.5 text-xs font-medium text-sky-200 backdrop-blur-md border border-sky-300/20">
+          <div className="absolute bottom-4 left-4 z-20 rounded-full bg-[#0b1622]/90 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md border border-white/15">
             {filtered.length} {t.map.spotsShown}
           </div>
         </div>
 
         <div className="lg:col-span-4 space-y-4">
           {selected && (
-            <div className="frost-glass rounded-3xl overflow-hidden shadow-xl">
-              <div className="relative h-48">
+            <div className="hava-card rounded-2xl overflow-hidden">
+              <div className="relative h-48 bg-slate-900">
                 <img
                   src={selected.coverImage}
                   alt={pick(selected.name)}
                   className="h-full w-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#071019]/90 to-transparent" />
                 <div className="absolute bottom-3 left-4 right-4 text-white">
-                  <div className="text-[11px] text-amber-300 flex items-center gap-1">
+                  <div className="text-[11px] text-[#8ec9b2] flex items-center gap-1 font-semibold">
                     <MapPin className="h-3 w-3" />
                     {pick(selected.region)}
                   </div>
@@ -160,24 +167,24 @@ function MapContent() {
                   {pick(selected.description)}
                 </p>
 
-                <div className="flex flex-wrap gap-2 text-xs">
-                  <span className="frost-glass rounded-full px-2.5 py-1 flex items-center gap-1">
-                    <Snowflake className="h-3 w-3 text-sky-300" />
+                <div className="flex flex-wrap gap-2 text-xs font-num">
+                  <span className="rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-1 flex items-center gap-1 font-semibold text-[var(--hava-ice)]">
+                    <Snowflake className="h-3 w-3" />
                     {selected.winterTempC}°C
                   </span>
-                  <span className="frost-glass rounded-full px-2.5 py-1 flex items-center gap-1">
-                    <Mountain className="h-3 w-3 text-sky-300" />
+                  <span className="rounded-full border border-[var(--hava-border)] px-2.5 py-1 flex items-center gap-1">
+                    <Mountain className="h-3 w-3 text-[var(--hava-ice)]" />
                     {selected.altitudeMeters}m
                   </span>
-                  <span className="frost-glass rounded-full px-2.5 py-1 flex items-center gap-1 text-amber-400">
-                    <Star className="h-3 w-3 fill-amber-400" />
+                  <span className="rounded-full border border-[var(--hava-border)] px-2.5 py-1 flex items-center gap-1 font-bold">
+                    <Star className="h-3 w-3 fill-[#8c6d3b] text-[#8c6d3b]" />
                     {selected.rating.toFixed(1)}
                   </span>
                 </div>
 
                 <Link
                   href={`/destinations/${selected.slug}`}
-                  className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
+                  className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0b1622] px-4 py-2.5 text-xs font-bold text-white transition hover:opacity-90"
                 >
                   {t.map.openDetails}
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -187,20 +194,24 @@ function MapContent() {
           )}
 
           {/* Quick List of Visible Pins */}
-          <div className="frost-glass rounded-3xl p-4 space-y-2 max-h-64 overflow-y-auto">
+          <div className="hava-card rounded-2xl p-3 space-y-1.5 max-h-64 overflow-y-auto">
             {filtered.map((d) => (
               <button
                 key={d.id}
                 type="button"
                 onClick={() => setSelected(d)}
-                className={`w-full flex items-center justify-between rounded-2xl px-3 py-2 text-left text-xs transition ${
+                className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
                   selected?.id === d.id
-                    ? "bg-sky-400/20 border border-sky-300/35"
-                    : "hover:bg-white/5"
+                    ? "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] font-bold"
+                    : "hover:bg-[var(--hava-bg)]"
                 }`}
               >
-                <span className="font-semibold">{pick(d.name)}</span>
-                <span className="text-sky-300">{d.winterTempC}°C</span>
+                <span className="font-semibold truncate pr-2">
+                  {pick(d.name)}
+                </span>
+                <span className="font-num font-bold shrink-0">
+                  {d.winterTempC > 0 ? `+${d.winterTempC}` : d.winterTempC}°C
+                </span>
               </button>
             ))}
           </div>
@@ -212,7 +223,9 @@ function MapContent() {
 
 export default function MapPage() {
   return (
-    <Suspense fallback={<div className="p-10 text-center text-sm">Loading...</div>}>
+    <Suspense
+      fallback={<div className="p-10 text-center text-sm">Loading...</div>}
+    >
       <MapContent />
     </Suspense>
   );

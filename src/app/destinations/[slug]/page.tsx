@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { cn } from "@/lib/utils";
 
 const MiniMap = dynamic(
@@ -36,6 +37,7 @@ export default function DestinationDetailPage() {
   const {
     destinations,
     reels,
+    tours,
     comments,
     savedDestinationIds,
     visitedDestinationIds,
@@ -59,7 +61,7 @@ export default function DestinationDetailPage() {
         <h1 className="font-display text-2xl font-bold">404</h1>
         <Link
           href="/explore"
-          className="inline-block rounded-full bg-sky-300 px-5 py-2 text-xs font-bold text-slate-950"
+          className="inline-block rounded-full bg-[#0b1622] px-5 py-2 text-xs font-bold text-white"
         >
           {t.destination.back}
         </Link>
@@ -69,7 +71,12 @@ export default function DestinationDetailPage() {
 
   const isSaved = savedDestinationIds.includes(destination.id);
   const isVisited = visitedDestinationIds.includes(destination.id);
-  const relatedReels = reels.filter((r) => r.destinationSlug === destination.slug);
+  const relatedReels = reels.filter(
+    (r) => r.destinationSlug === destination.slug
+  );
+  const relatedTours = tours.filter(
+    (tr) => tr.destinationSlug === destination.slug
+  );
   const placeComments = comments.filter(
     (c) => c.targetType === "destination" && c.targetId === destination.id
   );
@@ -100,13 +107,13 @@ export default function DestinationDetailPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-10">
-      {/* Top Bar */}
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-8">
+      {/* Top Action Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => router.back()}
-          className="frost-glass inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold hover:border-sky-300/40"
+          className="hava-card inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold hover:border-[var(--hava-ice)]/45"
         >
           <ArrowLeft className="h-4 w-4" />
           {t.destination.back}
@@ -120,10 +127,10 @@ export default function DestinationDetailPage() {
               else toggleSaveDestination(destination.id);
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition",
+              "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition border",
               isSaved
-                ? "bg-amber-400 text-slate-950"
-                : "frost-glass hover:border-sky-300/40"
+                ? "bg-[#1f5c47] text-white border-[#1f5c47]"
+                : "hava-card hover:border-[var(--hava-ice)]/45"
             )}
           >
             <Bookmark className={cn("h-4 w-4", isSaved && "fill-current")} />
@@ -137,42 +144,44 @@ export default function DestinationDetailPage() {
               else toggleVisitedDestination(destination.id);
             }}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition",
+              "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition border",
               isVisited
-                ? "bg-emerald-400 text-slate-950"
-                : "frost-glass hover:border-emerald-300/40"
+                ? "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] border-[var(--hava-ice)]/40"
+                : "hava-card hover:border-[var(--hava-ice)]/45"
             )}
           >
             <CheckCircle2 className="h-4 w-4" />
-            {isVisited ? t.destination.visitedMark : t.destination.visitedUnmark}
+            {isVisited
+              ? t.destination.visitedMark
+              : t.destination.visitedUnmark}
           </button>
 
           {role !== "guest" && (
             <button
               type="button"
               onClick={() => setShowCollections((s) => !s)}
-              className="frost-glass inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold"
+              className="hava-card inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold"
             >
-              <FolderPlus className="h-4 w-4 text-sky-300" />
+              <FolderPlus className="h-4 w-4 text-[var(--hava-ice)]" />
             </button>
           )}
 
           <button
             type="button"
             onClick={handleShare}
-            className="frost-glass inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+            className="hava-card inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
           >
             {copied ? (
-              <Check className="h-4 w-4 text-emerald-400" />
+              <Check className="h-4 w-4 text-[var(--hava-ice)]" />
             ) : (
-              <Share2 className="h-4 w-4 text-sky-300" />
+              <Share2 className="h-4 w-4 text-[var(--hava-ice)]" />
             )}
             {copied ? t.destination.copied : t.destination.share}
           </button>
 
           {showCollections && (
-            <div className="frost-glass absolute right-0 top-12 z-30 w-60 rounded-2xl p-3 space-y-2 shadow-2xl">
-              <p className="text-xs font-bold text-sky-300">
+            <div className="hava-card absolute right-0 top-12 z-30 w-60 rounded-2xl p-3 space-y-2 shadow-2xl">
+              <p className="text-xs font-bold text-[var(--hava-ice)]">
                 {t.destination.addToCollection}
               </p>
               {collections.map((col) => {
@@ -184,10 +193,12 @@ export default function DestinationDetailPage() {
                     onClick={() =>
                       toggleDestinationInCollection(col.id, destination.id)
                     }
-                    className="w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs hover:bg-white/10"
+                    className="w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs hover:bg-[var(--hava-bg)]"
                   >
                     <span>{col.title}</span>
-                    {active && <Check className="h-3.5 w-3.5 text-amber-400" />}
+                    {active && (
+                      <Check className="h-3.5 w-3.5 text-[var(--hava-ice)]" />
+                    )}
                   </button>
                 );
               })}
@@ -196,28 +207,28 @@ export default function DestinationDetailPage() {
         </div>
       </div>
 
-      {/* Cinematic Gallery */}
+      {/* Editorial Gallery */}
       <div className="space-y-3">
-        <div className="relative h-[340px] sm:h-[480px] overflow-hidden rounded-[2rem] border border-sky-200/15 shadow-2xl">
+        <div className="relative h-[340px] sm:h-[480px] overflow-hidden rounded-3xl border border-[var(--hava-border)] bg-slate-900 shadow-lg">
           <img
             src={gallery[activePhotoIdx]}
             alt={pick(destination.name)}
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/20 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#071019]/90 via-[#071019]/20 to-transparent" />
           <div className="absolute bottom-6 left-6 right-6 text-white space-y-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-sky-200">
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="h-3.5 w-3.5 text-amber-400" />
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#8ec9b2]">
+              <span className="inline-flex items-center gap-1 font-semibold">
+                <MapPin className="h-3.5 w-3.5" />
                 {pick(destination.region)}
               </span>
               <span>•</span>
-              <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                <Star className="h-3.5 w-3.5 fill-amber-400" />
+              <span className="inline-flex items-center gap-1 font-semibold text-white">
+                <Star className="h-3.5 w-3.5 fill-[#c2a061] text-[#c2a061]" />
                 {destination.rating.toFixed(1)}
               </span>
             </div>
-            <h1 className="font-display text-3xl sm:text-5xl font-extrabold">
+            <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight">
               {pick(destination.name)}
             </h1>
           </div>
@@ -233,7 +244,7 @@ export default function DestinationDetailPage() {
                 className={cn(
                   "h-16 w-24 shrink-0 overflow-hidden rounded-xl border-2 transition",
                   i === activePhotoIdx
-                    ? "border-amber-400 scale-105"
+                    ? "border-[var(--hava-ice)] scale-105"
                     : "border-transparent opacity-60 hover:opacity-100"
                 )}
               >
@@ -246,41 +257,50 @@ export default function DestinationDetailPage() {
 
       {/* Info Grid */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7 space-y-6">
-          {/* Quick Telemetry */}
+        <div className="lg:col-span-7 space-y-5">
+          {/* Telemetry */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="frost-glass rounded-2xl p-4 text-center">
-              <Snowflake className="h-5 w-5 text-sky-300 mx-auto mb-1" />
-              <div className="text-[11px] opacity-70">{t.destination.winterTemp}</div>
-              <div className="font-display text-lg font-bold">
+            <div className="hava-card rounded-2xl p-4 text-center">
+              <Snowflake className="h-5 w-5 text-[var(--hava-ice)] mx-auto mb-1" />
+              <div className="text-[11px] opacity-65">
+                {t.destination.winterTemp}
+              </div>
+              <div className="font-num text-lg font-bold">
                 {destination.winterTempC}°C
               </div>
             </div>
-            <div className="frost-glass rounded-2xl p-4 text-center">
-              <Mountain className="h-5 w-5 text-sky-300 mx-auto mb-1" />
-              <div className="text-[11px] opacity-70">{t.destination.altitude}</div>
-              <div className="font-display text-lg font-bold">
+            <div className="hava-card rounded-2xl p-4 text-center">
+              <Mountain className="h-5 w-5 text-[var(--hava-ice)] mx-auto mb-1" />
+              <div className="text-[11px] opacity-65">
+                {t.destination.altitude}
+              </div>
+              <div className="font-num text-lg font-bold">
                 {destination.altitudeMeters}m
               </div>
             </div>
-            <div className="frost-glass rounded-2xl p-4 text-center">
-              <Compass className="h-5 w-5 text-amber-400 mx-auto mb-1" />
-              <div className="text-[11px] opacity-70">{t.destination.bestSeason}</div>
+            <div className="hava-card rounded-2xl p-4 text-center">
+              <Compass className="h-5 w-5 text-[var(--hava-ice)] mx-auto mb-1" />
+              <div className="text-[11px] opacity-65">
+                {t.destination.bestSeason}
+              </div>
               <div className="font-display text-lg font-bold">
                 {t.seasons[destination.bestSeason]}
               </div>
             </div>
           </div>
 
-          <div className="frost-glass rounded-3xl p-6 space-y-3">
+          <div className="hava-card rounded-2xl p-6 space-y-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--hava-ice)]">
+              {t.destination.descriptionTitle}
+            </h2>
             <p className="text-sm sm:text-base leading-relaxed opacity-90">
               {pick(destination.description)}
             </p>
           </div>
 
-          <div className="frost-glass rounded-3xl p-6 space-y-2">
-            <h2 className="font-display text-lg font-bold flex items-center gap-2 text-sky-300">
-              <MapPin className="h-4 w-4 text-amber-400" />
+          <div className="hava-card rounded-2xl p-6 space-y-2">
+            <h2 className="font-display text-lg font-bold flex items-center gap-2 text-[var(--hava-ice)]">
+              <MapPin className="h-4 w-4" />
               {t.destination.directions}
             </h2>
             <p className="text-sm opacity-80 leading-relaxed">
@@ -288,8 +308,8 @@ export default function DestinationDetailPage() {
             </p>
           </div>
 
-          <div className="frost-glass rounded-3xl p-6 space-y-2">
-            <h2 className="font-display text-lg font-bold flex items-center gap-2 text-amber-300">
+          <div className="hava-card rounded-2xl p-6 space-y-2">
+            <h2 className="font-display text-lg font-bold flex items-center gap-2 text-[var(--hava-ice)]">
               <Lightbulb className="h-4 w-4" />
               {t.destination.tips}
             </h2>
@@ -297,16 +317,56 @@ export default function DestinationDetailPage() {
               {pick(destination.travelTips)}
             </p>
           </div>
+
+          {relatedTours.length > 0 && (
+            <div className="hava-card rounded-2xl p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-lg font-bold flex items-center gap-2">
+                  <Compass className="h-4 w-4 text-[var(--hava-ice)]" />
+                  {t.nav.tours}
+                </h2>
+                <Link
+                  href={`/tours?place=${encodeURIComponent(destination.slug)}`}
+                  className="text-xs font-bold text-[var(--hava-ice)] hover:underline"
+                >
+                  {t.home.viewAll} →
+                </Link>
+              </div>
+              <div className="space-y-2.5">
+                {relatedTours.map((tr) => (
+                  <Link
+                    key={tr.id}
+                    href={`/tours?place=${encodeURIComponent(
+                      destination.slug
+                    )}`}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-3 hover:border-[var(--hava-ice)]/50 transition"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold truncate">
+                        {pick(tr.title)}
+                      </div>
+                      <div className="text-[11px] opacity-65">
+                        {tr.departureDate} • {tr.seatsLeft} {t.tours.seatsLeft}
+                      </div>
+                    </div>
+                    <span className="font-num shrink-0 rounded-full bg-[#0b1622] px-3 py-1 text-xs font-bold text-white">
+                      {tr.priceUzs.toLocaleString("ru-RU")} so‘m
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Right: Mini Map & Coordinates */}
+        {/* Right: Mini Map & Videos */}
         <div className="lg:col-span-5 space-y-5">
-          <div className="frost-glass rounded-3xl p-4 space-y-3">
+          <div className="hava-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-sky-300">
+              <span className="font-bold text-[var(--hava-ice)]">
                 {t.destination.coordinates}
               </span>
-              <span className="font-mono opacity-80">
+              <span className="font-mono opacity-75">
                 {destination.coordinates.lat.toFixed(4)},{" "}
                 {destination.coordinates.lng.toFixed(4)}
               </span>
@@ -320,7 +380,7 @@ export default function DestinationDetailPage() {
           </div>
 
           {relatedReels.length > 0 && (
-            <div className="frost-glass rounded-3xl p-5 space-y-3">
+            <div className="hava-card rounded-2xl p-5 space-y-3">
               <h3 className="font-display text-base font-bold">
                 {t.destination.relatedReels}
               </h3>
@@ -329,14 +389,14 @@ export default function DestinationDetailPage() {
                   <Link
                     key={r.id}
                     href={`/reels?start=${r.id}`}
-                    className="relative aspect-[9/16] overflow-hidden rounded-2xl group"
+                    className="relative aspect-[9/16] overflow-hidden rounded-xl group bg-slate-900"
                   >
                     <img
                       src={r.thumbnailUrl}
                       alt=""
                       className="h-full w-full object-cover group-hover:scale-105 transition"
                     />
-                    <div className="absolute inset-0 bg-slate-950/35 flex items-center justify-center">
+                    <div className="absolute inset-0 bg-[#071019]/35 flex items-center justify-center">
                       <Play className="h-7 w-7 text-white fill-white" />
                     </div>
                   </Link>
@@ -348,7 +408,7 @@ export default function DestinationDetailPage() {
       </div>
 
       {/* Community Comments */}
-      <section className="frost-glass rounded-3xl p-6 space-y-5">
+      <section className="hava-card rounded-2xl p-6 space-y-5">
         <h2 className="font-display text-xl font-bold">
           {t.destination.commentsTitle} ({placeComments.length})
         </h2>
@@ -363,11 +423,11 @@ export default function DestinationDetailPage() {
                 ? t.destination.loginToComment
                 : t.destination.commentPlaceholder
             }
-            className="flex-1 rounded-full border border-white/15 bg-slate-950/40 px-4 py-2.5 text-sm outline-none focus:border-sky-300/60"
+            className="flex-1 rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-2.5 text-sm outline-none focus:border-[var(--hava-ice)]"
           />
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-300"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0b1622] px-5 py-2.5 text-xs font-bold text-white hover:opacity-90 transition"
           >
             <Send className="h-3.5 w-3.5" />
             {t.destination.sendComment}
@@ -378,15 +438,19 @@ export default function DestinationDetailPage() {
           {placeComments.map((c) => (
             <div
               key={c.id}
-              className="flex items-start gap-3 rounded-2xl bg-white/5 p-3.5"
+              className="flex items-start gap-3 rounded-2xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-3.5"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-sky-400/20 text-xs font-bold text-sky-300">
-                {c.authorAvatar}
-              </span>
+              <UserAvatar
+                avatar={c.authorAvatar}
+                name={c.authorName}
+                sizeClass="h-8 w-8"
+              />
               <div className="space-y-1 text-xs sm:text-sm">
                 <div className="flex items-center gap-2">
                   <span className="font-bold">{c.authorName}</span>
-                  <span className="opacity-55 text-xs">@{c.authorUsername}</span>
+                  <span className="opacity-55 text-xs">
+                    @{c.authorUsername}
+                  </span>
                   <span className="opacity-45 text-xs">• {c.createdAt}</span>
                 </div>
                 <p className="opacity-85">{c.body}</p>

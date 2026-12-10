@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import {
   Bookmark,
+  Briefcase,
+  Building2,
   CheckCircle2,
   Compass,
   Grid,
@@ -18,6 +20,7 @@ import {
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { DestinationCard } from "@/components/destinations/DestinationCard";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { cn } from "@/lib/utils";
 
 type ProfileTab = "visited" | "posts" | "tours" | "saved" | "settings";
@@ -45,15 +48,15 @@ export default function ProfilePage() {
   if (role === "guest" || !currentUser) {
     return (
       <div className="mx-auto max-w-md px-4 py-14">
-        <div className="hava-card rounded-[28px] p-8 text-center space-y-4">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-400">
+        <div className="hava-card rounded-3xl p-8 text-center space-y-4">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]">
             <User className="h-8 w-8" />
           </div>
           <h1 className="text-2xl font-bold">{t.profile.guestTitle}</h1>
           <p className="text-xs sm:text-sm opacity-70">{t.profile.guestDesc}</p>
           <Link
             href="/auth"
-            className="inline-flex rounded-full bg-[#0e1e2e] px-6 py-3 text-sm font-bold text-white shadow-lg"
+            className="inline-flex rounded-full bg-[#0b1622] px-6 py-3 text-sm font-bold text-white shadow-md hover:opacity-90 transition"
           >
             {t.profile.goLogin}
           </Link>
@@ -95,23 +98,18 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl px-3 py-5 sm:px-6 space-y-6">
+    <div className="mx-auto max-w-5xl px-3 py-6 sm:px-6 space-y-6">
       {/* Header Card */}
-      <div className="hava-card rounded-[28px] p-5 sm:p-7 space-y-5">
+      <div className="hava-card rounded-3xl p-5 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="rounded-full bg-gradient-to-tr from-sky-500 via-cyan-400 to-amber-400 p-[3px] shrink-0">
-              {currentUser.avatarUrl.startsWith("http") ? (
-                <img
-                  src={currentUser.avatarUrl}
-                  alt={currentUser.fullName}
-                  className="h-16 w-16 sm:h-20 sm:w-20 rounded-full border-2 border-[var(--hava-surface)] object-cover"
-                />
-              ) : (
-                <div className="flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full border-2 border-[var(--hava-surface)] bg-[#0e1e2e] text-xl sm:text-2xl font-extrabold text-white">
-                  {currentUser.avatarUrl}
-                </div>
-              )}
+            <div className="rounded-full border-2 border-[var(--hava-ice)] p-0.5 shrink-0">
+              <UserAvatar
+                avatar={currentUser.avatarUrl}
+                name={currentUser.fullName}
+                sizeClass="h-16 w-16 sm:h-20 sm:w-20"
+                textClass="text-xl sm:text-2xl"
+              />
             </div>
 
             <div className="space-y-1">
@@ -123,14 +121,14 @@ export default function ProfilePage() {
                   className={cn(
                     "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border",
                     isOrganizer
-                      ? "bg-[#b8862d]/15 text-[#b8862d] dark:text-[#dfb15b] border-[#b8862d]/35"
+                      ? "bg-[#1f5c47] text-white border-[#1f5c47]"
                       : "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] border-[var(--hava-ice)]/30"
                   )}
                 >
-                  {isOrganizer ? "🧭 Tourchi" : "✈️ Sayohatchi"}
+                  {isOrganizer ? "Biznes • Tourchi" : "Sayohatchi"}
                 </span>
                 {role === "admin" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-300 border border-amber-400/40">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#8c6d3b]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#8c6d3b] border border-[#8c6d3b]/35">
                     <ShieldCheck className="h-3 w-3" />
                     Admin
                   </span>
@@ -139,19 +137,39 @@ export default function ProfilePage() {
               <div className="flex flex-wrap items-center gap-2 text-xs opacity-75">
                 <span>@{currentUser.username}</span>
                 <span>•</span>
-                <span className="inline-flex items-center gap-1 font-semibold text-sky-600 dark:text-sky-400">
+                <span className="inline-flex items-center gap-1 font-semibold text-[var(--hava-ice)]">
                   <MapPin className="h-3 w-3" />
                   {currentUser.homeCity}
                 </span>
               </div>
-              <p className="text-xs opacity-80 max-w-md">{pick(currentUser.bio)}</p>
+              <p className="text-xs opacity-80 max-w-md">
+                {pick(currentUser.bio)}
+              </p>
             </div>
           </div>
 
           <div className="flex flex-wrap gap-2">
+            {isOrganizer && (
+              <>
+                <Link
+                  href="/dashboard"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1f5c47] px-4 py-2 text-xs font-bold text-white hover:bg-[#2b755b] transition"
+                >
+                  <Briefcase className="h-3.5 w-3.5" />
+                  {t.nav.dashboard}
+                </Link>
+                <Link
+                  href={`/business/${encodeURIComponent(currentUser.username)}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hava-border)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--hava-bg)] transition"
+                >
+                  <Building2 className="h-3.5 w-3.5 text-[var(--hava-ice)]" />
+                  Biznes profil
+                </Link>
+              </>
+            )}
             <Link
               href="/create"
-              className="inline-flex items-center gap-1 rounded-full bg-[#0e1e2e] px-4 py-2 text-xs font-bold text-white"
+              className="inline-flex items-center gap-1 rounded-full bg-[#0b1622] px-4 py-2 text-xs font-bold text-white"
             >
               <Plus className="h-3.5 w-3.5" />
               {t.nav.create}
@@ -159,7 +177,7 @@ export default function ProfilePage() {
             {role === "admin" && (
               <Link
                 href="/admin"
-                className="rounded-full border border-amber-400/50 bg-amber-400/15 px-4 py-2 text-xs font-bold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1"
+                className="rounded-full border border-[#8c6d3b]/45 bg-[#8c6d3b]/15 px-4 py-2 text-xs font-bold text-[#8c6d3b] inline-flex items-center gap-1"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {t.nav.admin}
@@ -177,14 +195,14 @@ export default function ProfilePage() {
         </div>
 
         {currentUser.travelNote && (
-          <div className="rounded-2xl bg-[#e0f2fe] text-slate-900 dark:bg-sky-500/15 dark:text-sky-100 px-4 py-3 text-xs leading-relaxed">
-            ✈️ {currentUser.travelNote}
+          <div className="rounded-2xl bg-[var(--hava-ice-soft)] text-[var(--hava-text)] border border-[var(--hava-ice)]/20 px-4 py-3 text-xs leading-relaxed">
+            {currentUser.travelNote}
           </div>
         )}
 
         <div className="grid grid-cols-4 gap-2 border-t border-[var(--hava-border)] pt-4 text-center">
           <div>
-            <div className="font-num text-lg sm:text-xl font-extrabold text-emerald-600 dark:text-emerald-400">
+            <div className="font-num text-lg sm:text-xl font-extrabold text-[var(--hava-ice)]">
               {visitedDests.length}/{destinations.length}
             </div>
             <div className="text-[11px] opacity-65">
@@ -225,7 +243,7 @@ export default function ProfilePage() {
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition border",
                 active
-                  ? "bg-[#0e1e2e] text-white border-[#0e1e2e]"
+                  ? "bg-[#0b1622] text-white border-[#0b1622]"
                   : "hava-card opacity-75 hover:opacity-100"
               )}
             >
@@ -236,24 +254,34 @@ export default function ProfilePage() {
         })}
       </div>
 
-      {/* TAB: ORGANIZER TOURS (Tourchi rejimi) */}
+      {/* TAB: ORGANIZER TOURS */}
       {tab === "tours" && (
-        <div className="hava-card rounded-[26px] p-5 space-y-4">
+        <div className="hava-card rounded-3xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base sm:text-lg font-bold">
               Tashkilotchi turlari ({userTours.length})
             </h2>
-            <Link
-              href="/tours"
-              className="inline-flex items-center gap-1 rounded-full bg-[#0c1b2a] px-4 py-2 text-xs font-bold text-white"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Tur e’loni berish
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--hava-border)] px-4 py-2 text-xs font-bold hover:bg-[var(--hava-bg)]"
+              >
+                <Briefcase className="h-3.5 w-3.5 text-[var(--hava-ice)]" />
+                Boshqaruv paneli
+              </Link>
+              <Link
+                href="/tours"
+                className="inline-flex items-center gap-1 rounded-full bg-[#0b1622] px-4 py-2 text-xs font-bold text-white"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Tur e’loni berish
+              </Link>
+            </div>
           </div>
           {userTours.length === 0 ? (
             <p className="text-xs opacity-70">
-              Hali turlar e’lon qilinmagan. Sayohatlar bo‘limidan yangi tur joylang!
+              Hali turlar e’lon qilinmagan. Sayohatlar bo‘limidan yangi tur
+              joylang!
             </p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
@@ -273,7 +301,8 @@ export default function ProfilePage() {
                       {pick(tr.title)}
                     </div>
                     <div className="font-num text-[11px] font-semibold text-[var(--hava-ice)]">
-                      {tr.priceUzs.toLocaleString("ru-RU")} so‘m • {tr.seatsLeft} joy
+                      {tr.priceUzs.toLocaleString("ru-RU")} so‘m • {tr.seatsLeft}{" "}
+                      joy
                     </div>
                   </div>
                 </Link>
@@ -285,12 +314,12 @@ export default function ProfilePage() {
 
       {/* TAB 1: VISITED */}
       {tab === "visited" && (
-        <div className="hava-card rounded-[26px] p-5 space-y-4">
+        <div className="hava-card rounded-3xl p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base sm:text-lg font-bold">
               {t.profile.visitedTitle}
             </h2>
-            <span className="font-num rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+            <span className="font-num rounded-full bg-[var(--hava-ice-soft)] px-3 py-1 text-xs font-bold text-[var(--hava-ice)]">
               {visitedDests.length} / {destinations.length}
             </span>
           </div>
@@ -304,7 +333,7 @@ export default function ProfilePage() {
                   className={cn(
                     "flex items-center justify-between gap-3 rounded-2xl p-3 border transition",
                     visited
-                      ? "bg-emerald-500/10 border-emerald-500/35"
+                      ? "bg-[var(--hava-ice-soft)]/70 border-[var(--hava-ice)]/35"
                       : "bg-[var(--hava-bg)] border-[var(--hava-border)]"
                   )}
                 >
@@ -333,8 +362,8 @@ export default function ProfilePage() {
                     className={cn(
                       "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition",
                       visited
-                        ? "bg-emerald-500 text-white"
-                        : "border border-[var(--hava-border)] hover:bg-sky-500/10"
+                        ? "bg-[#1f5c47] text-white"
+                        : "border border-[var(--hava-border)] hover:bg-[var(--hava-surface)]"
                     )}
                   >
                     {visited ? (
@@ -385,9 +414,9 @@ export default function ProfilePage() {
                 alt=""
                 className="h-full w-full object-cover"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#071019]/85 to-transparent" />
               <div className="absolute bottom-2.5 inset-x-2.5 text-white text-xs font-bold">
-                🎬 {pick(r.destinationName)}
+                {pick(r.destinationName)}
               </div>
             </Link>
           ))}
@@ -466,11 +495,11 @@ function ProfileSettingsForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="hava-card max-w-xl rounded-[26px] p-6 space-y-4"
+      className="hava-card max-w-xl rounded-3xl p-6 space-y-4"
     >
       <h3 className="text-lg font-bold">{t.profile.editProfile}</h3>
 
-      {/* Account Type Selector: Sayohatchi vs Tourchi */}
+      {/* Account Type Selector */}
       <div className="space-y-1.5 text-xs">
         <span className="opacity-70">Profil yo‘nalishi</span>
         <div className="grid grid-cols-2 gap-2">
@@ -478,30 +507,30 @@ function ProfileSettingsForm({
             type="button"
             onClick={() => setEditType("traveler")}
             className={cn(
-              "rounded-2xl border px-3 py-2.5 font-bold transition text-left",
+              "rounded-2xl border px-3.5 py-2.5 font-bold transition text-left",
               editType === "traveler"
-                ? "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                ? "bg-[#0b1622] text-white border-[#0b1622]"
                 : "border-[var(--hava-border)] opacity-75 hover:opacity-100"
             )}
           >
-            <div>✈️ Sayohatchi</div>
+            <div>Sayohatchi</div>
             <div className="text-[10px] font-normal opacity-75">
-              Manzillar, foto va Reels
+              Manzillar, foto va videolar
             </div>
           </button>
           <button
             type="button"
             onClick={() => setEditType("organizer")}
             className={cn(
-              "rounded-2xl border px-3 py-2.5 font-bold transition text-left",
+              "rounded-2xl border px-3.5 py-2.5 font-bold transition text-left",
               editType === "organizer"
-                ? "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                ? "bg-[#1f5c47] text-white border-[#1f5c47]"
                 : "border-[var(--hava-border)] opacity-75 hover:opacity-100"
             )}
           >
-            <div>🧭 Tourchi</div>
+            <div>Biznes • Tourchi</div>
             <div className="text-[10px] font-normal opacity-75">
-              Turlar va sayohat e’lonlari
+              Turlar, biznes profil va kabinet
             </div>
           </button>
         </div>
@@ -551,9 +580,9 @@ function ProfileSettingsForm({
 
       <button
         type="submit"
-        className="rounded-full bg-[#0e1e2e] px-6 py-2.5 text-xs font-bold text-white"
+        className="rounded-full bg-[#0b1622] px-6 py-2.5 text-xs font-bold text-white hover:opacity-90 transition"
       >
-        {savedMsg ? "✓" : t.profile.saveChanges}
+        {savedMsg ? "Saqlandi ✓" : t.profile.saveChanges}
       </button>
     </form>
   );

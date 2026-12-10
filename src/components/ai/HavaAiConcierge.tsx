@@ -5,11 +5,11 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUpRight,
+  Compass,
   Loader2,
   MapPin,
   Play,
   Send,
-  Snowflake,
   Sparkles,
   X,
 } from "lucide-react";
@@ -83,22 +83,31 @@ export function HavaAiConcierge() {
 
   return (
     <>
-      {/* Minimalist Quiet-Luxury AI Trigger Card */}
+      {/* Editorial AI Trigger Bar */}
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="hava-card w-full rounded-[22px] px-4 py-3.5 sm:px-6 flex items-center justify-between gap-4 text-left group hover:border-sky-400/40"
+        className="hava-card w-full rounded-2xl px-4 py-3.5 sm:px-5 flex items-center justify-between gap-4 text-left group hover:border-[var(--hava-ice)]/45"
       >
         <div className="flex items-center gap-3.5 min-w-0">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0c1b2a] text-[#7ec4e8]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0b1622] text-[#6fb399]">
             <Sparkles className="h-4 w-4" />
           </span>
-          <div className="text-sm sm:text-base font-semibold truncate">
-            {locale === "uz"
-              ? "SAYR AI — Bugun qayerga borsam?"
-              : locale === "ru"
-              ? "SAYR AI — Куда поехать сегодня?"
-              : "SAYR AI — Where should I go today?"}
+          <div className="min-w-0">
+            <div className="text-sm sm:text-base font-semibold truncate">
+              {locale === "uz"
+                ? "SAYR AI — Bugun qayerga borsam?"
+                : locale === "ru"
+                ? "SAYR AI — Куда поехать сегодня?"
+                : "SAYR AI — Where should I go today?"}
+            </div>
+            <div className="text-[11px] opacity-60 truncate">
+              {locale === "uz"
+                ? "Manzillar, videolar va mos turlar bo‘yicha aqlli tavsiya"
+                : locale === "ru"
+                ? "Подбор маршрутов, видео и туров по вашему запросу"
+                : "Curated places, videos, and tours matched to your mood"}
+            </div>
           </div>
         </div>
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] group-hover:scale-105 transition">
@@ -106,7 +115,7 @@ export function HavaAiConcierge() {
         </span>
       </button>
 
-      {/* Quiet Luxury AI Concierge Modal */}
+      {/* Editorial AI Modal */}
       <AnimatePresence>
         {open && (
           <motion.div
@@ -114,21 +123,20 @@ export function HavaAiConcierge() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 p-0 sm:p-4 backdrop-blur-sm"
           >
             <motion.div
               role="dialog"
               aria-modal="true"
               onClick={(e) => e.stopPropagation()}
-              initial={{ y: 50, opacity: 0 }}
+              initial={{ y: 30, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 50, opacity: 0 }}
-              className="hava-card w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] p-5 sm:p-6 space-y-5"
+              exit={{ y: 30, opacity: 0 }}
+              className="hava-card w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 space-y-5"
             >
-              {/* Header */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0e1e2e] text-sky-400">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0b1622] text-[#6fb399]">
                     <Sparkles className="h-4 w-4" />
                   </span>
                   <div>
@@ -145,27 +153,25 @@ export function HavaAiConcierge() {
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="rounded-full p-2 hover:bg-sky-500/10"
+                  className="rounded-full p-2 hover:bg-[var(--hava-bg)]"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              {/* Quick Prompts */}
               <div className="flex flex-wrap gap-2">
                 {quickPrompts.map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => askAi(p)}
-                    className="rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-1.5 text-xs font-medium hover:border-sky-400 transition"
+                    className="rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-1.5 text-xs font-medium hover:border-[var(--hava-ice)] transition"
                   >
                     {p}
                   </button>
                 ))}
               </div>
 
-              {/* Input Form */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -184,12 +190,12 @@ export function HavaAiConcierge() {
                       ? "Спросите например: Куда поехать завтра на снег?"
                       : "Ask anything (e.g. Best snowy place tomorrow?)"
                   }
-                  className="flex-1 rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-2.5 text-xs sm:text-sm outline-none focus:border-sky-500"
+                  className="flex-1 rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-2.5 text-xs sm:text-sm outline-none focus:border-[var(--hava-ice)]"
                 />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0e1e2e] text-white"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0b1622] text-white"
                 >
                   {loading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -199,14 +205,12 @@ export function HavaAiConcierge() {
                 </button>
               </form>
 
-              {/* AI Result */}
               {result && (
                 <div className="space-y-5 border-t border-[var(--hava-border)] pt-4">
                   <p className="text-xs sm:text-sm leading-relaxed opacity-90">
                     {result.reply}
                   </p>
 
-                  {/* Recommended Places + Live Photos */}
                   {matchedDests.length > 0 && (
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       {matchedDests.map((d) => (
@@ -221,13 +225,12 @@ export function HavaAiConcierge() {
                             alt={pick(d.name)}
                             className="h-full w-full object-cover group-hover:scale-105 transition"
                           />
-                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent" />
-                          <span className="font-num absolute top-2 right-2 rounded-full bg-slate-950/75 px-2 py-0.5 text-[10px] font-bold text-white">
-                            <Snowflake className="inline h-2.5 w-2.5 mr-0.5 text-sky-300" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-[#071019]/90 via-transparent to-transparent" />
+                          <span className="font-num absolute top-2 right-2 rounded-full bg-[#0b1622]/85 px-2 py-0.5 text-[10px] font-bold text-white">
                             {d.winterTempC}°C
                           </span>
                           <div className="absolute bottom-2.5 inset-x-2.5 text-white">
-                            <div className="text-[10px] text-sky-300 flex items-center gap-0.5">
+                            <div className="text-[10px] text-[#8ec9b2] flex items-center gap-0.5">
                               <MapPin className="h-2.5 w-2.5" />
                               {pick(d.region)}
                             </div>
@@ -240,11 +243,10 @@ export function HavaAiConcierge() {
                     </div>
                   )}
 
-                  {/* Related Reels Videos */}
                   {matchedReels.length > 0 && (
                     <div className="space-y-2">
                       <div className="text-xs font-bold uppercase tracking-wider opacity-65">
-                        Reels
+                        Videolar
                       </div>
                       <div className="flex gap-2.5 overflow-x-auto pb-1">
                         {matchedReels.map((r) => (
@@ -252,14 +254,14 @@ export function HavaAiConcierge() {
                             key={r.id}
                             href={`/reels?start=${r.id}`}
                             onClick={() => setOpen(false)}
-                            className="relative aspect-[9/16] w-24 shrink-0 overflow-hidden rounded-2xl"
+                            className="relative aspect-[9/16] w-24 shrink-0 overflow-hidden rounded-2xl border border-[var(--hava-border)]"
                           >
                             <img
                               src={r.thumbnailUrl}
                               alt=""
                               className="h-full w-full object-cover"
                             />
-                            <div className="absolute inset-0 bg-slate-950/35 flex items-center justify-center">
+                            <div className="absolute inset-0 bg-[#071019]/35 flex items-center justify-center">
                               <Play className="h-5 w-5 text-white fill-white" />
                             </div>
                           </Link>
@@ -268,10 +270,10 @@ export function HavaAiConcierge() {
                     </div>
                   )}
 
-                  {/* Matching Tours Taking You There */}
                   {matchedTours.length > 0 && (
                     <div className="space-y-2">
-                      <div className="text-xs font-bold uppercase tracking-wider text-amber-500">
+                      <div className="text-xs font-bold uppercase tracking-wider text-[var(--hava-ice)] flex items-center gap-1.5">
+                        <Compass className="h-3.5 w-3.5" />
                         {locale === "uz"
                           ? "Shu yerga olib boradigan turlar"
                           : locale === "ru"
@@ -282,14 +284,16 @@ export function HavaAiConcierge() {
                         {matchedTours.map((tour) => (
                           <Link
                             key={tour.id}
-                            href="/tours"
+                            href={`/tours?place=${encodeURIComponent(
+                              tour.destinationSlug
+                            )}`}
                             onClick={() => setOpen(false)}
-                            className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-3 hover:border-amber-400 transition"
+                            className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-3 hover:border-[var(--hava-ice)] transition"
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 {tour.isPromoted && (
-                                  <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-extrabold text-slate-950">
+                                  <span className="rounded-full bg-[#1f5c47] px-2 py-0.5 text-[9px] font-bold text-white">
                                     TOP
                                   </span>
                                 )}
@@ -301,7 +305,7 @@ export function HavaAiConcierge() {
                                 {tour.departureDate} • {tour.seatsLeft} joy qoldi
                               </div>
                             </div>
-                            <span className="font-num shrink-0 rounded-full bg-[#0e1e2e] px-3 py-1.5 text-xs font-bold text-white">
+                            <span className="font-num shrink-0 rounded-full bg-[#0b1622] px-3 py-1.5 text-xs font-bold text-white">
                               {tour.priceUzs.toLocaleString("ru-RU")} so‘m
                             </span>
                           </Link>

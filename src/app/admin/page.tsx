@@ -40,8 +40,8 @@ export default function AdminDashboardPage() {
   if (role !== "admin") {
     return (
       <div className="mx-auto max-w-lg px-4 py-16">
-        <div className="frost-glass rounded-3xl p-8 text-center space-y-4 border-rose-400/25">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-500/15 text-rose-400">
+        <div className="hava-card rounded-3xl p-8 text-center space-y-4">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-rose-500/15 text-rose-500">
             <Lock className="h-7 w-7" />
           </div>
           <h1 className="font-display text-2xl font-bold">
@@ -50,7 +50,7 @@ export default function AdminDashboardPage() {
           <p className="text-sm opacity-75">{t.admin.deniedDesc}</p>
           <Link
             href="/"
-            className="inline-flex rounded-full bg-[#0e1e2e] px-6 py-2.5 text-xs font-bold text-white"
+            className="inline-flex rounded-full bg-[#0b1622] px-6 py-2.5 text-xs font-bold text-white"
           >
             {t.nav.home}
           </Link>
@@ -86,7 +86,10 @@ export default function AdminDashboardPage() {
         ru: "Не забудьте тёплую одежду и камеру зимой.",
         en: "Pack warm layers and a camera for clear winter views.",
       },
-      coordinates: { lat: 41.3 + Math.random() * 0.4, lng: 69.2 + Math.random() * 0.8 },
+      coordinates: {
+        lat: 41.3 + Math.random() * 0.4,
+        lng: 69.2 + Math.random() * 0.8,
+      },
       altitudeMeters,
       winterTempC,
       coverImage: "/images/zomin-winter.jpg",
@@ -102,7 +105,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-8">
       <div className="flex items-center gap-3">
-        <ShieldCheck className="h-8 w-8 text-amber-400" />
+        <ShieldCheck className="h-8 w-8 text-[var(--hava-ice)]" />
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold">
           {t.admin.title}
         </h1>
@@ -110,40 +113,39 @@ export default function AdminDashboardPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="frost-glass rounded-2xl p-4">
+        <div className="hava-card rounded-2xl p-4">
           <div className="text-xs opacity-70">{t.admin.statsDestinations}</div>
-          <div className="font-display text-2xl font-extrabold mt-1">
+          <div className="font-num text-2xl font-extrabold mt-1">
             {destinations.length}
           </div>
         </div>
-        <div className="frost-glass rounded-2xl p-4">
+        <div className="hava-card rounded-2xl p-4">
           <div className="text-xs opacity-70">{t.admin.statsReels}</div>
-          <div className="font-display text-2xl font-extrabold mt-1">
+          <div className="font-num text-2xl font-extrabold mt-1">
             {reels.length}
           </div>
         </div>
-        <div className="frost-glass rounded-2xl p-4">
+        <div className="hava-card rounded-2xl p-4">
           <div className="text-xs opacity-70">{t.admin.statsComments}</div>
-          <div className="font-display text-2xl font-extrabold mt-1">
+          <div className="font-num text-2xl font-extrabold mt-1">
             {comments.length}
           </div>
         </div>
-        <div className="frost-glass rounded-2xl p-4">
+        <div className="hava-card rounded-2xl p-4">
           <div className="text-xs opacity-70">{t.admin.statsReports}</div>
-          <div className="font-display text-2xl font-extrabold mt-1 text-amber-400">
+          <div className="font-num text-2xl font-extrabold mt-1 text-[var(--hava-ice)]">
             {pendingReports.length}
           </div>
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Add Destination */}
         <form
           onSubmit={handleAddDest}
-          className="frost-glass lg:col-span-6 rounded-3xl p-6 space-y-4"
+          className="hava-card lg:col-span-6 rounded-3xl p-6 space-y-4"
         >
           <h2 className="font-display text-lg font-bold flex items-center gap-2">
-            <Plus className="h-4 w-4 text-amber-400" />
+            <Plus className="h-4 w-4 text-[var(--hava-ice)]" />
             {t.admin.addDestination}
           </h2>
           <input
@@ -152,7 +154,7 @@ export default function AdminDashboardPage() {
             value={nameUz}
             onChange={(e) => setNameUz(e.target.value)}
             placeholder="Manzil nomi (masalan: Nanay qishlog‘i)"
-            className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-3.5 py-2.5 text-sm outline-none"
+            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
           />
           <div className="grid grid-cols-2 gap-3">
             <input
@@ -160,12 +162,12 @@ export default function AdminDashboardPage() {
               value={regionUz}
               onChange={(e) => setRegionUz(e.target.value)}
               placeholder="Viloyat"
-              className="rounded-xl border border-white/15 bg-slate-950/40 px-3.5 py-2.5 text-sm outline-none"
+              className="rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
             />
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as CategorySlug)}
-              className="rounded-xl border border-white/15 bg-slate-900/75 text-white px-3 py-2.5 text-sm outline-none"
+              className="rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2.5 text-sm outline-none"
             >
               <option value="mountain">{t.categories.mountain}</option>
               <option value="historical">{t.categories.historical}</option>
@@ -181,7 +183,7 @@ export default function AdminDashboardPage() {
                 type="number"
                 value={winterTempC}
                 onChange={(e) => setWinterTempC(Number(e.target.value))}
-                className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-sm outline-none"
               />
             </label>
             <label className="space-y-1">
@@ -190,7 +192,7 @@ export default function AdminDashboardPage() {
                 type="number"
                 value={altitudeMeters}
                 onChange={(e) => setAltitudeMeters(Number(e.target.value))}
-                className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-3 py-2 text-sm outline-none"
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-sm outline-none"
               />
             </label>
           </div>
@@ -200,27 +202,26 @@ export default function AdminDashboardPage() {
             value={descUz}
             onChange={(e) => setDescUz(e.target.value)}
             placeholder="Manzil haqida qisqacha tavsif..."
-            className="w-full rounded-xl border border-white/15 bg-slate-950/40 px-3.5 py-2.5 text-sm outline-none"
+            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
           />
           <button
             type="submit"
-            className="rounded-full bg-amber-400 px-5 py-2.5 text-xs font-bold text-slate-950"
+            className="rounded-full bg-[#1f5c47] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#2b755b] transition"
           >
             {t.admin.addDestination}
           </button>
         </form>
 
-        {/* Daily Recommendation & List */}
         <div className="lg:col-span-6 space-y-6">
-          <div className="frost-glass rounded-3xl p-6 space-y-3">
+          <div className="hava-card rounded-3xl p-6 space-y-3">
             <h2 className="font-display text-lg font-bold flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-sky-300" />
+              <Sparkles className="h-4 w-4 text-[var(--hava-ice)]" />
               {t.admin.dailyPickTitle}
             </h2>
             <select
               value={dailyPickId}
               onChange={(e) => setDailyPickId(e.target.value)}
-              className="w-full rounded-xl border border-white/15 bg-slate-900/75 text-white px-3.5 py-2.5 text-sm outline-none"
+              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
             >
               {destinations.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -230,7 +231,7 @@ export default function AdminDashboardPage() {
             </select>
           </div>
 
-          <div className="frost-glass rounded-3xl p-6 space-y-3">
+          <div className="hava-card rounded-3xl p-6 space-y-3">
             <h2 className="font-display text-lg font-bold">
               {t.admin.statsDestinations}
             </h2>
@@ -238,14 +239,14 @@ export default function AdminDashboardPage() {
               {destinations.map((d) => (
                 <div
                   key={d.id}
-                  className="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2"
+                  className="flex items-center justify-between rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2"
                 >
                   <span className="font-semibold">{pick(d.name)}</span>
                   <button
                     type="button"
                     onClick={() => deleteDestination(d.id)}
                     title={t.admin.delete}
-                    className="text-rose-400 hover:text-rose-300"
+                    className="text-rose-500 hover:opacity-80"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -257,7 +258,7 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Moderation Queue */}
-      <div className="frost-glass rounded-3xl p-6 space-y-4">
+      <div className="hava-card rounded-3xl p-6 space-y-4">
         <h2 className="font-display text-lg font-bold">
           {t.admin.moderationTitle}
         </h2>
@@ -265,12 +266,12 @@ export default function AdminDashboardPage() {
           {reports.map((rep) => (
             <div
               key={rep.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/5 p-4 text-xs"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-4 text-xs"
             >
               <div className="space-y-1">
                 <div className="font-bold">
                   [{rep.targetType}] {rep.reason} •{" "}
-                  <span className="text-amber-300">{rep.status}</span>
+                  <span className="text-[var(--hava-ice)]">{rep.status}</span>
                 </div>
                 <p className="opacity-75">{rep.targetPreview}</p>
               </div>
@@ -279,7 +280,7 @@ export default function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={() => resolveReport(rep.id, "resolved")}
-                    className="inline-flex items-center gap-1 rounded-full bg-emerald-400 px-3 py-1.5 font-bold text-slate-950"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#1f5c47] px-3 py-1.5 font-bold text-white"
                   >
                     <Check className="h-3.5 w-3.5" />
                     {t.admin.resolve}
@@ -287,7 +288,7 @@ export default function AdminDashboardPage() {
                   <button
                     type="button"
                     onClick={() => resolveReport(rep.id, "dismissed")}
-                    className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 font-semibold"
+                    className="inline-flex items-center gap-1 rounded-full border border-[var(--hava-border)] px-3 py-1.5 font-semibold"
                   >
                     <X className="h-3.5 w-3.5" />
                     {t.admin.dismiss}

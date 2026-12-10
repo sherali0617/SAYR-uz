@@ -1,44 +1,44 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-outfit), system-ui, sans-serif;
-  --font-display: var(--font-outfit), system-ui, sans-serif;
-  --font-serif: var(--font-serif), Georgia, serif;
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-manrope), var(--font-inter), system-ui, sans-serif;
+  --font-serif: var(--font-manrope), Georgia, serif;
   --font-mono: var(--font-mono), monospace;
 }
 
 :root {
-  /* Classic Winter Alabaster & Glacial Slate (Eye-friendly day palette) */
-  --hava-bg: #f5f7f9;
+  /* Editorial Alabaster, Midnight Navy & Subtle Nature Green (Day Theme) */
+  --hava-bg: #f6f8f7;
   --hava-surface: #ffffff;
-  --hava-navy: #0c1b2a;
-  --hava-navy-deep: #07121e;
-  --hava-text: #122030;
-  --hava-muted: #5d6f82;
-  --hava-border: rgba(12, 27, 42, 0.075);
-  --hava-glass: rgba(255, 255, 255, 0.86);
-  --hava-glass-border: rgba(12, 27, 42, 0.08);
-  --hava-ice: #246a8f;
-  --hava-ice-bright: #5ca4c9;
-  --hava-ice-soft: #e9f1f6;
-  --hava-gold: #b8862d;
+  --hava-navy: #0b1622;
+  --hava-navy-deep: #071019;
+  --hava-text: #0f1d2c;
+  --hava-muted: #5a6a78;
+  --hava-border: rgba(11, 22, 34, 0.085);
+  --hava-glass: rgba(255, 255, 255, 0.90);
+  --hava-glass-border: rgba(11, 22, 34, 0.09);
+  --hava-ice: #1f5c47;
+  --hava-ice-bright: #2b755b;
+  --hava-ice-soft: #eaf2ee;
+  --hava-gold: #8c6d3b;
 }
 
 html[data-theme="night"] {
-  /* Quiet Winter Pine & Midnight Slate (Low-glare eye-restful night palette) */
-  --hava-bg: #081019;
-  --hava-surface: #0f1c2b;
-  --hava-navy: #0b1624;
+  /* Midnight Navy & Calm Pine Green (Night Theme) */
+  --hava-bg: #08101a;
+  --hava-surface: #0f1c2a;
+  --hava-navy: #0b1622;
   --hava-navy-deep: #050b12;
-  --hava-text: #eaf0f6;
-  --hava-muted: #93a5b8;
-  --hava-border: rgba(186, 218, 240, 0.11);
-  --hava-glass: rgba(15, 28, 43, 0.82);
-  --hava-glass-border: rgba(186, 218, 240, 0.14);
-  --hava-ice: #6bb4da;
-  --hava-ice-bright: #95cde9;
-  --hava-ice-soft: rgba(107, 180, 218, 0.13);
-  --hava-gold: #dfb15b;
+  --hava-text: #edf2f4;
+  --hava-muted: #90a2b2;
+  --hava-border: rgba(226, 238, 232, 0.11);
+  --hava-glass: rgba(15, 28, 42, 0.88);
+  --hava-glass-border: rgba(226, 238, 232, 0.14);
+  --hava-ice: #6fb399;
+  --hava-ice-bright: #8ec9b2;
+  --hava-ice-soft: rgba(111, 179, 153, 0.13);
+  --hava-gold: #c2a061;
 }
 
 html {
@@ -48,22 +48,30 @@ html {
 body {
   background-color: var(--hava-bg);
   color: var(--hava-text);
-  font-family: var(--font-outfit), system-ui, sans-serif;
-  transition: background-color 0.35s ease, color 0.3s ease;
+  font-family: var(--font-inter), system-ui, sans-serif;
+  transition: background-color 0.25s ease, color 0.2s ease;
   overflow-x: hidden;
 }
 
-/* Crisp Editorial Surface & Glass */
+h1,
+h2,
+h3,
+h4,
+.font-display {
+  font-family: var(--font-manrope), var(--font-inter), system-ui, sans-serif;
+}
+
+/* Crisp Editorial Surface & Card */
 .hava-card {
   background-color: var(--hava-surface);
   border: 1px solid var(--hava-border);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.28s ease, border-color 0.25s ease;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s ease, border-color 0.2s ease;
 }
 
 .hava-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 36px -12px rgba(14, 30, 46, 0.14);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px -12px rgba(11, 22, 34, 0.12);
 }
 
 .frost-glass {
@@ -74,8 +82,8 @@ body {
 @media (min-width: 768px) {
   .frost-glass {
     background: var(--hava-glass);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
   }
 }
 
@@ -85,9 +93,9 @@ body {
 }
 
 .font-editorial {
-  font-family: var(--font-serif), Georgia, serif;
-  font-style: italic;
-  font-weight: 400;
+  font-family: var(--font-manrope), system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .font-num {
@@ -105,18 +113,18 @@ body {
 
 /* Leaflet Overrides */
 .leaflet-container {
-  background: #0b1626 !important;
-  font-family: var(--font-outfit), system-ui, sans-serif !important;
+  background: #0b1622 !important;
+  font-family: var(--font-inter), system-ui, sans-serif !important;
 }
 
 html[data-theme="night"] .leaflet-tile-pane {
-  filter: invert(92%) hue-rotate(190deg) brightness(0.92) contrast(0.92);
+  filter: invert(92%) hue-rotate(175deg) brightness(0.9) contrast(0.92);
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: #0e1e2e !important;
+  background: #0b1622 !important;
   color: #f8fafc !important;
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  border: 1px solid rgba(111, 179, 153, 0.28);
   border-radius: 16px !important;
 }

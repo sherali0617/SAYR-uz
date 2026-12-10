@@ -1,21 +1,20 @@
 import type { Metadata } from "next";
-import { Outfit, Instrument_Serif, JetBrains_Mono } from "next/font/google";
+import { Inter, Manrope, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { AppStateProvider } from "@/context/AppStateContext";
 import { AppShell } from "@/components/layout/AppShell";
 
-const outfit = Outfit({
-  variable: "--font-outfit",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin", "cyrillic"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const instrumentSerif = Instrument_Serif({
-  variable: "--font-serif",
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
+const manrope = Manrope({
+  variable: "--font-manrope",
+  subsets: ["latin", "cyrillic"],
+  weight: ["500", "600", "700", "800"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
@@ -25,9 +24,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SAYR — Uzbekistan Winter Travel Discovery Platform",
+  title: "SAYR — Uzbekistan Travel Discovery Platform",
   description:
-    "Discover Uzbekistan's finest snowy peaks, Tashkent landmarks, travel stories, interactive map, and community chats.",
+    "Discover Uzbekistan's finest mountain peaks, historic landmarks, travel stories, interactive map, videos, and curated group tours.",
 };
 
 export default function RootLayout({
@@ -39,9 +38,9 @@ export default function RootLayout({
     <html
       lang="uz"
       data-theme="day"
-      className={`${outfit.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${inter.variable} ${manrope.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col selection:bg-sky-500/25">
+      <body className="min-h-full flex flex-col selection:bg-[#1f5c47]/20">
         <LanguageProvider>
           <AppStateProvider>
             <AppShell>{children}</AppShell>

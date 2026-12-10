@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { rankFriendsForUser } from "@/lib/algorithm";
 import { FriendContact } from "@/types/hava";
 import { cn } from "@/lib/utils";
@@ -78,7 +79,6 @@ function ChatContent() {
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [invitedUsernames, setInvitedUsernames] = useState<string[]>([]);
 
-  // Merge optional ?to=<username> contact if author isn't already in friends directory
   const allContacts = useMemo(() => {
     if (!targetUsername) return friends;
     const exists = friends.some(
@@ -107,7 +107,6 @@ function ChatContent() {
     [chatMessages]
   );
 
-  // Instagram-style algorithmic ranking for Friends Search + Follow Requests ("Padpiska")
   const visibleFriends = useMemo(() => {
     const ranked = rankFriendsForUser(allContacts, {
       query: friendQuery,
@@ -186,7 +185,7 @@ function ChatContent() {
     <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-2.5">
+          <h1 className="text-2xl sm:text-3xl font-extrabold flex items-center gap-2.5">
             <MessageCircle className="h-6 w-6 text-[var(--hava-ice)]" />
             {t.chat.title}
           </h1>
@@ -194,22 +193,22 @@ function ChatContent() {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/12 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="inline-flex items-center gap-2 rounded-full bg-[var(--hava-ice-soft)] px-3 py-1.5 text-xs font-bold text-[var(--hava-ice)] border border-[var(--hava-ice)]/25">
+            <span className="h-2 w-2 rounded-full bg-[#4ea885] animate-pulse" />
             {onlineCount} onlayn
           </span>
           <button
             type="button"
             onClick={() => setShowInviteModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0c1b2a] px-3.5 py-1.5 text-xs font-bold text-white shadow hover:opacity-90 transition"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#0b1622] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-90 transition"
           >
-            <UserPlus className="h-3.5 w-3.5 text-[#95cde9]" />
+            <UserPlus className="h-3.5 w-3.5 text-[#8ec9b2]" />
             Do‘st chaqirish
           </button>
         </div>
       </div>
 
-      <div className="hava-card grid w-full overflow-hidden rounded-[26px] md:grid-cols-12 min-h-[68vh]">
+      <div className="hava-card grid w-full overflow-hidden rounded-3xl md:grid-cols-12 min-h-[68vh]">
         {/* Left Friends Search & Groups Sidebar */}
         <div
           className={cn(
@@ -217,7 +216,6 @@ function ChatContent() {
             mobileShowChat ? "hidden md:block" : "block"
           )}
         >
-          {/* Switcher: Do'stlar vs Guruhlar */}
           <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--hava-bg)] p-1 text-xs font-bold">
             <button
               type="button"
@@ -225,11 +223,11 @@ function ChatContent() {
               className={cn(
                 "rounded-xl py-2 transition flex items-center justify-center gap-1.5",
                 chatScope === "friends"
-                  ? "bg-[#0c1b2a] text-white shadow-sm"
+                  ? "bg-[#0b1622] text-white shadow-sm"
                   : "opacity-70 hover:opacity-100"
               )}
             >
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <span className="h-2 w-2 rounded-full bg-[#4ea885]" />
               Do‘stlar ({onlineCount})
             </button>
             <button
@@ -238,7 +236,7 @@ function ChatContent() {
               className={cn(
                 "rounded-xl py-2 transition flex items-center justify-center gap-1.5",
                 chatScope === "groups"
-                  ? "bg-[#0c1b2a] text-white shadow-sm"
+                  ? "bg-[#0b1622] text-white shadow-sm"
                   : "opacity-70 hover:opacity-100"
               )}
             >
@@ -249,7 +247,6 @@ function ChatContent() {
 
           {chatScope === "friends" ? (
             <div className="space-y-2.5">
-              {/* Algorithmic Search Input */}
               <div className="relative">
                 <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
                 <input
@@ -261,14 +258,13 @@ function ChatContent() {
                 />
               </div>
 
-              {/* Filter Chips */}
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-[11px] font-semibold">
                 {(
                   [
                     { id: "all", label: "Barchasi" },
                     { id: "online", label: "Onlayn" },
                     { id: "following", label: "Obunalar" },
-                    { id: "organizer", label: "Tourchilar" },
+                    { id: "organizer", label: "Biznes" },
                   ] as const
                 ).map((chip) => (
                   <button
@@ -278,7 +274,7 @@ function ChatContent() {
                     className={cn(
                       "shrink-0 rounded-full px-2.5 py-1 border transition",
                       friendFilter === chip.id
-                        ? "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                        ? "bg-[#0b1622] text-white border-[#0b1622]"
                         : "border-[var(--hava-border)] opacity-70 hover:opacity-100"
                     )}
                   >
@@ -287,11 +283,12 @@ function ChatContent() {
                 ))}
               </div>
 
-              {/* Incoming Follow Requests (Instagram Qabul qilish / Rad etish) */}
               {incomingFollowRequests.length > 0 && (
                 <div className="rounded-2xl border border-[var(--hava-ice)]/30 bg-[var(--hava-ice-soft)]/50 p-2.5 space-y-2">
                   <div className="text-[11px] font-bold text-[var(--hava-ice)] flex items-center justify-between">
-                    <span>Obuna so‘rovlari ({incomingFollowRequests.length})</span>
+                    <span>
+                      Obuna so‘rovlari ({incomingFollowRequests.length})
+                    </span>
                   </div>
                   {incomingFollowRequests.map((req) => (
                     <div
@@ -310,7 +307,7 @@ function ChatContent() {
                         <button
                           type="button"
                           onClick={() => acceptFollowRequest(req.username)}
-                          className="rounded-full bg-[#246a8f] px-2.5 py-1 text-[10px] font-bold text-white"
+                          className="rounded-full bg-[#1f5c47] px-2.5 py-1 text-[10px] font-bold text-white"
                         >
                           Qabul
                         </button>
@@ -367,14 +364,16 @@ function ChatContent() {
                         )}
                       >
                         <div className="relative shrink-0">
-                          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0c1b2a] text-xs font-bold text-white">
-                            {friend.avatar}
-                          </span>
+                          <UserAvatar
+                            avatar={friend.avatar}
+                            name={friend.fullName}
+                            sizeClass="h-10 w-10"
+                          />
                           <span
                             title={friend.lastSeen}
                             className={cn(
                               "absolute bottom-0 right-0 h-3 w-3 rounded-full ring-2 ring-[var(--hava-surface)]",
-                              friend.isOnline ? "bg-emerald-500" : "bg-slate-400"
+                              friend.isOnline ? "bg-[#4ea885]" : "bg-slate-400"
                             )}
                           />
                         </div>
@@ -385,8 +384,8 @@ function ChatContent() {
                               {friend.fullName}
                             </span>
                             {friend.roleTag === "organizer" && (
-                              <span className="shrink-0 rounded-full bg-[#b8862d]/15 px-1.5 py-0.5 text-[9px] font-bold text-[#b8862d] dark:text-[#dfb15b]">
-                                Tourchi
+                              <span className="shrink-0 rounded-full bg-[var(--hava-ice-soft)] px-1.5 py-0.5 text-[9px] font-bold text-[var(--hava-ice)]">
+                                Biznes
                               </span>
                             )}
                           </div>
@@ -400,23 +399,16 @@ function ChatContent() {
                         <button
                           type="button"
                           onClick={(e) => handleFollowToggle(friend.username, e)}
-                          title={
-                            isFollowing
-                              ? "Obunadasiz"
-                              : isPending
-                              ? "So'rov yuborilgan"
-                              : "Obuna bo'lish"
-                          }
                           className={cn(
                             "shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold border transition inline-flex items-center gap-1",
                             isFollowing || isPending
                               ? "border-[var(--hava-border)] bg-[var(--hava-bg)] opacity-85"
-                              : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                              : "bg-[#0b1622] text-white border-[#0b1622]"
                           )}
                         >
                           {isFollowing ? (
                             <>
-                              <UserCheck className="h-3 w-3 text-emerald-500" />
+                              <UserCheck className="h-3 w-3 text-[#4ea885]" />
                               Obuna
                             </>
                           ) : isPending ? (
@@ -501,25 +493,36 @@ function ChatContent() {
               {chatScope === "friends" && activeFriend ? (
                 <>
                   <div className="relative shrink-0">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0c1b2a] text-xs font-bold text-white">
-                      {activeFriend.avatar}
-                    </span>
+                    <UserAvatar
+                      avatar={activeFriend.avatar}
+                      name={activeFriend.fullName}
+                      sizeClass="h-10 w-10"
+                    />
                     <span
                       className={cn(
                         "absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-[var(--hava-surface)]",
-                        activeFriend.isOnline
-                          ? "bg-emerald-500"
-                          : "bg-slate-400"
+                        activeFriend.isOnline ? "bg-[#4ea885]" : "bg-slate-400"
                       )}
                     />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold truncate">
-                        {activeFriend.fullName}
-                      </span>
+                      {activeFriend.roleTag === "organizer" ? (
+                        <Link
+                          href={`/business/${encodeURIComponent(
+                            activeFriend.username
+                          )}`}
+                          className="text-sm font-bold truncate hover:underline"
+                        >
+                          {activeFriend.fullName}
+                        </Link>
+                      ) : (
+                        <span className="text-sm font-bold truncate">
+                          {activeFriend.fullName}
+                        </span>
+                      )}
                       {activeFriend.roleTag === "organizer" && (
-                        <Compass className="h-3.5 w-3.5 shrink-0 text-[#b8862d]" />
+                        <Compass className="h-3.5 w-3.5 shrink-0 text-[var(--hava-ice)]" />
                       )}
                     </div>
                     <div className="text-[11px] flex items-center gap-1.5">
@@ -527,14 +530,16 @@ function ChatContent() {
                         className={cn(
                           "font-semibold",
                           activeFriend.isOnline
-                            ? "text-emerald-600 dark:text-emerald-400"
+                            ? "text-[var(--hava-ice)]"
                             : "opacity-60"
                         )}
                       >
                         {activeFriend.lastSeen}
                       </span>
                       <span className="opacity-45">•</span>
-                      <span className="opacity-65">@{activeFriend.username}</span>
+                      <span className="opacity-65">
+                        @{activeFriend.username}
+                      </span>
                     </div>
                   </div>
                 </>
@@ -563,12 +568,12 @@ function ChatContent() {
                     followingUsernames.includes(activeFriend.username) ||
                       pendingFollowingUsernames.includes(activeFriend.username)
                       ? "border-[var(--hava-border)] bg-[var(--hava-bg)]"
-                      : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                      : "bg-[#0b1622] text-white border-[#0b1622]"
                   )}
                 >
                   {followingUsernames.includes(activeFriend.username) ? (
                     <>
-                      <UserCheck className="h-3.5 w-3.5 text-emerald-500" />
+                      <UserCheck className="h-3.5 w-3.5 text-[#4ea885]" />
                       Obunadasiz
                     </>
                   ) : pendingFollowingUsernames.includes(
@@ -584,7 +589,6 @@ function ChatContent() {
                 </button>
               )}
 
-              {/* Voice & Video Preview Icons */}
               <div
                 title="Ovozli va video qo‘ng‘iroq keyingi bosqichda qo‘shiladi"
                 className="hidden sm:flex items-center gap-1"
@@ -609,14 +613,13 @@ function ChatContent() {
             </div>
           </div>
 
-          {/* Telegram-Style Pinned Travel Announcement in Group Chats */}
           {chatScope === "groups" && activeRoom && (
             <Link
               href="/tours"
               className="flex items-center justify-between gap-2 border-b border-[var(--hava-border)] bg-[var(--hava-ice-soft)]/50 px-4 py-2 text-[11px] hover:opacity-90 transition"
             >
               <span className="truncate font-semibold">
-                📌 <span className="text-[var(--hava-ice)]">Muhim e’lon:</span>{" "}
+                <span className="text-[var(--hava-ice)]">Muhim e’lon:</span>{" "}
                 {pick(activeRoom.subtitle)}
               </span>
               <span className="shrink-0 font-bold text-[var(--hava-ice)]">
@@ -646,16 +649,19 @@ function ChatContent() {
                     )}
                   >
                     {!isMe && (
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0c1b2a] text-[11px] font-bold text-white">
-                        {m.authorAvatar}
-                      </span>
+                      <UserAvatar
+                        avatar={m.authorAvatar}
+                        name={m.authorName}
+                        sizeClass="h-8 w-8"
+                        textClass="text-[11px]"
+                      />
                     )}
 
                     <div
                       className={cn(
                         "max-w-[80%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm space-y-1.5",
                         isMe
-                          ? "bg-[#0c1b2a] text-white"
+                          ? "bg-[#0b1622] text-white"
                           : "bg-[var(--hava-bg)] border border-[var(--hava-border)]"
                       )}
                     >
@@ -664,7 +670,9 @@ function ChatContent() {
                           @{m.authorUsername}
                         </div>
                       )}
-                      <p className="leading-relaxed whitespace-pre-line">{m.body}</p>
+                      <p className="leading-relaxed whitespace-pre-line">
+                        {m.body}
+                      </p>
                       {linkedPlace && (
                         <div className="flex flex-wrap gap-1.5">
                           <Link
@@ -672,7 +680,7 @@ function ChatContent() {
                             className={cn(
                               "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold",
                               isMe
-                                ? "bg-white/15 text-[#95cde9]"
+                                ? "bg-white/15 text-[#8ec9b2]"
                                 : "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]"
                             )}
                           >
@@ -680,12 +688,14 @@ function ChatContent() {
                             {pick(linkedPlace.name)}
                           </Link>
                           <Link
-                            href={`/tours?place=${encodeURIComponent(linkedPlace.slug)}`}
+                            href={`/tours?place=${encodeURIComponent(
+                              linkedPlace.slug
+                            )}`}
                             className={cn(
                               "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold",
                               isMe
-                                ? "bg-[#dfb15b] text-slate-950"
-                                : "bg-[#dfb15b]/20 text-[#b8862d] dark:text-[#dfb15b]"
+                                ? "bg-[#1f5c47] text-white"
+                                : "bg-[#1f5c47]/15 text-[var(--hava-ice)]"
                             )}
                           >
                             <Compass className="h-3 w-3" />
@@ -725,7 +735,7 @@ function ChatContent() {
                 <span className="opacity-80">{t.chat.loginToChat}</span>
                 <Link
                   href="/auth"
-                  className="rounded-full bg-[#0c1b2a] px-4 py-1.5 font-bold text-white"
+                  className="rounded-full bg-[#0b1622] px-4 py-1.5 font-bold text-white"
                 >
                   {t.nav.login}
                 </Link>
@@ -756,7 +766,7 @@ function ChatContent() {
                     onChange={(e) => setAttachedSlug(e.target.value)}
                     className="max-w-[170px] rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-1.5 text-[11px] outline-none"
                   >
-                    <option value="">📍 {t.chat.noPlace}</option>
+                    <option value="">{t.chat.noPlace}</option>
                     {destinations.map((d) => (
                       <option key={d.id} value={d.slug}>
                         {pick(d.name)}
@@ -772,13 +782,17 @@ function ChatContent() {
                       setAttachedSlug(tr.destinationSlug);
                       setMessage((prev) =>
                         prev.trim()
-                          ? `${prev} — ${pick(tr.title)} (${tr.priceUzs.toLocaleString("ru-RU")} so‘m)`
-                          : `${pick(tr.title)} (${tr.priceUzs.toLocaleString("ru-RU")} so‘m)ga boramizmi?`
+                          ? `${prev} — ${pick(
+                              tr.title
+                            )} (${tr.priceUzs.toLocaleString("ru-RU")} so‘m)`
+                          : `${pick(tr.title)} (${tr.priceUzs.toLocaleString(
+                              "ru-RU"
+                            )} so‘m)ga boramizmi?`
                       );
                     }}
                     className="max-w-[175px] rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-1.5 text-[11px] outline-none"
                   >
-                    <option value="">🧭 Tur biriktirish</option>
+                    <option value="">Tur biriktirish</option>
                     {tours.slice(0, 5).map((tr) => (
                       <option key={tr.id} value={tr.id}>
                         {pick(tr.title)} ({Math.round(tr.priceUzs / 1000)}K)
@@ -797,7 +811,7 @@ function ChatContent() {
                   />
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0c1b2a] px-5 py-2.5 text-xs font-bold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0b1622] px-5 py-2.5 text-xs font-bold text-white"
                   >
                     <Send className="h-4 w-4" />
                     <span className="hidden sm:inline">{t.chat.send}</span>
@@ -809,15 +823,15 @@ function ChatContent() {
         </div>
       </div>
 
-      {/* INVITE FRIENDS TO CHAT MODAL */}
+      {/* INVITE MODAL */}
       {showInviteModal && (
         <div
           onClick={() => setShowInviteModal(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="hava-card w-full max-w-md rounded-[28px] p-6 space-y-5 shadow-2xl"
+            className="hava-card w-full max-w-md rounded-3xl p-6 space-y-5 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold flex items-center gap-2">
@@ -833,7 +847,6 @@ function ChatContent() {
               </button>
             </div>
 
-            {/* External Share Link (Telegram / SMS / Native Share) */}
             <div className="rounded-2xl bg-[var(--hava-bg)] p-3.5 space-y-3 border border-[var(--hava-border)]">
               <div className="text-xs font-semibold opacity-75">
                 Taklif havolasini yuboring:
@@ -855,11 +868,11 @@ function ChatContent() {
                       // ignore
                     }
                   }}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0c1b2a] py-2.5 text-xs font-bold text-white"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0b1622] py-2.5 text-xs font-bold text-white"
                 >
                   {copiedInvite ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      <Check className="h-3.5 w-3.5 text-[#6fb399]" />
                       Nusxalandi!
                     </>
                   ) : (
@@ -881,12 +894,12 @@ function ChatContent() {
                       try {
                         await navigator.share({
                           title: "SAYR — Sayohat Suhbatiga Chaqiruv",
-                          text: "Keling, SAYR da qishki sayohatlar va manzillar haqida suhbatlashamiz!",
+                          text: "Keling, SAYR da sayohatlar va manzillar haqida suhbatlashamiz!",
                           url: inviteUrl,
                         });
                         return;
                       } catch {
-                        // fallback to Telegram
+                        // fallback
                       }
                     }
                     window.open(
@@ -907,7 +920,6 @@ function ChatContent() {
               </div>
             </div>
 
-            {/* Direct In-App Friend Invite */}
             <div className="space-y-2">
               <div className="text-xs font-semibold opacity-75">
                 Yoki SAYR do‘stingizga to‘g‘ridan-to‘g‘ri taklif yuboring:
@@ -921,9 +933,12 @@ function ChatContent() {
                       className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--hava-bg)] px-3 py-2"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0c1b2a] text-[10px] font-bold text-white">
-                          {f.avatar}
-                        </span>
+                        <UserAvatar
+                          avatar={f.avatar}
+                          name={f.fullName}
+                          sizeClass="h-8 w-8"
+                          textClass="text-[10px]"
+                        />
                         <div className="min-w-0">
                           <div className="text-xs font-bold truncate">
                             {f.fullName}
@@ -947,14 +962,17 @@ function ChatContent() {
                               activeRoom ? pick(activeRoom.title) : undefined
                             )
                           ) {
-                            setInvitedUsernames((prev) => [...prev, f.username]);
+                            setInvitedUsernames((prev) => [
+                              ...prev,
+                              f.username,
+                            ]);
                           }
                         }}
                         className={cn(
                           "rounded-full px-3 py-1 text-[11px] font-bold transition",
                           sent
-                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
-                            : "bg-[#0c1b2a] text-white"
+                            ? "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]"
+                            : "bg-[#0b1622] text-white"
                         )}
                       >
                         {sent ? "Yuborildi ✓" : "Chaqirish"}
@@ -974,7 +992,9 @@ function ChatContent() {
 export default function ChatPage() {
   return (
     <Suspense
-      fallback={<div className="p-10 text-center text-xs opacity-65">Yuklanmoqda...</div>}
+      fallback={
+        <div className="p-10 text-center text-xs opacity-65">Yuklanmoqda...</div>
+      }
     >
       <ChatContent />
     </Suspense>

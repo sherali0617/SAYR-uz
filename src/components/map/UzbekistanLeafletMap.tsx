@@ -63,7 +63,7 @@ export default function UzbekistanLeafletMap({
 
     destinations.forEach((d) => {
       const isSelected = d.id === selectedId;
-      const pinColor = isSelected || d.isWinterPick ? "#0ea5e9" : "#f59e0b";
+      const pinColor = isSelected ? "#1f5c47" : "#0b1622";
 
       const icon = L.divIcon({
         className: "custom-hava-pin",
@@ -74,7 +74,7 @@ export default function UzbekistanLeafletMap({
             border-radius:9999px;
             background:${pinColor};
             border:3px solid #ffffff;
-            box-shadow:0 2px 12px rgba(2,132,199,0.75);
+            box-shadow:0 2px 12px rgba(11,22,34,0.45);
           "></div>
         `,
         iconSize: [22, 22],

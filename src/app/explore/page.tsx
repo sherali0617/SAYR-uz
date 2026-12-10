@@ -26,6 +26,7 @@ import {
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { HavaAiConcierge } from "@/components/ai/HavaAiConcierge";
+import { UserAvatar } from "@/components/ui/UserAvatar";
 import { REGIONS_LIST } from "@/data/mockData";
 import { rankFriendsForUser } from "@/lib/algorithm";
 import { CategorySlug, Destination } from "@/types/hava";
@@ -36,7 +37,7 @@ const UzbekistanMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="hava-card h-[520px] rounded-[26px] flex items-center justify-center text-sm opacity-65">
+      <div className="hava-card h-[520px] rounded-2xl flex items-center justify-center text-sm opacity-65">
         Xarita yuklanmoqda...
       </div>
     ),
@@ -142,17 +143,19 @@ function ExploreContent() {
     : [];
 
   return (
-    <div className="mx-auto max-w-7xl px-3 py-5 sm:px-6 space-y-6">
-      {/* Header Row (HosilBozori #savdo style) */}
+    <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6 space-y-6">
+      {/* Header Row */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#0e1e2e] px-3 py-1 text-[11px] font-bold text-white">
-            + {t.nav.explore}
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#0b1622] px-3 py-1 text-[11px] font-bold text-white">
+            {t.nav.explore}
           </span>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
             {locale === "uz" ? (
               <>
-                Bugungi <span className="font-editorial text-sky-600 dark:text-sky-400">sayohat</span> manzillari
+                O‘zbekiston{" "}
+                <span className="text-[var(--hava-ice)]">sayohat</span>{" "}
+                manzillari
               </>
             ) : (
               t.explore.title
@@ -164,7 +167,7 @@ function ExploreContent() {
         </p>
       </div>
 
-      {/* Minimalist HAVA AI Concierge */}
+      {/* SAYR AI Concierge */}
       <HavaAiConcierge />
 
       {/* Category Chips */}
@@ -179,7 +182,7 @@ function ExploreContent() {
               className={cn(
                 "shrink-0 rounded-full px-4 py-2 text-xs font-bold transition border",
                 active
-                  ? "bg-[#0e1e2e] text-white border-[#0e1e2e]"
+                  ? "bg-[#0b1622] text-white border-[#0b1622]"
                   : "hava-card opacity-80 hover:opacity-100"
               )}
             >
@@ -189,9 +192,9 @@ function ExploreContent() {
         })}
       </div>
 
-      {/* Filter White Card + Ro'yxat | Xarita Switcher (HosilBozori exact layout) */}
+      {/* Filter Bar + List/Map Switcher */}
       <div className="grid gap-4 lg:grid-cols-12 items-stretch">
-        <div className="hava-card lg:col-span-9 rounded-[24px] p-4 space-y-3">
+        <div className="hava-card lg:col-span-9 rounded-2xl p-4 space-y-3">
           <div className="grid gap-3 sm:grid-cols-12 items-end">
             <form
               onSubmit={(e) => {
@@ -210,7 +213,7 @@ function ExploreContent() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={t.explore.searchPlaceholder}
-                  className="w-full rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] py-2.5 pl-10 pr-8 text-xs sm:text-sm outline-none focus:border-sky-500"
+                  className="w-full rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] py-2.5 pl-10 pr-8 text-xs sm:text-sm outline-none focus:border-[var(--hava-ice)]"
                 />
                 {query && (
                   <button
@@ -261,15 +264,15 @@ function ExploreContent() {
           </div>
         </div>
 
-        {/* Ro'yxat / Xarita Segmented Pill Switcher */}
-        <div className="hava-card lg:col-span-3 rounded-[24px] p-1.5 grid grid-cols-2 gap-1.5">
+        {/* List / Map Switcher */}
+        <div className="hava-card lg:col-span-3 rounded-2xl p-1.5 grid grid-cols-2 gap-1.5">
           <button
             type="button"
             onClick={() => setViewMode("grid")}
             className={cn(
-              "flex items-center justify-center gap-2 rounded-[18px] py-2.5 text-xs sm:text-sm font-bold transition",
+              "flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs sm:text-sm font-bold transition",
               viewMode === "grid"
-                ? "bg-[#0e1e2e] text-white shadow"
+                ? "bg-[#0b1622] text-white shadow-sm"
                 : "opacity-70 hover:opacity-100"
             )}
           >
@@ -280,9 +283,9 @@ function ExploreContent() {
             type="button"
             onClick={() => setViewMode("map")}
             className={cn(
-              "flex items-center justify-center gap-2 rounded-[18px] py-2.5 text-xs sm:text-sm font-bold transition",
+              "flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs sm:text-sm font-bold transition",
               viewMode === "map"
-                ? "bg-[#0e1e2e] text-white shadow"
+                ? "bg-[#0b1622] text-white shadow-sm"
                 : "opacity-70 hover:opacity-100"
             )}
           >
@@ -292,7 +295,7 @@ function ExploreContent() {
         </div>
       </div>
 
-      {/* Matching Friends & Tour Organizers (Instagram unified search) */}
+      {/* Matching People & Businesses */}
       {matchingPeople.length > 0 && (
         <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
           {matchingPeople.map((person) => {
@@ -306,17 +309,29 @@ function ExploreContent() {
                 className="hava-card shrink-0 flex items-center gap-2.5 rounded-2xl px-3 py-2"
               >
                 <div className="relative shrink-0">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0c1b2a] text-[11px] font-bold text-white">
-                    {person.avatar}
-                  </span>
+                  <UserAvatar
+                    avatar={person.avatar}
+                    name={person.fullName}
+                    sizeClass="h-9 w-9"
+                    textClass="text-[11px]"
+                  />
                   {person.isOnline && (
-                    <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-[var(--hava-surface)]" />
+                    <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-[#4ea885] ring-2 ring-[var(--hava-surface)]" />
                   )}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-bold truncate max-w-[110px]">
-                    {person.fullName}
-                  </div>
+                  {person.roleTag === "organizer" ? (
+                    <Link
+                      href={`/business/${encodeURIComponent(person.username)}`}
+                      className="text-xs font-bold truncate max-w-[120px] block hover:underline"
+                    >
+                      {person.fullName}
+                    </Link>
+                  ) : (
+                    <div className="text-xs font-bold truncate max-w-[120px]">
+                      {person.fullName}
+                    </div>
+                  )}
                   <div className="text-[10px] opacity-65 truncate">
                     @{person.username}
                   </div>
@@ -334,7 +349,7 @@ function ExploreContent() {
                     "rounded-full px-2.5 py-1 text-[10px] font-bold border transition",
                     isFollowing || isPending
                       ? "border-[var(--hava-border)] opacity-75"
-                      : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                      : "bg-[#0b1622] text-white border-[#0b1622]"
                   )}
                 >
                   {isFollowing
@@ -369,7 +384,7 @@ function ExploreContent() {
               setRegion("all");
               setCategory("all");
             }}
-            className="inline-flex items-center gap-1 font-semibold text-sky-600 dark:text-sky-400"
+            className="inline-flex items-center gap-1 font-semibold text-[var(--hava-ice)]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             {t.explore.resetFilters}
@@ -377,7 +392,7 @@ function ExploreContent() {
         )}
       </div>
 
-      {/* MAIN GRID + DARK TELEMETRY SIDEBAR (HosilBozori 3+1 layout!) */}
+      {/* MAIN GRID + TELEMETRY SIDEBAR */}
       <div className="grid gap-5 lg:grid-cols-12 items-start">
         <div className="lg:col-span-9">
           {viewMode === "map" ? (
@@ -393,7 +408,7 @@ function ExploreContent() {
               />
             </div>
           ) : results.length === 0 ? (
-            <div className="hava-card rounded-[24px] p-12 text-center space-y-2">
+            <div className="hava-card rounded-2xl p-12 text-center space-y-2">
               <p className="font-bold">{t.explore.emptyTitle}</p>
               <p className="text-xs opacity-65">{t.explore.emptyDesc}</p>
             </div>
@@ -406,12 +421,11 @@ function ExploreContent() {
                 return (
                   <article
                     key={dest.id}
-                    className="hava-card rounded-[24px] p-3.5 flex flex-col justify-between gap-3.5"
+                    className="hava-card rounded-2xl p-3.5 flex flex-col justify-between gap-3.5"
                   >
-                    {/* 1. Photo Header with clean non-overlapping badges */}
                     <div
                       onClick={() => setActiveModalDest(dest)}
-                      className="relative aspect-[4/3] overflow-hidden rounded-[18px] cursor-pointer group"
+                      className="relative aspect-[4/3] overflow-hidden rounded-xl cursor-pointer group bg-slate-900"
                     >
                       <img
                         src={dest.coverImage}
@@ -420,7 +434,7 @@ function ExploreContent() {
                       />
 
                       {dest.isTashkentTop && (
-                        <span className="absolute top-2.5 left-2.5 max-w-[140px] truncate rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-slate-900 shadow">
+                        <span className="absolute top-2.5 left-2.5 max-w-[140px] truncate rounded-full bg-white/95 px-2.5 py-0.5 text-[10px] font-bold text-[#0b1622] shadow-sm">
                           {t.explore.tashkentBadge}
                         </span>
                       )}
@@ -433,7 +447,7 @@ function ExploreContent() {
                           else toggleSaveDestination(dest.id);
                         }}
                         aria-label={t.destination.save}
-                        className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-slate-900 shadow transition hover:scale-105"
+                        className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#0b1622] shadow-sm transition hover:scale-105"
                       >
                         <Heart
                           className={cn(
@@ -443,51 +457,51 @@ function ExploreContent() {
                         />
                       </button>
 
-                      <span className="font-num absolute bottom-2.5 right-2.5 rounded-full bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
-                        ❄️ {dest.winterTempC}°C
+                      <span className="font-num absolute bottom-2.5 right-2.5 rounded-full bg-[#0b1622]/85 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                        {dest.winterTempC > 0
+                          ? `+${dest.winterTempC}`
+                          : dest.winterTempC}
+                        °C
                       </span>
                     </div>
 
-                    {/* 2. Badges Row */}
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                       <span className="rounded-full border border-[var(--hava-border)] px-2.5 py-0.5 font-semibold">
                         {t.categories[dest.category]}
                       </span>
-                      <span className="rounded-full bg-sky-500/15 px-2.5 py-0.5 font-semibold text-sky-600 dark:text-sky-300">
+                      <span className="rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-0.5 font-semibold text-[var(--hava-ice)]">
                         {t.seasons[dest.bestSeason]}
                       </span>
                     </div>
 
-                    {/* 3. Title, Temp/Altitude, Region */}
                     <div className="space-y-1.5">
                       <h3
                         onClick={() => setActiveModalDest(dest)}
-                        className="text-base font-bold leading-snug cursor-pointer hover:text-sky-600 dark:hover:text-sky-400"
+                        className="text-base font-bold leading-snug cursor-pointer hover:text-[var(--hava-ice)] transition"
                       >
                         {pick(dest.name)}
                       </h3>
                       <div className="flex items-baseline gap-2">
-                        <span className="font-num text-xl font-extrabold">
+                        <span className="font-num text-lg font-extrabold">
                           {dest.altitudeMeters}m
                         </span>
-                        <span className="text-xs opacity-65 flex items-center gap-1">
-                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                        <span className="text-xs opacity-70 flex items-center gap-1">
+                          <Star className="h-3.5 w-3.5 fill-[#8c6d3b] text-[#8c6d3b]" />
                           {dest.rating.toFixed(1)}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1 text-xs opacity-70">
+                      <div className="flex items-center gap-1 text-xs opacity-65">
                         <MapPin className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{pick(dest.region)}</span>
                       </div>
                     </div>
 
-                    {/* 4. Two-Row Clean Action Buttons (HosilBozori signature) */}
                     <div className="space-y-2 border-t border-[var(--hava-border)] pt-3">
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => setActiveModalDest(dest)}
-                          className="flex-1 rounded-full bg-[#e0f2fe] dark:bg-sky-500/20 py-2 px-3 text-xs font-bold text-sky-900 dark:text-sky-200 hover:bg-sky-200 dark:hover:bg-sky-500/30 transition truncate"
+                          className="flex-1 rounded-full bg-[var(--hava-ice-soft)] py-2 px-3 text-xs font-bold text-[var(--hava-ice)] hover:opacity-90 transition truncate"
                         >
                           Ta’rif & Video
                         </button>
@@ -498,14 +512,14 @@ function ExploreContent() {
                             setViewMode("map");
                           }}
                           title={t.nav.map}
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--hava-border)] hover:bg-sky-500/10"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--hava-border)] hover:bg-[var(--hava-bg)]"
                         >
                           <MapPin className="h-4 w-4" />
                         </button>
                         <Link
                           href="/chat"
                           title={t.nav.chat}
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--hava-border)] hover:bg-sky-500/10"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--hava-border)] hover:bg-[var(--hava-bg)]"
                         >
                           <MessageCircle className="h-4 w-4" />
                         </Link>
@@ -514,7 +528,7 @@ function ExploreContent() {
                       <div className="flex items-center gap-2">
                         <Link
                           href={`/destinations/${dest.slug}`}
-                          className="rounded-full border border-[var(--hava-border)] px-3.5 py-1.5 text-xs font-semibold hover:bg-sky-500/10"
+                          className="rounded-full border border-[var(--hava-border)] px-3.5 py-1.5 text-xs font-semibold hover:bg-[var(--hava-bg)]"
                         >
                           {t.home.exploreBtn}
                         </Link>
@@ -527,7 +541,7 @@ function ExploreContent() {
                           className={cn(
                             "rounded-full px-3 py-1.5 text-xs font-semibold transition",
                             isVisited
-                              ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                              ? "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]"
                               : "opacity-65 hover:opacity-100"
                           )}
                         >
@@ -542,10 +556,10 @@ function ExploreContent() {
           )}
         </div>
 
-        {/* RIGHT DARK ARCTIC-NAVY TELEMETRY SIDEBAR */}
-        <aside className="lg:col-span-3 hava-navy-panel rounded-[26px] p-5 space-y-4 lg:sticky lg:top-20">
+        {/* TELEMETRY SIDEBAR */}
+        <aside className="lg:col-span-3 hava-navy-panel rounded-2xl p-5 space-y-4 lg:sticky lg:top-20 border border-white/10">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-widest text-sky-400">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-[#8ec9b2]">
               DEKABR HARORATI
             </div>
             <h3 className="text-lg font-bold">Toshkent va Manzillar</h3>
@@ -557,12 +571,12 @@ function ExploreContent() {
                 key={d.id}
                 type="button"
                 onClick={() => setActiveModalDest(d)}
-                className="w-full flex items-center justify-between py-2.5 text-left hover:text-sky-300 transition"
+                className="w-full flex items-center justify-between py-2.5 text-left hover:text-[#8ec9b2] transition"
               >
                 <span className="truncate pr-2 font-medium">
                   {pick(d.name)}
                 </span>
-                <span className="font-num shrink-0 font-bold text-sky-300">
+                <span className="font-num shrink-0 font-bold text-[#8ec9b2]">
                   {d.winterTempC > 0 ? `+${d.winterTempC}` : d.winterTempC}°C
                 </span>
               </button>
@@ -571,7 +585,7 @@ function ExploreContent() {
         </aside>
       </div>
 
-      {/* DESTINATION DETAIL MODAL (Description + Videos + Live Map) */}
+      {/* DESTINATION DETAIL MODAL */}
       <AnimatePresence>
         {activeModalDest && (
           <motion.div
@@ -579,24 +593,24 @@ function ExploreContent() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setActiveModalDest(null)}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4 backdrop-blur-sm"
           >
             <motion.div
               role="dialog"
               aria-modal="true"
-              initial={{ y: 50, opacity: 0 }}
+              initial={{ y: 36, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 50, opacity: 0 }}
+              exit={{ y: 36, opacity: 0 }}
               onClick={(e) => e.stopPropagation()}
-              className="hava-card relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-[28px] sm:rounded-[28px] p-4 sm:p-6 space-y-5"
+              className="hava-card relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl sm:rounded-3xl p-4 sm:p-6 space-y-5"
             >
-              <div className="relative h-56 overflow-hidden rounded-2xl">
+              <div className="relative h-56 overflow-hidden rounded-2xl bg-slate-900">
                 <img
                   src={activeModalDest.coverImage}
                   alt={pick(activeModalDest.name)}
                   className="h-full w-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#071019]/90 via-transparent to-transparent" />
                 <button
                   type="button"
                   onClick={() => setActiveModalDest(null)}
@@ -605,7 +619,7 @@ function ExploreContent() {
                   <X className="h-4 w-4" />
                 </button>
                 <div className="absolute bottom-3 left-4 right-4 text-white">
-                  <div className="text-xs text-sky-300 flex items-center gap-1">
+                  <div className="text-xs text-[#8ec9b2] flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5" />
                     {pick(activeModalDest.region)}
                   </div>
@@ -625,7 +639,7 @@ function ExploreContent() {
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold border border-[var(--hava-border)]",
                     savedDestinationIds.includes(activeModalDest.id)
-                      ? "bg-amber-400 text-slate-950 border-amber-400"
+                      ? "bg-[#1f5c47] text-white border-[#1f5c47]"
                       : ""
                   )}
                 >
@@ -644,7 +658,7 @@ function ExploreContent() {
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold border border-[var(--hava-border)]",
                     visitedDestinationIds.includes(activeModalDest.id)
-                      ? "bg-emerald-400 text-slate-950 border-emerald-400"
+                      ? "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] border-[var(--hava-ice)]/40"
                       : ""
                   )}
                 >
@@ -656,7 +670,7 @@ function ExploreContent() {
 
                 <Link
                   href={`/destinations/${activeModalDest.slug}`}
-                  className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#0e1e2e] px-4 py-2 text-xs font-bold text-white"
+                  className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#0b1622] px-4 py-2 text-xs font-bold text-white"
                 >
                   {t.home.exploreBtn}
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -665,21 +679,27 @@ function ExploreContent() {
 
               <div className="grid grid-cols-3 gap-2 text-center text-xs font-num">
                 <div className="rounded-2xl border border-[var(--hava-border)] p-2.5">
-                  <Snowflake className="h-4 w-4 text-sky-500 mx-auto mb-0.5" />
-                  <span className="font-bold">{activeModalDest.winterTempC}°C</span>
+                  <Snowflake className="h-4 w-4 text-[var(--hava-ice)] mx-auto mb-0.5" />
+                  <span className="font-bold">
+                    {activeModalDest.winterTempC}°C
+                  </span>
                 </div>
                 <div className="rounded-2xl border border-[var(--hava-border)] p-2.5">
-                  <Mountain className="h-4 w-4 text-sky-500 mx-auto mb-0.5" />
-                  <span className="font-bold">{activeModalDest.altitudeMeters}m</span>
+                  <Mountain className="h-4 w-4 text-[var(--hava-ice)] mx-auto mb-0.5" />
+                  <span className="font-bold">
+                    {activeModalDest.altitudeMeters}m
+                  </span>
                 </div>
                 <div className="rounded-2xl border border-[var(--hava-border)] p-2.5">
-                  <Star className="h-4 w-4 text-amber-400 fill-amber-400 mx-auto mb-0.5" />
-                  <span className="font-bold">{activeModalDest.rating.toFixed(1)}</span>
+                  <Star className="h-4 w-4 text-[#8c6d3b] fill-[#8c6d3b] mx-auto mb-0.5" />
+                  <span className="font-bold">
+                    {activeModalDest.rating.toFixed(1)}
+                  </span>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--hava-ice)]">
                   {t.destination.descriptionTitle}
                 </h3>
                 <p className="text-xs sm:text-sm opacity-90 leading-relaxed">
@@ -693,7 +713,7 @@ function ExploreContent() {
 
               {modalReels.length > 0 && (
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--hava-ice)] flex items-center gap-1.5">
                     <Film className="h-3.5 w-3.5" />
                     {t.destination.relatedReels}
                   </h3>
@@ -709,7 +729,7 @@ function ExploreContent() {
                           alt=""
                           className="h-full w-full object-cover"
                         />
-                        <div className="absolute inset-0 bg-slate-950/35 flex items-center justify-center">
+                        <div className="absolute inset-0 bg-[#071019]/35 flex items-center justify-center">
                           <Play className="h-6 w-6 text-white fill-white" />
                         </div>
                       </Link>
@@ -719,7 +739,7 @@ function ExploreContent() {
               )}
 
               <div className="space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--hava-ice)] flex items-center gap-1.5">
                   <MapPin className="h-3.5 w-3.5" />
                   {t.destination.coordinates}
                 </h3>
@@ -740,7 +760,9 @@ function ExploreContent() {
 
 export default function ExplorePage() {
   return (
-    <Suspense fallback={<div className="p-10 text-center text-sm">Loading...</div>}>
+    <Suspense
+      fallback={<div className="p-10 text-center text-sm">Loading...</div>}
+    >
       <ExploreContent />
     </Suspense>
   );

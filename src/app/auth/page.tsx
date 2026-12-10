@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Sparkles, User } from "lucide-react";
+import { Compass, Loader2, Sparkles, User } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 
@@ -52,13 +52,13 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-10 space-y-6">
-      <div className="hava-card rounded-[28px] p-6 sm:p-8 space-y-6 shadow-xl">
-        <div className="text-center space-y-1">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#0e1e2e] text-sky-400 font-extrabold text-xl">
-            S
+    <div className="mx-auto max-w-md px-4 py-12 space-y-6">
+      <div className="hava-card rounded-3xl p-6 sm:p-8 space-y-6 shadow-xl">
+        <div className="text-center space-y-1.5">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0b1622] text-[#6fb399]">
+            <Compass className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold">
+          <h1 className="text-2xl font-extrabold">
             {mode === "login"
               ? t.auth.loginTitle
               : mode === "signup"
@@ -79,7 +79,7 @@ export default function AuthPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={t.auth.fullName}
-                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-sky-500"
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-[var(--hava-ice)]"
               />
               <input
                 type="text"
@@ -87,7 +87,7 @@ export default function AuthPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder={t.auth.username}
-                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-sky-500"
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-[var(--hava-ice)]"
               />
             </>
           )}
@@ -98,7 +98,7 @@ export default function AuthPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder={t.auth.email}
-            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-sky-500"
+            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-[var(--hava-ice)]"
           />
 
           {mode !== "forgot" && (
@@ -109,7 +109,7 @@ export default function AuthPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t.auth.password}
-              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-sky-500"
+              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-3 text-sm outline-none focus:border-[var(--hava-ice)]"
             />
           )}
 
@@ -120,7 +120,7 @@ export default function AuthPage() {
           )}
 
           {resetMsg && (
-            <p className="rounded-xl bg-sky-500/15 px-3 py-2 text-xs text-sky-600 dark:text-sky-300">
+            <p className="rounded-xl bg-[var(--hava-ice-soft)] px-3 py-2 text-xs text-[var(--hava-ice)]">
               {t.auth.resetSent}
             </p>
           )}
@@ -128,7 +128,7 @@ export default function AuthPage() {
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0e1e2e] py-3 text-sm font-bold text-white shadow-lg hover:bg-slate-800 transition"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0b1622] py-3 text-sm font-bold text-white shadow-sm hover:opacity-90 transition"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {mode === "login"
@@ -146,7 +146,7 @@ export default function AuthPage() {
               await loginWithGoogle();
               if (!supabaseConnected) router.push("/me");
             }}
-            className="w-full rounded-full border border-[var(--hava-border)] py-2.5 text-xs font-semibold hover:bg-sky-500/10"
+            className="w-full rounded-full border border-[var(--hava-border)] py-2.5 text-xs font-semibold hover:bg-[var(--hava-bg)] transition"
           >
             {t.auth.googleBtn}
           </button>
@@ -157,7 +157,7 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => setMode("forgot")}
-              className="hover:text-sky-500"
+              className="hover:text-[var(--hava-ice)]"
             >
               {t.auth.forgotLink}
             </button>
@@ -165,17 +165,16 @@ export default function AuthPage() {
           <button
             type="button"
             onClick={() => setMode(mode === "login" ? "signup" : "login")}
-            className="hover:text-sky-500"
+            className="hover:text-[var(--hava-ice)]"
           >
             {mode === "login" ? t.auth.switchToSignup : t.auth.switchToLogin}
           </button>
         </div>
       </div>
 
-      {/* Demo Quick-Switch ONLY when offline without Supabase (regular user only, never Admin) */}
       {!supabaseConnected && (
-        <div className="hava-card rounded-[24px] p-5 space-y-3 border-amber-400/35">
-          <div className="flex items-center gap-2 text-xs font-bold text-amber-500">
+        <div className="hava-card rounded-3xl p-5 space-y-3 border-[var(--hava-ice)]/35">
+          <div className="flex items-center gap-2 text-xs font-bold text-[var(--hava-ice)]">
             <Sparkles className="h-4 w-4" />
             {t.auth.demoPanelTitle}
           </div>
@@ -185,9 +184,9 @@ export default function AuthPage() {
               loginAsDemo("user");
               router.push("/me");
             }}
-            className="w-full flex items-center justify-center gap-2 rounded-2xl border border-[var(--hava-border)] px-3 py-2.5 text-xs font-semibold hover:bg-sky-500/10"
+            className="w-full flex items-center justify-center gap-2 rounded-2xl border border-[var(--hava-border)] px-3 py-2.5 text-xs font-semibold hover:bg-[var(--hava-bg)]"
           >
-            <User className="h-4 w-4 text-sky-500" />
+            <User className="h-4 w-4 text-[var(--hava-ice)]" />
             {t.auth.demoUserBtn}
           </button>
         </div>

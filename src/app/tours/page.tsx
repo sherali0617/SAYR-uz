@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  Briefcase,
   Calendar,
   CheckCircle2,
   MapPin,
-  Megaphone,
   MessageCircle,
   Phone,
   Plus,
@@ -45,7 +45,6 @@ function ToursContent() {
   const [showCreate, setShowCreate] = useState(false);
   const [bookingToast, setBookingToast] = useState("");
 
-  // Form state for posting a new group tour
   const [destSlug, setDestSlug] = useState(destinations[0]?.slug || "");
   const [title, setTitle] = useState("");
   const [priceUzs, setPriceUzs] = useState(400000);
@@ -53,7 +52,7 @@ function ToursContent() {
   const [phone, setPhone] = useState("+998 90 ");
   const [includes, setIncludes] = useState("Transport, Gid, Issiq choy");
   const [seatsTotal, setSeatsTotal] = useState(18);
-  const [isPromoted, setIsPromoted] = useState(true);
+  const [isPromoted, setIsPromoted] = useState(false);
 
   const visibleTours = useMemo(() => {
     return tours.filter((tour) => {
@@ -93,28 +92,34 @@ function ToursContent() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-3 py-5 sm:px-6 space-y-6">
+    <div className="mx-auto max-w-7xl px-3 py-6 sm:px-6 space-y-6">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0e1e2e] px-3 py-1 text-[11px] font-bold text-white">
-            <Megaphone className="h-3.5 w-3.5 text-amber-400" />
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0b1622] px-3 py-1 text-[11px] font-bold text-[#8ec9b2]">
             {t.tours.badge}
           </span>
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
             {t.tours.title}
           </h1>
-          <p className="text-xs sm:text-sm opacity-75 max-w-xl">
+          <p className="text-xs sm:text-sm opacity-70 max-w-xl">
             {t.tours.subtitle}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
           <Link
+            href="/dashboard"
+            className="hava-card inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold"
+          >
+            <Briefcase className="h-4 w-4 text-[var(--hava-ice)]" />
+            {t.nav.dashboard}
+          </Link>
+          <Link
             href="/chat"
             className="hava-card inline-flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold"
           >
-            <MessageCircle className="h-4 w-4 text-sky-500" />
+            <MessageCircle className="h-4 w-4 text-[var(--hava-ice)]" />
             {t.tours.openChats}
           </Link>
           <button
@@ -123,9 +128,9 @@ function ToursContent() {
               if (role === "guest") router.push("/auth");
               else setShowCreate(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0e1e2e] px-5 py-2.5 text-xs font-bold text-white shadow-lg hover:bg-slate-800 transition"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#1f5c47] px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#2b755b] transition"
           >
-            <Plus className="h-4 w-4 text-amber-400" />
+            <Plus className="h-4 w-4" />
             {t.tours.createBtn}
           </button>
         </div>
@@ -135,8 +140,8 @@ function ToursContent() {
       <div className="flex flex-wrap items-center gap-2">
         {[
           { key: "all", label: t.tours.filterAll },
-          { key: "promoted", label: `⭐ ${t.tours.filterPromoted}` },
-          { key: "budget", label: `💸 ${t.tours.filterUnder400}` },
+          { key: "promoted", label: t.tours.filterPromoted },
+          { key: "budget", label: t.tours.filterUnder400 },
         ].map((f) => (
           <button
             key={f.key}
@@ -145,7 +150,7 @@ function ToursContent() {
             className={cn(
               "rounded-full px-4 py-2 text-xs font-bold transition border",
               filter === f.key
-                ? "bg-[#0e1e2e] text-white border-[#0e1e2e]"
+                ? "bg-[#0b1622] text-white border-[#0b1622]"
                 : "hava-card opacity-80 hover:opacity-100"
             )}
           >
@@ -165,7 +170,7 @@ function ToursContent() {
       </div>
 
       {bookingToast && (
-        <div className="rounded-2xl bg-emerald-500/15 border border-emerald-500/35 px-4 py-3 text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+        <div className="rounded-2xl bg-[var(--hava-ice-soft)] border border-[var(--hava-ice)]/35 px-4 py-3 text-xs sm:text-sm font-semibold text-[var(--hava-ice)]">
           ✓ {bookingToast}
         </div>
       )}
@@ -178,13 +183,12 @@ function ToursContent() {
             <article
               key={tour.id}
               className={cn(
-                "hava-card rounded-[26px] p-4 flex flex-col justify-between gap-4",
-                tour.isPromoted && "ring-2 ring-amber-400/70"
+                "hava-card rounded-2xl p-4 flex flex-col justify-between gap-4",
+                tour.isPromoted && "border-[var(--hava-ice)]/50"
               )}
             >
               <div className="space-y-3">
-                {/* Cover Image */}
-                <div className="relative aspect-[16/10] overflow-hidden rounded-[18px]">
+                <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-slate-900">
                   <img
                     src={tour.coverImage}
                     alt={pick(tour.title)}
@@ -192,33 +196,34 @@ function ToursContent() {
                   />
 
                   {tour.isPromoted && (
-                    <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-[10px] font-extrabold text-slate-950 shadow">
+                    <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-[#1f5c47] px-3 py-0.5 text-[10px] font-bold text-white shadow-sm">
                       <Sparkles className="h-3 w-3" />
                       {tour.promotedLabel || t.tours.promotedTag}
                     </span>
                   )}
 
-                  <span className="font-num absolute bottom-2.5 right-2.5 rounded-full bg-slate-950/80 px-3 py-1 text-xs font-bold text-white backdrop-blur-md">
+                  <span className="font-num absolute bottom-2.5 right-2.5 rounded-full bg-[#0b1622]/85 px-3 py-1 text-xs font-bold text-white backdrop-blur-md">
                     {tour.priceUzs.toLocaleString("ru-RU")} so‘m
                   </span>
                 </div>
 
-                {/* Meta Pills */}
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-0.5 font-semibold text-sky-700 dark:text-sky-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-0.5 font-semibold text-[var(--hava-ice)]">
                     <Calendar className="h-3 w-3" />
                     {tour.departureDate}
                   </span>
                   <span className="font-num inline-flex items-center gap-1 rounded-full border border-[var(--hava-border)] px-2.5 py-0.5 font-semibold">
-                    <Users className="h-3 w-3 text-amber-500" />
+                    <Users className="h-3 w-3 text-[var(--hava-ice)]" />
                     {tour.seatsLeft}/{tour.seatsTotal} {t.tours.seatsLeft}
                   </span>
                 </div>
 
-                {/* Organizer & Destination Meta */}
+                {/* Organizer Business Profile Link */}
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <Link
-                    href={`/chat?to=${encodeURIComponent(tour.organizerUsername)}`}
+                    href={`/business/${encodeURIComponent(
+                      tour.organizerUsername
+                    )}`}
                     className="font-bold text-[var(--hava-ice)] hover:underline truncate"
                   >
                     @{tour.organizerUsername}
@@ -240,7 +245,7 @@ function ToursContent() {
                             tour.organizerUsername
                           )
                           ? "border-[var(--hava-border)] opacity-75"
-                          : "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                          : "bg-[#0b1622] text-white border-[#0b1622]"
                       )}
                     >
                       {followingUsernames.includes(tour.organizerUsername)
@@ -254,7 +259,6 @@ function ToursContent() {
                   )}
                 </div>
 
-                {/* Title & Description */}
                 <div className="space-y-1">
                   <h2 className="text-base font-bold leading-snug">
                     {pick(tour.title)}
@@ -264,13 +268,13 @@ function ToursContent() {
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-[var(--hava-bg)] p-2.5 text-[11px] space-y-1">
+                <div className="rounded-xl bg-[var(--hava-bg)] p-2.5 text-[11px] space-y-1 border border-[var(--hava-border)]">
                   <div className="font-semibold opacity-80">
                     ✓ {t.tours.includes}: {pick(tour.includes)}
                   </div>
                   <Link
                     href={`/destinations/${tour.destinationSlug}`}
-                    className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-400 font-bold hover:underline"
+                    className="inline-flex items-center gap-1 text-[var(--hava-ice)] font-bold hover:underline"
                   >
                     <MapPin className="h-3 w-3" />
                     {tour.departureCity} → {t.home.exploreBtn}
@@ -278,7 +282,6 @@ function ToursContent() {
                 </div>
               </div>
 
-              {/* Action Buttons */}
               <div className="space-y-2 border-t border-[var(--hava-border)] pt-3">
                 <div className="flex items-center gap-2">
                   <button
@@ -287,8 +290,8 @@ function ToursContent() {
                     className={cn(
                       "flex-1 inline-flex items-center justify-center gap-1.5 rounded-full py-2.5 px-4 text-xs font-bold transition",
                       isBooked
-                        ? "bg-emerald-500 text-white"
-                        : "bg-[#0e1e2e] text-white hover:bg-slate-800"
+                        ? "bg-[#1f5c47] text-white"
+                        : "bg-[#0b1622] text-white hover:opacity-90"
                     )}
                   >
                     {isBooked && <CheckCircle2 className="h-4 w-4" />}
@@ -298,15 +301,17 @@ function ToursContent() {
                   <a
                     href={`tel:${tour.organizerPhone.replace(/[^\d+]/g, "")}`}
                     title={t.tours.callOrg}
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] hover:opacity-85"
                   >
                     <Phone className="h-4 w-4" />
                   </a>
 
                   <Link
-                    href={`/chat?to=${encodeURIComponent(tour.organizerUsername)}`}
+                    href={`/chat?to=${encodeURIComponent(
+                      tour.organizerUsername
+                    )}`}
                     title="Tashkilotchiga yozish"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--hava-border)] hover:bg-sky-500/10"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--hava-border)] hover:bg-[var(--hava-bg)]"
                   >
                     <MessageCircle className="h-4 w-4" />
                   </Link>
@@ -316,9 +321,11 @@ function ToursContent() {
                   <button
                     type="button"
                     onClick={() => togglePromoteTour(tour.id)}
-                    className="w-full rounded-full border border-amber-400/50 py-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-300 hover:bg-amber-400/10"
+                    className="w-full rounded-full border border-[var(--hava-border)] py-1.5 text-[11px] font-bold hover:bg-[var(--hava-bg)]"
                   >
-                    {tour.isPromoted ? "★ TOP Reklamadan olish" : "★ Reklamaga chiqarish"}
+                    {tour.isPromoted
+                      ? "★ TOP Reklamadan olish"
+                      : "★ Reklamaga chiqarish"}
                   </button>
                 )}
               </div>
@@ -327,7 +334,7 @@ function ToursContent() {
         })}
       </div>
 
-      {/* Create Tour / Ad Modal */}
+      {/* Create Tour Modal */}
       <AnimatePresence>
         {showCreate && (
           <motion.div
@@ -335,24 +342,24 @@ function ToursContent() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setShowCreate(false)}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 p-0 sm:p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4 backdrop-blur-sm"
           >
             <motion.form
               role="dialog"
               aria-modal="true"
               onSubmit={handleCreateSubmit}
               onClick={(e) => e.stopPropagation()}
-              initial={{ y: 50, opacity: 0 }}
+              initial={{ y: 36, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 50, opacity: 0 }}
-              className="hava-card w-full max-w-lg rounded-t-[28px] sm:rounded-[28px] p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+              exit={{ y: 36, opacity: 0 }}
+              className="hava-card w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold">{t.tours.createBtn}</h2>
                 <button
                   type="button"
                   onClick={() => setShowCreate(false)}
-                  className="rounded-full p-1.5 hover:bg-sky-500/10"
+                  className="rounded-full p-1.5 hover:bg-[var(--hava-bg)]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -426,20 +433,20 @@ function ToursContent() {
                 />
               </div>
 
-              <label className="flex items-center gap-2.5 rounded-2xl bg-amber-400/15 border border-amber-400/35 px-4 py-3 text-xs font-bold cursor-pointer">
+              <label className="flex items-center gap-2.5 rounded-2xl bg-[var(--hava-ice-soft)] border border-[var(--hava-ice)]/30 px-4 py-3 text-xs font-bold cursor-pointer">
                 <input
                   type="checkbox"
                   checked={isPromoted}
                   onChange={(e) => setIsPromoted(e.target.checked)}
-                  className="accent-amber-500 h-4 w-4"
+                  className="accent-[#1f5c47] h-4 w-4"
                 />
-                <Sparkles className="h-4 w-4 text-amber-500" />
+                <Sparkles className="h-4 w-4 text-[var(--hava-ice)]" />
                 <span>{t.tours.promoteToggle}</span>
               </label>
 
               <button
                 type="submit"
-                className="w-full rounded-full bg-[#0e1e2e] py-3 text-sm font-bold text-white"
+                className="w-full rounded-full bg-[#0b1622] py-3 text-sm font-bold text-white"
               >
                 {t.tours.publishTour}
               </button>
@@ -454,7 +461,9 @@ function ToursContent() {
 export default function ToursPage() {
   return (
     <Suspense
-      fallback={<div className="p-10 text-center text-xs opacity-65">Yuklanmoqda...</div>}
+      fallback={
+        <div className="p-10 text-center text-xs opacity-65">Yuklanmoqda...</div>
+      }
     >
       <ToursContent />
     </Suspense>

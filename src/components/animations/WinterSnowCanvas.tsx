@@ -128,7 +128,7 @@ export function WinterSnowCanvas() {
       t += 0.025;
       ctx.clearRect(0, 0, width, height);
 
-      const rgb = themeMode === "day" ? "36, 106, 143" : "224, 242, 254";
+      const rgb = themeMode === "day" ? "31, 92, 71" : "214, 232, 224";
 
       for (let i = 0; i < flakes.length; i++) {
         const f = flakes[i];

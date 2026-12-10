@@ -3,7 +3,14 @@
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, Film, Image as ImageIcon, Loader2, ShieldCheck, UploadCloud } from "lucide-react";
+import {
+  CheckCircle2,
+  Film,
+  Image as ImageIcon,
+  Loader2,
+  ShieldCheck,
+  UploadCloud,
+} from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { uploadMediaToSupabase } from "@/lib/supabase/storage";
@@ -40,12 +47,12 @@ function CreateContent() {
   if (role === "guest" || !currentUser) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16">
-        <div className="hava-card rounded-[28px] p-8 text-center space-y-4">
+        <div className="hava-card rounded-3xl p-8 text-center space-y-4">
           <h1 className="text-2xl font-bold">{t.create.title}</h1>
           <p className="text-sm opacity-75">{t.profile.guestDesc}</p>
           <Link
             href="/auth"
-            className="inline-flex rounded-full bg-[#0e1e2e] px-6 py-2.5 text-xs font-bold text-white"
+            className="inline-flex rounded-full bg-[#0b1622] px-6 py-2.5 text-xs font-bold text-white"
           >
             {t.profile.goLogin}
           </Link>
@@ -133,7 +140,7 @@ function CreateContent() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6 space-y-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-bold">{t.create.title}</h1>
+        <h1 className="text-2xl sm:text-3xl font-extrabold">{t.create.title}</h1>
         <p className="text-xs sm:text-sm opacity-75 mt-1">{t.create.subtitle}</p>
       </div>
 
@@ -144,7 +151,7 @@ function CreateContent() {
           className={cn(
             "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold border",
             mode === "post"
-              ? "bg-[#0e1e2e] text-white border-[#0e1e2e]"
+              ? "bg-[#0b1622] text-white border-[#0b1622]"
               : "hava-card opacity-75"
           )}
         >
@@ -157,7 +164,7 @@ function CreateContent() {
           className={cn(
             "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold border",
             mode === "reel"
-              ? "bg-[#0e1e2e] text-white border-[#0e1e2e]"
+              ? "bg-[#1f5c47] text-white border-[#1f5c47]"
               : "hava-card opacity-75"
           )}
         >
@@ -168,10 +175,10 @@ function CreateContent() {
 
       <form
         onSubmit={handleSubmit}
-        className="hava-card rounded-[26px] p-5 sm:p-6 space-y-5"
+        className="hava-card rounded-3xl p-5 sm:p-6 space-y-5"
       >
-        <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-sky-500/40 bg-[var(--hava-bg)] p-6 text-center cursor-pointer hover:border-sky-500 transition">
-          <UploadCloud className="h-8 w-8 text-sky-500" />
+        <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--hava-ice)]/45 bg-[var(--hava-bg)] p-6 text-center cursor-pointer hover:border-[var(--hava-ice)] transition">
+          <UploadCloud className="h-8 w-8 text-[var(--hava-ice)]" />
           <span className="text-xs font-semibold">{t.create.selectMedia}</span>
           <input
             type="file"
@@ -192,7 +199,7 @@ function CreateContent() {
             <div className="flex items-center gap-1.5">
               {(
                 [
-                  { id: "landscape", label: "Manzara 16:9" },
+                  { id: "landscape", label: "Keng 16:9" },
                   { id: "portrait", label: "Klassik 4:5" },
                   { id: "reel", label: "Reels 9:16" },
                 ] as const
@@ -204,7 +211,7 @@ function CreateContent() {
                   className={cn(
                     "rounded-full px-3 py-1 font-semibold border transition",
                     frameMode === opt.id
-                      ? "bg-[#0c1b2a] text-white border-[#0c1b2a]"
+                      ? "bg-[#0b1622] text-white border-[#0b1622]"
                       : "border-[var(--hava-border)] opacity-70 hover:opacity-100"
                   )}
                 >
@@ -213,7 +220,7 @@ function CreateContent() {
               ))}
             </div>
             {verifiedFile && (
-              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+              <span className="inline-flex items-center gap-1 text-[var(--hava-ice)] font-semibold">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Xavfsiz fayl
               </span>
@@ -222,7 +229,7 @@ function CreateContent() {
 
           <div
             className={cn(
-              "mx-auto overflow-hidden rounded-2xl border border-[var(--hava-border)] bg-slate-950",
+              "mx-auto overflow-hidden rounded-2xl border border-[var(--hava-border)] bg-[#0b1622]",
               frameMode === "reel"
                 ? "aspect-[9/16] max-w-[220px]"
                 : frameMode === "portrait"
@@ -275,7 +282,7 @@ function CreateContent() {
         <button
           type="submit"
           disabled={uploading}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0e1e2e] py-3 text-sm font-bold text-white disabled:opacity-60"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#1f5c47] py-3 text-sm font-bold text-white hover:bg-[#2b755b] transition disabled:opacity-60"
         >
           {uploading ? (
             <>
@@ -284,7 +291,7 @@ function CreateContent() {
             </>
           ) : done ? (
             <>
-              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              <CheckCircle2 className="h-4 w-4" />
               {t.create.success}
             </>
           ) : (
@@ -298,7 +305,9 @@ function CreateContent() {
 
 export default function CreatePage() {
   return (
-    <Suspense fallback={<div className="p-10 text-center text-sm">Loading...</div>}>
+    <Suspense
+      fallback={<div className="p-10 text-center text-sm">Loading...</div>}
+    >
       <CreateContent />
     </Suspense>
   );
