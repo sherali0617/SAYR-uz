@@ -49,6 +49,7 @@ import {
   PostItem,
   ReelItem,
   ReportItem,
+  TourBookingItem,
   TourItem,
   UserProfile,
   UserRole,
@@ -65,6 +66,7 @@ interface AppStateContextValue {
   posts: PostItem[];
   tours: TourItem[];
   bookedTourIds: string[];
+  tourBookings: TourBookingItem[];
   comments: CommentItem[];
   reports: ReportItem[];
   chatRooms: ChatRoom[];
@@ -167,7 +169,10 @@ interface AppStateContextValue {
     isPromoted: boolean;
     coverImage?: string;
   }) => Promise<void>;
-  bookTour: (tourId: string) => boolean;
+  bookTour: (tourId: string, phone?: string, seats?: number) => boolean;
+  cancelBooking: (tourId: string) => Promise<void>;
+  toggleTourStatus: (tourId: string) => Promise<void>;
+  deleteTour: (tourId: string) => Promise<void>;
   togglePromoteTour: (tourId: string) => void;
   submitReport: (
     targetType: ReportItem["targetType"],
@@ -303,6 +308,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [rawPosts, setRawPosts] = useState<PostItem[]>(INITIAL_POSTS);
   const [rawTours, setRawTours] = useState<TourItem[]>(INITIAL_TOURS);
   const [bookedTourIds, setBookedTourIds] = useState<string[]>([]);
+  const [tourBookings, setTourBookings] = useState<TourBookingItem[]>([]);
   const [comments, setComments] = useState<CommentItem[]>(INITIAL_COMMENTS);
   const [reports, setReports] = useState<ReportItem[]>(INITIAL_REPORTS);
   const [chatRooms] = useState<ChatRoom[]>(INITIAL_CHAT_ROOMS);
@@ -575,8 +581,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               .eq("user_id", user.id),
             supabase
               .from("tour_bookings")
-              .select("tour_id")
-              .eq("user_id", user.id),
+              .select("*, profiles(username, full_name)")
+              .order("created_at", { ascending: false }),
             supabase
               .from("collections")
               .select("id, title, destination_slugs")
@@ -678,7 +684,28 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             );
           }
           if (bookingRows) {
-            setBookedTourIds(bookingRows.map((b) => String(b.tour_id)));
+            const mappedBookings: TourBookingItem[] = bookingRows.map(
+              (b: Record<string, unknown>) => {
+                const prof = b.profiles as Record<string, string> | null;
+                return {
+                  id: String(b.id),
+                  tourId: String(b.tour_id),
+                  userId: String(b.user_id),
+                  username: prof?.username || "sayr_user",
+                  fullName: prof?.full_name || "Sayohatchi",
+                  phone: String(b.phone || ""),
+                  seats: Number(b.seats || 1),
+                  note: String(b.note || ""),
+                  createdAt: "Yaqinda",
+                };
+              }
+            );
+            setTourBookings(mappedBookings);
+            setBookedTourIds(
+              mappedBookings
+                .filter((b) => b.userId === user.id)
+                .map((b) => b.tourId)
+            );
           }
           try {
             const localFollowed = localStorage.getItem(
@@ -1052,6 +1079,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               ),
               isPromoted: Boolean(tRow.is_promoted),
               promotedLabel: String(tRow.promoted_label || "Reklama"),
+              status: tRow.status === "closed" ? "closed" : "active",
               createdAtMs: new Date(String(tRow.created_at)).getTime(),
             };
           }
@@ -2638,6 +2666,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     setRawTours((prev) => [newTour, ...prev]);
 
     if (supabase) {
+      await ensureSupabaseProfile({
+        id: currentUser.id,
+        username: currentUser.username,
+        fullName: currentUser.fullName,
+        avatarUrl: currentUser.avatarUrl,
+        homeCity: currentUser.homeCity,
+      });
       const { data } = await supabase
         .from("tours")
         .insert({
@@ -2665,28 +2700,116 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const bookTour = (tourId: string) => {
-    if (role === "guest") return false;
+  const bookTour = (tourId: string, phone?: string, seats = 1) => {
+    if (role === "guest" || !currentUser) return false;
     if (bookedTourIds.includes(tourId)) return true;
+    const safeSeats = Math.max(1, Math.min(10, Math.round(seats)));
+    const safePhone = sanitizePlainText(phone || currentUser.username, 30);
+    const targetTour = rawTours.find((t) => t.id === tourId);
+    if (targetTour && targetTour.seatsLeft < safeSeats) {
+      triggerSafetyAlert("Ushbu turda bo‘sh joy qolmagan.");
+      return false;
+    }
+
     setBookedTourIds((prev) => [...prev, tourId]);
     setRawTours((prev) =>
       prev.map((t) =>
-        t.id === tourId && t.seatsLeft > 0
-          ? { ...t, seatsLeft: t.seatsLeft - 1 }
+        t.id === tourId
+          ? { ...t, seatsLeft: Math.max(0, t.seatsLeft - safeSeats) }
           : t
       )
     );
-    if (supabase && currentUser && isUuid(tourId)) {
+    setTourBookings((prev) => [
+      {
+        id: `bk-${Date.now()}`,
+        tourId,
+        userId: currentUser.id,
+        username: currentUser.username,
+        fullName: currentUser.fullName,
+        phone: safePhone,
+        seats: safeSeats,
+        note: "",
+        createdAt: "Hozirgina",
+      },
+      ...prev,
+    ]);
+
+    if (targetTour) {
+      emitSocialNotification(
+        "booking",
+        targetTour.organizerUsername,
+        `turingizdan ${safeSeats} ta joy band qildi ✓`,
+        "/dashboard"
+      );
+    }
+
+    if (supabase && isUuid(tourId)) {
       runDb(
         supabase.from("tour_bookings").insert({
           tour_id: tourId,
           user_id: currentUser.id,
-          seats: 1,
-          phone: currentUser.username,
+          seats: safeSeats,
+          phone: safePhone,
         })
       );
     }
     return true;
+  };
+
+  const cancelBooking = async (tourId: string) => {
+    if (!currentUser) return;
+    const existing = tourBookings.find(
+      (b) => b.tourId === tourId && b.userId === currentUser.id
+    );
+    const restoreSeats = existing?.seats ?? 1;
+    setBookedTourIds((prev) => prev.filter((id) => id !== tourId));
+    setTourBookings((prev) =>
+      prev.filter((b) => !(b.tourId === tourId && b.userId === currentUser.id))
+    );
+    setRawTours((prev) =>
+      prev.map((t) =>
+        t.id === tourId
+          ? { ...t, seatsLeft: Math.min(t.seatsTotal, t.seatsLeft + restoreSeats) }
+          : t
+      )
+    );
+    if (supabase && isUuid(tourId)) {
+      await supabase
+        .from("tour_bookings")
+        .delete()
+        .eq("tour_id", tourId)
+        .eq("user_id", currentUser.id);
+    }
+  };
+
+  const toggleTourStatus = async (tourId: string) => {
+    if (!currentUser) return;
+    const target = rawTours.find((t) => t.id === tourId);
+    if (!target) return;
+    const nextStatus: "active" | "closed" =
+      target.status === "closed" ? "active" : "closed";
+    setRawTours((prev) =>
+      prev.map((t) => (t.id === tourId ? { ...t, status: nextStatus } : t))
+    );
+    if (supabase && isUuid(tourId)) {
+      await supabase
+        .from("tours")
+        .update({ status: nextStatus })
+        .eq("id", tourId)
+        .eq("organizer_id", currentUser.id);
+    }
+  };
+
+  const deleteTour = async (tourId: string) => {
+    if (!currentUser) return;
+    setRawTours((prev) => prev.filter((t) => t.id !== tourId));
+    if (supabase && isUuid(tourId)) {
+      await supabase
+        .from("tours")
+        .delete()
+        .eq("id", tourId)
+        .eq("organizer_id", currentUser.id);
+    }
   };
 
 
@@ -2899,6 +3022,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         posts,
         tours,
         bookedTourIds,
+        tourBookings,
         comments,
         reports,
         chatRooms,
@@ -2952,6 +3076,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         deleteUserReel,
         addTour,
         bookTour,
+        cancelBooking,
+        toggleTourStatus,
+        deleteTour,
         togglePromoteTour,
         submitReport,
         setDailyPickId,

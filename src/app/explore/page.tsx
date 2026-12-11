@@ -7,9 +7,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUpRight,
+  BadgeCheck,
   Bookmark,
+  Calendar,
   CheckCircle2,
   Clock,
+  Compass,
   Film,
   Heart,
   List,
@@ -18,11 +21,14 @@ import {
   MapPin,
   MessageCircle,
   Mountain,
+  Phone,
   Play,
   RotateCcw,
   Search,
   Share2,
+  Sparkles,
   Star,
+  Users,
   X,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -84,6 +90,8 @@ function ExploreContent() {
     currentUser,
     destinations,
     reels,
+    tours,
+    bookedTourIds,
     comments,
     friends,
     followingUsernames,
@@ -93,10 +101,12 @@ function ExploreContent() {
     toggleSaveDestination,
     toggleVisitedDestination,
     toggleFollowUser,
+    bookTour,
     addRecentSearch,
   } = useAppState();
 
   const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
+  const [tourSort, setTourSort] = useState<"top" | "price_asc" | "seats">("top");
   const [query, setQuery] = useState(searchParams.get("q") || "");
   const [region, setRegion] = useState(searchParams.get("region") || "all");
   const [category, setCategory] = useState<"all" | CategorySlug>(
@@ -149,15 +159,6 @@ function ExploreContent() {
     );
   };
 
-  const matchingPeople = useMemo(() => {
-    if (!query.trim()) return [];
-    return rankFriendsForUser(friends, {
-      query,
-      followingUsernames,
-      homeCity: currentUser?.homeCity,
-    }).slice(0, 4);
-  }, [friends, query, followingUsernames, currentUser?.homeCity]);
-
   const searchResults = useMemo(() => {
     return searchDestinations(destinations, comments, {
       query,
@@ -188,6 +189,61 @@ function ExploreContent() {
     () => searchResults.map((r) => r.destination),
     [searchResults]
   );
+
+  const matchingTours = useMemo(() => {
+    const rawQ = query.trim().toLowerCase();
+    const stemmedQ =
+      rawQ.length > 5 ? rawQ.replace(/(dagi|ning|dan|ga|ka|da|ni)$/, "") : rawQ;
+    const matchedSlugs = new Set(resultDestinations.map((d) => d.slug));
+    const activeSearchOrFilter =
+      Boolean(rawQ) || category !== "all" || region !== "all";
+
+    if (!activeSearchOrFilter) return [];
+
+    const filtered = tours.filter((tour) => {
+      if (tour.status === "closed") return false;
+      if (matchedSlugs.has(tour.destinationSlug)) return true;
+      if (!rawQ) return false;
+      const haystack = `${tour.title.uz} ${tour.title.ru} ${tour.title.en} ${tour.description.uz} ${tour.organizerName} ${tour.organizerUsername} ${tour.departureCity} ${tour.includes.uz}`.toLowerCase();
+      return (
+        haystack.includes(rawQ) ||
+        (stemmedQ.length >= 3 && haystack.includes(stemmedQ))
+      );
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (tourSort === "price_asc") return a.priceUzs - b.priceUzs;
+      if (tourSort === "seats") return b.seatsLeft - a.seatsLeft;
+      return Number(b.isPromoted) - Number(a.isPromoted) || a.priceUzs - b.priceUzs;
+    });
+  }, [tours, resultDestinations, query, category, region, tourSort]);
+
+  const matchingPeople = useMemo(() => {
+    if (!query.trim()) return [];
+    const ranked = rankFriendsForUser(friends, {
+      query,
+      followingUsernames,
+      homeCity: currentUser?.homeCity,
+    });
+    const seen = new Set(ranked.map((p) => p.username.toLowerCase()));
+    const tourOrganizers = matchingTours
+      .filter((tr) => !seen.has(tr.organizerUsername.toLowerCase()))
+      .map((tr) => {
+        seen.add(tr.organizerUsername.toLowerCase());
+        return {
+          id: `tour-org-${tr.organizerUsername}`,
+          username: tr.organizerUsername,
+          fullName: tr.organizerName,
+          avatar: tr.organizerName.slice(0, 2).toUpperCase(),
+          city: tr.departureCity || "O‘zbekiston",
+          roleTag: "organizer" as const,
+          isOnline: true,
+          lastSeen: "Hamkor tur",
+          roomId: `dm-${tr.organizerUsername}`,
+        };
+      });
+    return [...tourOrganizers, ...ranked].slice(0, 6);
+  }, [friends, query, followingUsernames, currentUser?.homeCity, matchingTours]);
 
   const modalReels = activeModalDest
     ? reels.filter((r) => r.destinationSlug === activeModalDest.slug)
@@ -551,6 +607,192 @@ function ExploreContent() {
             );
           })}
         </div>
+      )}
+
+      {/* Instant Partner Tours & Real-Time Comparison (when searching destination or filtering) */}
+      {matchingTours.length > 0 && (
+        <section className="hava-card rounded-3xl p-4 sm:p-5 space-y-4 border border-[var(--hava-ice)]/30">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#1f5c47] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                  <Compass className="h-3 w-3" />
+                  Hamkor Turlar
+                </span>
+                <h2 className="text-sm sm:text-base font-extrabold truncate">
+                  {query.trim()
+                    ? `"${query.trim()}" bo‘yicha turlar (${matchingTours.length})`
+                    : `Mos guruh turlari (${matchingTours.length})`}
+                </h2>
+              </div>
+              <p className="text-[11px] opacity-70">
+                Narx, jo‘nash vaqti va bo‘sh o‘rinlarni real vaqtda solishtiring — qo‘ng‘iroq qiling yoki profiliga kiring.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "top", label: "TOP hamkorlar" },
+                  { id: "price_asc", label: "Eng arzon ↑" },
+                  { id: "seats", label: "Ko‘p joy" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setTourSort(opt.id)}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-[11px] font-bold border transition",
+                    tourSort === opt.id
+                      ? "bg-[#0b1622] text-white border-[#0b1622]"
+                      : "border-[var(--hava-border)] bg-[var(--hava-bg)] opacity-80 hover:opacity-100"
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+              <Link
+                href="/tours"
+                className="rounded-full px-3 py-1 text-[11px] font-bold text-[var(--hava-ice)] hover:underline"
+              >
+                Barcha turlar →
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {matchingTours.map((tour) => {
+              const isBooked = bookedTourIds.includes(tour.id);
+              const telHref = tour.organizerPhone
+                ? `tel:${tour.organizerPhone.replace(/[^\d+]/g, "")}`
+                : "";
+              return (
+                <article
+                  key={tour.id}
+                  className={cn(
+                    "rounded-2xl border bg-[var(--hava-bg)] p-3.5 flex flex-col justify-between gap-3 min-w-0",
+                    tour.isPromoted
+                      ? "border-[var(--hava-ice)]/50"
+                      : "border-[var(--hava-border)]"
+                  )}
+                >
+                  <div className="space-y-2.5 min-w-0">
+                    {/* Organizer Header -> Direct Link to Business Profile */}
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <Link
+                        href={`/business/${encodeURIComponent(
+                          tour.organizerUsername
+                        )}?place=${encodeURIComponent(tour.destinationSlug)}`}
+                        className="flex items-center gap-2 min-w-0 group"
+                      >
+                        <UserAvatar
+                          avatar={tour.organizerName.slice(0, 2).toUpperCase()}
+                          name={tour.organizerName}
+                          sizeClass="h-8 w-8"
+                          textClass="text-[10px]"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 min-w-0">
+                            <span className="text-xs font-bold truncate group-hover:text-[var(--hava-ice)] transition">
+                              {tour.organizerName}
+                            </span>
+                            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#1f5c47]" />
+                          </div>
+                          <div className="text-[10px] opacity-65 truncate">
+                            @{tour.organizerUsername} • {tour.departureCity}
+                          </div>
+                        </div>
+                      </Link>
+                      {tour.isPromoted && (
+                        <span className="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-[#1f5c47] px-2 py-0.5 text-[9px] font-bold text-white">
+                          <Sparkles className="h-2.5 w-2.5" />
+                          TOP
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Title & Price */}
+                    <div className="space-y-1">
+                      <h3 className="text-xs sm:text-sm font-extrabold leading-snug line-clamp-2">
+                        {pick(tour.title)}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="font-num rounded-full bg-[#0b1622] px-2.5 py-0.5 font-bold text-white">
+                          {tour.priceUzs.toLocaleString("ru-RU")} so‘m
+                        </span>
+                        <span className="inline-flex items-center gap-1 opacity-75">
+                          <Calendar className="h-3 w-3 text-[var(--hava-ice)]" />
+                          {tour.departureDate}
+                        </span>
+                        <span className="font-num inline-flex items-center gap-1 font-semibold text-[var(--hava-ice)]">
+                          <Users className="h-3 w-3" />
+                          {tour.seatsLeft}/{tour.seatsTotal} joy
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-[11px] opacity-70 line-clamp-2">
+                      ✓ {pick(tour.includes)}
+                    </p>
+                  </div>
+
+                  {/* Direct Actions: Profile, Call Phone, Chat, Book */}
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--hava-border)] pt-2.5">
+                    <Link
+                      href={`/business/${encodeURIComponent(
+                        tour.organizerUsername
+                      )}?place=${encodeURIComponent(tour.destinationSlug)}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-[var(--hava-border)] bg-[var(--hava-surface)] px-3 py-1.5 text-[11px] font-bold hover:border-[var(--hava-ice)] transition"
+                    >
+                      Profil
+                    </Link>
+
+                    {telHref && (
+                      <a
+                        href={telHref}
+                        className="inline-flex items-center gap-1 rounded-full bg-[var(--hava-ice-soft)] px-3 py-1.5 text-[11px] font-bold text-[var(--hava-ice)] hover:opacity-85 transition"
+                        title={tour.organizerPhone}
+                      >
+                        <Phone className="h-3 w-3" />
+                        {tour.organizerPhone}
+                      </a>
+                    )}
+
+                    <Link
+                      href={`/chat?to=${encodeURIComponent(
+                        tour.organizerUsername
+                      )}`}
+                      className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--hava-border)] bg-[var(--hava-surface)]"
+                      title="Chatda yozish"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                    </Link>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (role === "guest") {
+                          router.push("/auth");
+                          return;
+                        }
+                        bookTour(tour.id);
+                      }}
+                      className={cn(
+                        "ml-auto rounded-full px-3 py-1.5 text-[11px] font-bold transition",
+                        isBooked
+                          ? "bg-[#1f5c47] text-white"
+                          : "bg-[#0b1622] text-white hover:opacity-90"
+                      )}
+                    >
+                      {isBooked ? "Band ✓" : "Band qilish"}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* Results Count */}

@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { Suspense } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -21,13 +21,16 @@ import { useAppState } from "@/context/AppStateContext";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { cn } from "@/lib/utils";
 
-export default function BusinessProfilePage() {
+function BusinessProfileContent() {
   const { username } = useParams<{ username: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const focusPlace = searchParams.get("place") || "";
   const { t, pick } = useLanguage();
   const {
     role,
     currentUser,
+    destinations,
     friends,
     tours,
     posts,
@@ -42,9 +45,18 @@ export default function BusinessProfilePage() {
   const cleanHandle = decodeURIComponent(username || "").replace(/^@/, "");
   const lowerHandle = cleanHandle.toLowerCase();
 
-  const orgTours = tours.filter(
+  const rawOrgTours = tours.filter(
     (tr) => tr.organizerUsername.toLowerCase() === lowerHandle
   );
+  const orgTours = focusPlace
+    ? [
+        ...rawOrgTours.filter((tr) => tr.destinationSlug === focusPlace),
+        ...rawOrgTours.filter((tr) => tr.destinationSlug !== focusPlace),
+      ]
+    : rawOrgTours;
+  const focusDest = focusPlace
+    ? destinations.find((d) => d.slug === focusPlace)
+    : undefined;
   const orgPosts = posts.filter(
     (p) => p.authorUsername.toLowerCase() === lowerHandle
   );
@@ -180,10 +192,10 @@ export default function BusinessProfilePage() {
             {phone && (
               <a
                 href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/15 transition"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/15 transition"
               >
                 <Phone className="h-3.5 w-3.5 text-[#8ec9b2]" />
-                {t.tours.callOrg}
+                {phone}
               </a>
             )}
           </div>
@@ -214,10 +226,12 @@ export default function BusinessProfilePage() {
 
       {/* Active Tours */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xl font-bold flex items-center gap-2">
             <Compass className="h-5 w-5 text-[var(--hava-ice)]" />
-            Tashkilotchi turlari ({orgTours.length})
+            {focusDest
+              ? `${pick(focusDest.name)} va boshqa turlar (${orgTours.length})`
+              : `Tashkilotchi turlari (${orgTours.length})`}
           </h2>
           <Link
             href="/tours"
@@ -235,10 +249,14 @@ export default function BusinessProfilePage() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {orgTours.map((tour) => {
               const isBooked = bookedTourIds.includes(tour.id);
+              const isFocusMatch = focusPlace && tour.destinationSlug === focusPlace;
               return (
                 <article
                   key={tour.id}
-                  className="hava-card rounded-2xl p-4 flex flex-col justify-between gap-4"
+                  className={cn(
+                    "hava-card rounded-2xl p-4 flex flex-col justify-between gap-4",
+                    isFocusMatch && "border-[#1f5c47] ring-1 ring-[#1f5c47]/40"
+                  )}
                 >
                   <div className="space-y-3">
                     <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-slate-900">
@@ -247,6 +265,11 @@ export default function BusinessProfilePage() {
                         alt={pick(tour.title)}
                         className="h-full w-full object-cover"
                       />
+                      {isFocusMatch && (
+                        <span className="absolute top-2.5 left-2.5 rounded-full bg-[#1f5c47] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                          So‘rovingizga mos ✓
+                        </span>
+                      )}
                       <span className="font-num absolute bottom-2.5 right-2.5 rounded-full bg-[#0b1622]/85 px-3 py-1 text-xs font-bold text-white">
                         {tour.priceUzs.toLocaleString("ru-RU")} so‘m
                       </span>
@@ -344,5 +367,15 @@ export default function BusinessProfilePage() {
         </section>
       )}
     </div>
+  );
+}
+
+export default function BusinessProfilePage() {
+  return (
+    <Suspense
+      fallback={<div className="p-10 text-center text-sm">Yuklanmoqda...</div>}
+    >
+      <BusinessProfileContent />
+    </Suspense>
   );
 }

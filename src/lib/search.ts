@@ -190,10 +190,20 @@ export function parseSearchIntent(rawQuery: string): ParsedIntent {
     inferredRegions.add("jizzakh");
   }
 
-  const keywords = q
+  const rawTokens = q
     .split(/[\s,.;!?]+/)
     .map((w) => w.replace(/^['"`]|['"`]$/g, ""))
     .filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
+
+  const keywords = Array.from(
+    new Set(
+      rawTokens.flatMap((w) => {
+        const stemmed =
+          w.length > 5 ? w.replace(/(dagi|ning|dan|ga|ka|da|ni)$/, "") : w;
+        return stemmed && stemmed !== w ? [w, stemmed] : [w];
+      })
+    )
+  );
 
   return {
     inferredCategories: Array.from(inferredCategories),

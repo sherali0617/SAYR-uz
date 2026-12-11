@@ -9,11 +9,15 @@ import {
   Building2,
   Calendar,
   Compass,
+  Lock,
   MapPin,
   MessageCircle,
+  Phone,
   Plus,
   Sparkles,
+  Trash2,
   TrendingUp,
+  Unlock,
   Users,
   X,
 } from "lucide-react";
@@ -28,8 +32,11 @@ export default function BusinessDashboardPage() {
     role,
     currentUser,
     tours,
+    tourBookings,
     destinations,
     addTour,
+    toggleTourStatus,
+    deleteTour,
     updateProfile,
   } = useAppState();
 
@@ -270,71 +277,158 @@ export default function BusinessDashboardPage() {
                 tr.seatsTotal > 0
                   ? Math.round((booked / tr.seatsTotal) * 100)
                   : 0;
+              const bookingsForTour = tourBookings.filter(
+                (b) => b.tourId === tr.id
+              );
+              const isClosed = tr.status === "closed";
               return (
                 <div
                   key={tr.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-4"
+                  className="rounded-2xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-4 space-y-3"
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <img
-                      src={tr.coverImage}
-                      alt={pick(tr.title)}
-                      className="h-16 w-20 shrink-0 rounded-xl object-cover"
-                    />
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold truncate">
-                          {pick(tr.title)}
-                        </span>
-                        {tr.isPromoted && (
-                          <span className="rounded-full bg-[#1f5c47] px-2 py-0.5 text-[10px] font-bold text-white shrink-0">
-                            TOP
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <img
+                        src={tr.coverImage}
+                        alt={pick(tr.title)}
+                        className="h-16 w-20 shrink-0 rounded-xl object-cover"
+                      />
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold truncate">
+                            {pick(tr.title)}
                           </span>
+                          {tr.isPromoted && (
+                            <span className="rounded-full bg-[#1f5c47] px-2 py-0.5 text-[10px] font-bold text-white shrink-0">
+                              TOP
+                            </span>
+                          )}
+                          {isClosed && (
+                            <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-500 shrink-0">
+                              Yopiq
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] opacity-70">
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="h-3 w-3" />
+                            {tr.departureDate}
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3 w-3" />
+                            {tr.destinationSlug}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 sm:min-w-[300px] justify-end">
+                      <div className="flex-1 min-w-[120px] space-y-1">
+                        <div className="flex justify-between text-[11px] font-num">
+                          <span>
+                            Band: {booked}/{tr.seatsTotal}
+                          </span>
+                          <span className="font-bold text-[var(--hava-ice)]">
+                            {pct}%
+                          </span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--hava-border)]">
+                          <div
+                            className="h-full rounded-full bg-[#1f5c47]"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void toggleTourStatus(tr.id)}
+                        title={isClosed ? "Turni ochish" : "Turni yopish"}
+                        className="shrink-0 inline-flex items-center gap-1 rounded-full border border-[var(--hava-border)] bg-[var(--hava-surface)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--hava-ice)]"
+                      >
+                        {isClosed ? (
+                          <>
+                            <Unlock className="h-3.5 w-3.5 text-[#1f5c47]" />
+                            Ochish
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="h-3.5 w-3.5 opacity-70" />
+                            Yopish
+                          </>
                         )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3 text-[11px] opacity-70">
-                        <span className="inline-flex items-center gap-1">
-                          <Calendar className="h-3 w-3" />
-                          {tr.departureDate}
-                        </span>
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="h-3 w-3" />
-                          {tr.destinationSlug}
-                        </span>
-                      </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          router.push(
+                            `/destinations/${encodeURIComponent(
+                              tr.destinationSlug
+                            )}`
+                          )
+                        }
+                        className="shrink-0 rounded-full border border-[var(--hava-border)] bg-[var(--hava-surface)] px-3 py-1.5 text-xs font-semibold hover:border-[var(--hava-ice)]"
+                      >
+                        Manzil
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deleteTour(tr.id)}
+                        title="Turni o‘chirish"
+                        className="shrink-0 rounded-full border border-rose-500/25 p-1.5 text-rose-500 hover:bg-rose-500/10"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-4 sm:min-w-[240px]">
-                    <div className="flex-1 space-y-1">
-                      <div className="flex justify-between text-[11px] font-num">
-                        <span>
-                          Band: {booked}/{tr.seatsTotal}
-                        </span>
-                        <span className="font-bold text-[var(--hava-ice)]">
-                          {pct}%
-                        </span>
-                      </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--hava-border)]">
-                        <div
-                          className="h-full rounded-full bg-[#1f5c47]"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
+                  {/* Booked Travelers List */}
+                  <div className="border-t border-[var(--hava-border)] pt-2.5">
+                    <div className="text-[11px] font-bold opacity-75 mb-2">
+                      Bron qilgan mijozlar ({bookingsForTour.length})
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        router.push(
-                          `/destinations/${encodeURIComponent(
-                            tr.destinationSlug
-                          )}`
-                        )
-                      }
-                      className="shrink-0 rounded-full border border-[var(--hava-border)] bg-[var(--hava-surface)] px-3.5 py-1.5 text-xs font-semibold hover:border-[var(--hava-ice)]"
-                    >
-                      Manzil
-                    </button>
+                    {bookingsForTour.length === 0 ? (
+                      <p className="text-[11px] opacity-55">
+                        Hali sayohatchilar bron qilmagan.
+                      </p>
+                    ) : (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {bookingsForTour.map((bk) => (
+                          <div
+                            key={bk.id}
+                            className="flex items-center justify-between gap-2 rounded-xl border border-[var(--hava-border)] bg-[var(--hava-surface)] px-3 py-2 text-xs min-w-0"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-bold truncate">
+                                {bk.fullName}{" "}
+                                <span className="font-normal opacity-65">
+                                  @{bk.username}
+                                </span>
+                              </div>
+                              <div className="text-[10px] opacity-70">
+                                {bk.seats} ta joy • {bk.createdAt}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {bk.phone && bk.phone.startsWith("+") && (
+                                <a
+                                  href={`tel:${bk.phone.replace(/[^\d+]/g, "")}`}
+                                  className="inline-flex items-center gap-1 rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--hava-ice)]"
+                                >
+                                  <Phone className="h-3 w-3" />
+                                  {bk.phone}
+                                </a>
+                              )}
+                              <Link
+                                href={`/chat?to=${encodeURIComponent(bk.username)}`}
+                                className="rounded-full border border-[var(--hava-border)] px-2.5 py-1 text-[10px] font-bold hover:border-[var(--hava-ice)]"
+                              >
+                                Chat
+                              </Link>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               );

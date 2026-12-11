@@ -173,7 +173,20 @@ export interface TourItem {
   coverImage: string;
   isPromoted: boolean;
   promotedLabel?: string;
+  status?: "active" | "closed";
   createdAtMs?: number;
+}
+
+export interface TourBookingItem {
+  id: string;
+  tourId: string;
+  userId: string;
+  username: string;
+  fullName: string;
+  phone: string;
+  seats: number;
+  note: string;
+  createdAt: string;
 }
 
 export interface CommentItem {

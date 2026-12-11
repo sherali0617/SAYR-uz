@@ -48,10 +48,12 @@ export default function ProfilePage() {
     reels,
     tours,
     collections,
+    bookedTourIds,
     savedDestinationIds,
     visitedDestinationIds,
     followingUsernames,
     toggleVisitedDestination,
+    cancelBooking,
     createCollection,
     deleteCollection,
     toggleDestinationInCollection,
@@ -119,6 +121,7 @@ export default function ProfilePage() {
       tr.organizerId === currentUser.id ||
       tr.organizerUsername === currentUser.username
   );
+  const myBookedTours = tours.filter((tr) => bookedTourIds.includes(tr.id));
 
   const tabs: { key: ProfileTab; label: string; icon: React.ElementType }[] = [
     ...(isOrganizer
@@ -263,6 +266,59 @@ export default function ProfilePage() {
           </Link>
         </div>
       </div>
+
+      {/* My Booked Tours Strip (when user has active bookings) */}
+      {myBookedTours.length > 0 && (
+        <div className="hava-card rounded-3xl p-4 sm:p-5 space-y-3 overflow-hidden">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm sm:text-base font-bold flex items-center gap-2">
+              <Compass className="h-4 w-4 text-[var(--hava-ice)]" />
+              Band qilgan turlarim ({myBookedTours.length})
+            </h2>
+            <Link
+              href="/tours"
+              className="text-xs font-semibold text-[var(--hava-ice)] hover:underline"
+            >
+              Barcha turlar →
+            </Link>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 min-w-0">
+            {myBookedTours.map((tr) => (
+              <div
+                key={tr.id}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-3 min-w-0"
+              >
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="text-xs sm:text-sm font-bold truncate">
+                    {pick(tr.title)}
+                  </div>
+                  <div className="text-[11px] opacity-70 truncate">
+                    @{tr.organizerUsername} • {tr.departureDate} •{" "}
+                    <span className="font-num font-bold text-[var(--hava-ice)]">
+                      {tr.priceUzs.toLocaleString("ru-RU")} so‘m
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Link
+                    href={`/business/${encodeURIComponent(tr.organizerUsername)}`}
+                    className="rounded-full border border-[var(--hava-border)] px-2.5 py-1 text-[10px] font-bold hover:border-[var(--hava-ice)]"
+                  >
+                    Profil
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void cancelBooking(tr.id)}
+                    className="rounded-full border border-rose-500/30 px-2.5 py-1 text-[10px] font-bold text-rose-500 hover:bg-rose-500/10"
+                  >
+                    Bekor qilish
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
