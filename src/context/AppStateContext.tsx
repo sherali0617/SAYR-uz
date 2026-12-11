@@ -176,7 +176,7 @@ interface AppStateContextValue {
   setDailyPickId: (destinationId: string) => void;
   addDestination: (
     dest: Omit<Destination, "id" | "viewsCount" | "rating" | "reviewsCount">
-  ) => void;
+  ) => Promise<{ ok: boolean; error?: string }>;
   deleteDestination: (id: string) => void;
   resolveReport: (id: string, status: "resolved" | "dismissed") => void;
 
@@ -189,6 +189,90 @@ interface AppStateContextValue {
 
 const isUuid = (id: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+const LEGACY_DEST_ID_BY_SLUG = new Map(
+  INITIAL_DESTINATIONS.map((d) => [d.slug, d.id])
+);
+
+const toLocalized = (
+  val: unknown,
+  fallback = ""
+): Destination["name"] => {
+  if (val && typeof val === "object") {
+    const obj = val as Record<string, unknown>;
+    const uz = String(obj.uz ?? obj.en ?? obj.ru ?? fallback);
+    const ru = String(obj.ru ?? uz);
+    const en = String(obj.en ?? uz);
+    return { uz, ru, en };
+  }
+  const s = typeof val === "string" ? val : fallback;
+  return { uz: s, ru: s, en: s };
+};
+
+const mapDbDestination = (row: Record<string, unknown>): Destination => {
+  const slug = String(row.slug);
+  const stableId = LEGACY_DEST_ID_BY_SLUG.get(slug) ?? String(row.id);
+  const vp = row.verified_price as Record<string, unknown> | null;
+  const ct = row.contact as Record<string, unknown> | null;
+  const galleryRaw = Array.isArray(row.gallery)
+    ? row.gallery.map((g) => String(g)).filter(Boolean)
+    : [];
+  const cover = String(row.cover_image || "/images/zomin-winter.jpg");
+  return {
+    id: stableId,
+    slug,
+    name: toLocalized(row.name, slug),
+    city: toLocalized(row.city, "O‘zbekiston"),
+    region: toLocalized(row.region, "O‘zbekiston"),
+    country: toLocalized(row.country, "O‘zbekiston"),
+    regionKey: String(row.region_key || "tashkent"),
+    category: (row.category as Destination["category"]) || "nature",
+    isInternational: Boolean(row.is_international),
+    description: toLocalized(row.description),
+    address: toLocalized(row.address),
+    directions: toLocalized(row.directions),
+    bestSeason: (row.best_season as Destination["bestSeason"]) || "spring",
+    travelTips: toLocalized(row.travel_tips),
+    openingHours: row.opening_hours ? toLocalized(row.opening_hours) : undefined,
+    verifiedPrice: vp
+      ? {
+          label: toLocalized(vp.label),
+          minUzs: typeof vp.minUzs === "number" ? vp.minUzs : undefined,
+          isFree: typeof vp.isFree === "boolean" ? vp.isFree : undefined,
+        }
+      : undefined,
+    priceTier: (row.price_tier as Destination["priceTier"]) || "unverified",
+    contact: ct
+      ? {
+          phone: ct.phone ? String(ct.phone) : undefined,
+          website: ct.website ? String(ct.website) : undefined,
+        }
+      : undefined,
+    tags: Array.isArray(row.tags) ? row.tags.map((t) => String(t)) : [],
+    coordinates: {
+      lat: Number(row.lat ?? 41.311),
+      lng: Number(row.lng ?? 69.279),
+    },
+    altitudeMeters: Number(row.altitude_meters ?? 500),
+    winterTempC:
+      row.winter_temp_c !== null && row.winter_temp_c !== undefined
+        ? Number(row.winter_temp_c)
+        : undefined,
+    coverImage: cover,
+    gallery: galleryRaw.length > 0 ? galleryRaw : [cover],
+    videoUrl: row.video_url ? String(row.video_url) : undefined,
+    rating:
+      row.rating !== null && row.rating !== undefined
+        ? Number(row.rating)
+        : null,
+    reviewsCount: 0,
+    viewsCount: Number(row.views_count ?? 0),
+    lastUpdated: String(row.last_updated || "2026-12-11"),
+    isTrending: Boolean(row.is_trending),
+    isWinterPick: Boolean(row.is_winter_pick),
+    isTashkentTop: Boolean(row.is_tashkent_top),
+  };
+};
 
 const runDb = (op: PromiseLike<{ error: unknown }>) => {
   void Promise.resolve(op).then(
@@ -210,7 +294,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [destinations, setDestinations] =
     useState<Destination[]>(INITIAL_DESTINATIONS);
-  const [dailyPickId, setDailyPickId] = useState<string>("dest-tashkent-city");
+  const [dailyPickId, setDailyPickIdState] = useState<string>("dest-tashkent-city");
   const [rawReels, setRawReels] = useState<ReelItem[]>(INITIAL_REELS);
   const [rawPosts, setRawPosts] = useState<PostItem[]>(INITIAL_POSTS);
   const [rawTours, setRawTours] = useState<TourItem[]>(INITIAL_TOURS);
@@ -449,6 +533,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) return;
 
     const loadSupabaseSessionAndData = async () => {
+      let userSavedSlugs: string[] | null = null;
+      let userVisitedSlugs: string[] | null = null;
       try {
         const {
           data: { user },
@@ -546,14 +632,16 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           });
 
           if (savedRows) {
+            userSavedSlugs = savedRows.map((s) => String(s.destination_slug));
             const savedIds = INITIAL_DESTINATIONS.filter((d) =>
-              savedRows.some((s) => s.destination_slug === d.slug)
+              userSavedSlugs?.includes(d.slug)
             ).map((d) => d.id);
             setSavedDestinationIds(savedIds);
           }
           if (visitedRows) {
+            userVisitedSlugs = visitedRows.map((v) => String(v.destination_slug));
             const visitedIds = INITIAL_DESTINATIONS.filter((d) =>
-              visitedRows.some((v) => v.destination_slug === d.slug)
+              userVisitedSlugs?.includes(d.slug)
             ).map((d) => d.id);
             setVisitedDestinationIds(visitedIds);
           }
@@ -701,8 +789,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         setAuthLoading(false);
       }
 
-      // Fetch real posts, reels, tours, comments, chat messages, and public user profiles
+      // Fetch real destinations, app settings, posts, reels, tours, comments, chat messages, and public user profiles
       const [
+        { data: dbDestinations, error: destsErr },
+        { data: dbDailyPick },
         { data: dbPosts },
         { data: dbReels },
         { data: dbTours },
@@ -711,18 +801,32 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         { data: dbProfiles },
       ] = await Promise.all([
         supabase
+          .from("destinations")
+          .select("*")
+          .order("is_tashkent_top", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(100),
+        supabase
+          .from("app_settings")
+          .select("key, value")
+          .eq("key", "daily_pick_slug")
+          .maybeSingle(),
+        supabase
           .from("posts")
           .select("*, profiles(username, full_name, avatar_url)")
+          .eq("status", "active")
           .order("created_at", { ascending: false })
           .limit(30),
         supabase
           .from("reels")
           .select("*, profiles(username, full_name, avatar_url)")
+          .eq("status", "active")
           .order("created_at", { ascending: false })
           .limit(30),
         supabase
           .from("tours")
           .select("*, profiles(username, full_name)")
+          .neq("status", "hidden")
           .order("created_at", { ascending: false })
           .limit(30),
         supabase
@@ -740,6 +844,39 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           .select("*")
           .limit(40),
       ]);
+
+      let activeDestinations = INITIAL_DESTINATIONS;
+      if (!destsErr && dbDestinations && dbDestinations.length > 0) {
+        const mappedDests = dbDestinations.map((row) =>
+          mapDbDestination(row as Record<string, unknown>)
+        );
+        activeDestinations = mappedDests;
+        setDestinations(mappedDests);
+
+        if (userSavedSlugs) {
+          setSavedDestinationIds(
+            mappedDests
+              .filter((d) => userSavedSlugs?.includes(d.slug))
+              .map((d) => d.id)
+          );
+        }
+        if (userVisitedSlugs) {
+          setVisitedDestinationIds(
+            mappedDests
+              .filter((d) => userVisitedSlugs?.includes(d.slug))
+              .map((d) => d.id)
+          );
+        }
+      }
+
+      if (dbDailyPick?.value && typeof dbDailyPick.value === "string") {
+        const pickMatch = activeDestinations.find(
+          (d) => d.slug === dbDailyPick.value
+        );
+        if (pickMatch) {
+          setDailyPickIdState(pickMatch.id);
+        }
+      }
 
       if (dbProfiles && dbProfiles.length > 0) {
         const mappedUsers: FriendContact[] = dbProfiles
@@ -2427,32 +2564,139 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const addDestination = (
+  const setDailyPickId = (destinationId: string) => {
+    setDailyPickIdState(destinationId);
+    if (supabase && role === "admin") {
+      const dest = destinations.find((d) => d.id === destinationId);
+      if (dest) {
+        runDb(
+          supabase.from("app_settings").upsert({
+            key: "daily_pick_slug",
+            value: dest.slug,
+          })
+        );
+      }
+    }
+  };
+
+  const addDestination = async (
     dest: Omit<Destination, "id" | "viewsCount" | "rating" | "reviewsCount">
-  ) => {
-    if (role !== "admin") return;
-    setDestinations((prev) => [
-      {
-        ...dest,
-        id: `dest-${Date.now()}`,
-        viewsCount: 0,
-        reviewsCount: 0,
-        rating: null,
-      },
-      ...prev,
-    ]);
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (role !== "admin") {
+      return { ok: false, error: "Faqat admin manzil qo‘sha oladi." };
+    }
+    const tempId = `dest-${Date.now()}`;
+    const optimistic: Destination = {
+      ...dest,
+      id: tempId,
+      viewsCount: 0,
+      reviewsCount: 0,
+      rating: null,
+    };
+    setDestinations((prev) => [optimistic, ...prev]);
+
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("destinations")
+        .insert({
+          slug: dest.slug,
+          name: dest.name,
+          city: dest.city,
+          region: dest.region,
+          country: dest.country,
+          region_key: dest.regionKey,
+          category: dest.category,
+          is_international: Boolean(dest.isInternational),
+          description: dest.description,
+          address: dest.address,
+          directions: dest.directions,
+          best_season: dest.bestSeason,
+          travel_tips: dest.travelTips,
+          opening_hours: dest.openingHours ?? null,
+          verified_price: dest.verifiedPrice ?? null,
+          price_tier: dest.priceTier,
+          contact: dest.contact ?? null,
+          tags: dest.tags,
+          lat: dest.coordinates.lat,
+          lng: dest.coordinates.lng,
+          altitude_meters: dest.altitudeMeters,
+          winter_temp_c: dest.winterTempC ?? null,
+          cover_image: dest.coverImage,
+          gallery: dest.gallery,
+          video_url: dest.videoUrl ?? null,
+          rating: null,
+          last_updated: dest.lastUpdated,
+          is_trending: Boolean(dest.isTrending),
+          is_winter_pick: Boolean(dest.isWinterPick),
+          is_tashkent_top: Boolean(dest.isTashkentTop),
+        })
+        .select("*")
+        .single();
+
+      if (error || !data) {
+        setDestinations((prev) => prev.filter((d) => d.id !== tempId));
+        const errMsg = error?.message || "Manzilni bazaga saqlab bo‘lmadi.";
+        triggerSafetyAlert(errMsg);
+        return { ok: false, error: errMsg };
+      }
+
+      const saved = mapDbDestination(data as Record<string, unknown>);
+      setDestinations((prev) =>
+        prev.map((d) => (d.id === tempId ? saved : d))
+      );
+    }
+
+    return { ok: true };
   };
 
   const deleteDestination = (id: string) => {
     if (role !== "admin") return;
+    const target = destinations.find((d) => d.id === id);
     setDestinations((prev) => prev.filter((d) => d.id !== id));
+    if (supabase && target) {
+      runDb(supabase.from("destinations").delete().eq("slug", target.slug));
+    }
   };
 
   const resolveReport = (id: string, status: "resolved" | "dismissed") => {
     if (role !== "admin") return;
+    const targetReport = reports.find((r) => r.id === id);
     setReports((prev) =>
       prev.map((r) => (r.id === id ? { ...r, status } : r))
     );
+    if (status === "resolved" && targetReport) {
+      if (targetReport.targetType === "post") {
+        setRawPosts((prev) => prev.filter((p) => p.id !== targetReport.targetId));
+        if (supabase && isUuid(targetReport.targetId)) {
+          runDb(
+            supabase
+              .from("posts")
+              .update({ status: "hidden" })
+              .eq("id", targetReport.targetId)
+          );
+        }
+      } else if (targetReport.targetType === "reel") {
+        setRawReels((prev) => prev.filter((r) => r.id !== targetReport.targetId));
+        if (supabase && isUuid(targetReport.targetId)) {
+          runDb(
+            supabase
+              .from("reels")
+              .update({ status: "hidden" })
+              .eq("id", targetReport.targetId)
+          );
+        }
+      } else if (targetReport.targetType === "tour") {
+        setRawTours((prev) => prev.filter((t) => t.id !== targetReport.targetId));
+        if (supabase && isUuid(targetReport.targetId)) {
+          runDb(
+            supabase
+              .from("tours")
+              .update({ status: "hidden" })
+              .eq("id", targetReport.targetId)
+          );
+        }
+      }
+    }
     if (supabase && isUuid(id)) {
       runDb(supabase.from("reports").update({ status }).eq("id", id));
     }

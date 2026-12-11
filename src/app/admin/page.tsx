@@ -13,13 +13,16 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
-import { CategorySlug } from "@/types/hava";
+import { REGIONS_LIST } from "@/data/mockData";
+import { uploadMediaToSupabase } from "@/lib/supabase/storage";
+import { CategorySlug, PriceTier } from "@/types/hava";
 
 export default function AdminDashboardPage() {
-  const { t, pick } = useLanguage();
+  const { t, locale, pick } = useLanguage();
   const {
     authLoading,
     role,
+    currentUser,
     destinations,
     reels,
     comments,
@@ -32,10 +35,18 @@ export default function AdminDashboardPage() {
   } = useAppState();
 
   const [nameUz, setNameUz] = useState("");
-  const [regionUz, setRegionUz] = useState("Toshkent viloyati");
+  const [regionKey, setRegionKey] = useState(REGIONS_LIST[0]?.key || "tashkent");
+  const [cityUz, setCityUz] = useState("Toshkent");
+  const [addressUz, setAddressUz] = useState("");
   const [category, setCategory] = useState<CategorySlug>("nature");
-  const [altitudeMeters, setAltitudeMeters] = useState(1950);
+  const [priceTier, setPriceTier] = useState<PriceTier>("unverified");
+  const [altitudeMeters, setAltitudeMeters] = useState(500);
+  const [lat, setLat] = useState(41.3111);
+  const [lng, setLng] = useState(69.2797);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [descUz, setDescUz] = useState("");
+  const [savingDest, setSavingDest] = useState(false);
+  const [destStatus, setDestStatus] = useState("");
 
   if (authLoading) {
     return (
@@ -72,23 +83,57 @@ export default function AdminDashboardPage() {
 
   const pendingReports = reports.filter((r) => r.status === "pending");
 
-  const handleAddDest = (e: React.FormEvent) => {
+  const handleAddDest = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nameUz.trim() || !descUz.trim()) return;
+    if (!nameUz.trim() || !descUz.trim() || savingDest) return;
+    setSavingDest(true);
+    setDestStatus("");
+
+    const selectedRegion =
+      REGIONS_LIST.find((r) => r.key === regionKey) ?? REGIONS_LIST[0];
+    const cleanCity = cityUz.trim() || selectedRegion.uz;
     const slug = `${nameUz
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString().slice(-4)}`;
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")}-${Date.now().toString().slice(-4)}`;
 
-    addDestination({
+    let coverUrl = "/images/zomin-winter.jpg";
+    if (coverFile && currentUser) {
+      const { url, error } = await uploadMediaToSupabase(
+        coverFile,
+        currentUser.id,
+        "posts"
+      );
+      if (error || !url) {
+        setDestStatus(error || "Rasmni yuklab bo‘lmadi.");
+        setSavingDest(false);
+        return;
+      }
+      coverUrl = url;
+    }
+
+    const res = await addDestination({
       slug,
-      name: { uz: nameUz, ru: nameUz, en: nameUz },
-      city: { uz: regionUz, ru: regionUz, en: regionUz },
-      region: { uz: regionUz, ru: regionUz, en: regionUz },
-      country: { uz: "O‘zbekiston", ru: "Узбекистан", en: "Uzbekistan" },
-      regionKey: "tashkent",
+      name: { uz: nameUz.trim(), ru: nameUz.trim(), en: nameUz.trim() },
+      city: { uz: cleanCity, ru: cleanCity, en: cleanCity },
+      region: {
+        uz: selectedRegion.uz,
+        ru: selectedRegion.ru,
+        en: selectedRegion.en,
+      },
+      country:
+        regionKey === "international"
+          ? { uz: "Xalqaro", ru: "Международный", en: "International" }
+          : { uz: "O‘zbekiston", ru: "Узбекистан", en: "Uzbekistan" },
+      regionKey,
       category,
-      description: { uz: descUz, ru: descUz, en: descUz },
-      address: { uz: regionUz, ru: regionUz, en: regionUz },
+      isInternational: regionKey === "international" || category === "international",
+      description: { uz: descUz.trim(), ru: descUz.trim(), en: descUz.trim() },
+      address: {
+        uz: addressUz.trim() || cleanCity,
+        ru: addressUz.trim() || cleanCity,
+        en: addressUz.trim() || cleanCity,
+      },
       directions: {
         uz: "Markaziy yo‘l orqali qulay yetib borish mumkin.",
         ru: "Удобный подъезд по основной трассе.",
@@ -100,21 +145,30 @@ export default function AdminDashboardPage() {
         ru: "Возьмите подходящую по сезону одежду и камеру.",
         en: "Pack seasonal gear and a camera.",
       },
-      priceTier: "unverified",
-      tags: [category, regionUz.toLowerCase()],
+      priceTier,
+      tags: [category, cleanCity.toLowerCase(), selectedRegion.key],
       coordinates: {
-        lat: 41.3,
-        lng: 69.2,
+        lat: Number(lat) || 41.3111,
+        lng: Number(lng) || 69.2797,
       },
-      altitudeMeters,
-      coverImage: "/images/zomin-winter.jpg",
-      gallery: ["/images/zomin-winter.jpg"],
+      altitudeMeters: Number(altitudeMeters) || 500,
+      coverImage: coverUrl,
+      gallery: [coverUrl],
       lastUpdated: new Date().toISOString().slice(0, 10),
       isTrending: true,
     });
 
+    setSavingDest(false);
+    if (!res.ok) {
+      setDestStatus(res.error || "Xatolik yuz berdi.");
+      return;
+    }
+
     setNameUz("");
+    setAddressUz("");
     setDescUz("");
+    setCoverFile(null);
+    setDestStatus("Manzil bazaga saqlandi ✓");
   };
 
   return (
@@ -172,13 +226,17 @@ export default function AdminDashboardPage() {
             className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
           />
           <div className="grid grid-cols-2 gap-3">
-            <input
-              type="text"
-              value={regionUz}
-              onChange={(e) => setRegionUz(e.target.value)}
-              placeholder="Viloyat"
+            <select
+              value={regionKey}
+              onChange={(e) => setRegionKey(e.target.value)}
               className="rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
-            />
+            >
+              {REGIONS_LIST.map((r) => (
+                <option key={r.key} value={r.key}>
+                  {r[locale]}
+                </option>
+              ))}
+            </select>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value as CategorySlug)}
@@ -194,13 +252,71 @@ export default function AdminDashboardPage() {
               <option value="international">{t.categories.international}</option>
             </select>
           </div>
-          <label className="block space-y-1 text-xs">
-            <span className="opacity-70">{t.destination.altitude} (m)</span>
+          <div className="grid grid-cols-2 gap-3">
             <input
-              type="number"
-              value={altitudeMeters}
-              onChange={(e) => setAltitudeMeters(Number(e.target.value))}
-              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-sm outline-none"
+              type="text"
+              value={cityUz}
+              onChange={(e) => setCityUz(e.target.value)}
+              placeholder="Shahar / tuman"
+              className="rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
+            />
+            <select
+              value={priceTier}
+              onChange={(e) => setPriceTier(e.target.value as PriceTier)}
+              className="rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2.5 text-sm outline-none"
+            >
+              <option value="free">Bepul</option>
+              <option value="budget">Byudjet</option>
+              <option value="mid">O‘rtacha</option>
+              <option value="premium">Premium</option>
+              <option value="unverified">Narx tasdiqlanmagan</option>
+            </select>
+          </div>
+          <input
+            type="text"
+            value={addressUz}
+            onChange={(e) => setAddressUz(e.target.value)}
+            placeholder="Aniq manzil (ko‘cha, tuman)"
+            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
+          />
+          <div className="grid grid-cols-3 gap-2">
+            <label className="block space-y-1 text-xs">
+              <span className="opacity-70">{t.destination.altitude} (m)</span>
+              <input
+                type="number"
+                value={altitudeMeters}
+                onChange={(e) => setAltitudeMeters(Number(e.target.value))}
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-sm outline-none"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="opacity-70">Latitude</span>
+              <input
+                type="number"
+                step="0.0001"
+                value={lat}
+                onChange={(e) => setLat(Number(e.target.value))}
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-sm outline-none"
+              />
+            </label>
+            <label className="block space-y-1 text-xs">
+              <span className="opacity-70">Longitude</span>
+              <input
+                type="number"
+                step="0.0001"
+                value={lng}
+                onChange={(e) => setLng(Number(e.target.value))}
+                className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-sm outline-none"
+              />
+            </label>
+          </div>
+          <label className="block space-y-1 text-xs">
+            <span className="opacity-70">Muqova rasmi (ixtiyoriy)</span>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => setCoverFile(e.target.files?.[0] ?? null)}
+              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-2 text-xs"
             />
           </label>
           <textarea
@@ -211,11 +327,17 @@ export default function AdminDashboardPage() {
             placeholder="Manzil haqida qisqacha tavsif..."
             className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
           />
+          {destStatus && (
+            <p className="text-xs font-semibold text-[var(--hava-ice)]">
+              {destStatus}
+            </p>
+          )}
           <button
             type="submit"
-            className="rounded-full bg-[#1f5c47] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#2b755b] transition"
+            disabled={savingDest}
+            className="rounded-full bg-[#1f5c47] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#2b755b] transition disabled:opacity-60"
           >
-            {t.admin.addDestination}
+            {savingDest ? "Saqlanmoqda..." : t.admin.addDestination}
           </button>
         </form>
 

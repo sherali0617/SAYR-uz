@@ -90,11 +90,14 @@ export default function DestinationDetailPage() {
     (tr) => tr.destinationSlug === destination.slug
   );
   const placeReviews = comments.filter(
-    (c) => c.targetType === "destination" && c.targetId === destination.id
+    (c) =>
+      c.targetType === "destination" &&
+      (c.targetId === destination.id || c.targetId === destination.slug)
   );
   const { realRating, reviewsCount } = computeDestinationRating(
     destination.id,
-    comments
+    comments,
+    destination.slug
   );
   const nearbyPlaces = getNearbyDestinations(destination, destinations, 3);
 

@@ -209,10 +209,14 @@ export function parseSearchIntent(rawQuery: string): ParsedIntent {
  */
 export function computeDestinationRating(
   destinationId: string,
-  comments: CommentItem[]
+  comments: CommentItem[],
+  destinationSlug?: string
 ): { realRating: number | null; reviewsCount: number } {
   const destReviews = comments.filter(
-    (c) => c.targetType === "destination" && c.targetId === destinationId
+    (c) =>
+      c.targetType === "destination" &&
+      (c.targetId === destinationId ||
+        (destinationSlug && c.targetId === destinationSlug))
   );
   const rated = destReviews.filter(
     (c) => typeof c.rating === "number" && c.rating >= 1 && c.rating <= 5
@@ -274,7 +278,8 @@ export function searchDestinations(
 
     const { realRating, reviewsCount } = computeDestinationRating(
       dest.id,
-      comments
+      comments,
+      dest.slug
     );
 
     if (filters.category !== "all" && dest.category !== filters.category) {
