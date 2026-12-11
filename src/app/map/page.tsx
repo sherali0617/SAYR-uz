@@ -15,7 +15,10 @@ import {
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { REGIONS_LIST } from "@/data/mockData";
-import { computeDestinationRating, haversineKm } from "@/lib/search";
+import { computeDestinationRating } from "@/lib/search";
+import { GeolocationService } from "@/services/location/GeolocationService";
+import { LocationService } from "@/services/location/LocationService";
+import { StartRouteButton } from "@/components/map/StartRouteModal";
 import { CategorySlug, Destination } from "@/types/hava";
 
 const DynamicMap = dynamic(
@@ -47,6 +50,7 @@ function MapContent() {
     lng: number;
   } | null>(null);
   const [locStatus, setLocStatus] = useState<string>("");
+  const [geoWarning, setGeoWarning] = useState<string>("");
 
   const filtered = useMemo(() => {
     return destinations.filter((d) => {
@@ -59,32 +63,35 @@ function MapContent() {
     });
   }, [destinations, region, category]);
 
-  const requestLocation = () => {
-    if (!navigator.geolocation) {
-      setLocStatus(t.map.locationDenied);
+  const requestLocation = async () => {
+    setGeoWarning("");
+    setLocStatus(t.map.locating);
+    const res = await GeolocationService.getCurrentPosition({
+      forceRefresh: true,
+      locale,
+    });
+    if (!res.ok) {
+      setLocStatus("");
+      setGeoWarning(res.message);
       return;
     }
-    setLocStatus(t.map.locating);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setUserCoords({
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        });
-        setLocStatus("");
-      },
-      () => {
-        setLocStatus(t.map.locationDenied);
-      }
-    );
+    setUserCoords({ lat: res.coords.lat, lng: res.coords.lng });
+    setLocStatus("");
+    if (res.lowAccuracyWarning) {
+      setGeoWarning(
+        "GPS aniqligi pastroq (bino ichida bo‘lishingiz mumkin). Natija taxminiy ko‘rsatildi."
+      );
+    }
   };
 
   const selectedStats = selected
-    ? computeDestinationRating(selected.id, comments)
+    ? computeDestinationRating(selected.id, comments, selected.slug)
     : { realRating: null, reviewsCount: 0 };
 
   const selectedDist =
-    selected && userCoords ? haversineKm(userCoords, selected.coordinates) : null;
+    selected && userCoords
+      ? LocationService.calculateDistanceKm(userCoords, selected.coordinates)
+      : null;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
@@ -139,6 +146,12 @@ function MapContent() {
           </button>
         </div>
       </div>
+
+      {geoWarning && (
+        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+          {geoWarning}
+        </div>
+      )}
 
       {/* Map + Selected Preview Card */}
       <div className="grid gap-6 lg:grid-cols-12 items-start">
@@ -210,13 +223,21 @@ function MapContent() {
                   )}
                 </div>
 
-                <Link
-                  href={`/destinations/${selected.slug}`}
-                  className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0b1622] px-4 py-2.5 text-xs font-bold text-white transition hover:opacity-90"
-                >
-                  {t.map.openDetails}
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                <div className="space-y-2 pt-1">
+                  <Link
+                    href={`/destinations/${selected.slug}`}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0b1622] px-4 py-2.5 text-xs font-bold text-white transition hover:opacity-90"
+                  >
+                    {t.map.openDetails}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                  <StartRouteButton
+                    lat={selected.coordinates.lat}
+                    lng={selected.coordinates.lng}
+                    placeName={pick(selected.name)}
+                    address={pick(selected.address)}
+                  />
+                </div>
               </div>
             </div>
           )}

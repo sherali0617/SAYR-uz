@@ -25,6 +25,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { HavaAiConcierge } from "@/components/ai/HavaAiConcierge";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { DestinationService } from "@/services/location/DestinationService";
 import { Destination } from "@/types/hava";
 import { cn, formatNumber } from "@/lib/utils";
 
@@ -435,9 +436,18 @@ export default function HomePage() {
           ) : (
             <div className="grid gap-5 sm:grid-cols-2">
               {visibleFeedPosts.map((post) => {
-                const linkedDest = destinations.find(
-                  (d) => d.slug === post.destinationSlug
+                const resolvedLocation = DestinationService.resolvePostLocation(
+                  post,
+                  destinations,
+                  locale
                 );
+                const linkedDest = resolvedLocation?.destination;
+                const locationHref =
+                  post.locationSource === "map_pick" || !linkedDest
+                    ? resolvedLocation
+                      ? `/location?post=${encodeURIComponent(post.id)}`
+                      : "/explore"
+                    : `/destinations/${linkedDest.slug}`;
                 const linkedTour = tours.find(
                   (tr) => tr.destinationSlug === post.destinationSlug
                 );
@@ -509,14 +519,14 @@ export default function HomePage() {
                               </button>
                             )}
                           </div>
-                          {linkedDest && (
+                          {resolvedLocation && (
                             <Link
-                              href={`/destinations/${linkedDest.slug}`}
+                              href={locationHref}
                               className="text-[11px] text-[var(--hava-ice)] hover:underline flex items-center gap-0.5 truncate"
                             >
                               <MapPin className="h-3 w-3 shrink-0" />
                               <span className="truncate">
-                                {pick(linkedDest.name)}
+                                {resolvedLocation.title}
                               </span>
                             </Link>
                           )}
@@ -548,11 +558,7 @@ export default function HomePage() {
                       className="relative aspect-[4/3] overflow-hidden bg-slate-900 select-none"
                     >
                       <Link
-                        href={
-                          linkedDest
-                            ? `/destinations/${linkedDest.slug}`
-                            : "/explore"
-                        }
+                        href={locationHref}
                         className="block h-full w-full"
                       >
                         <img

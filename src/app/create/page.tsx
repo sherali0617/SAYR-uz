@@ -15,6 +15,8 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { uploadMediaToSupabase } from "@/lib/supabase/storage";
 import { moderateText, verifyMediaMagicBytes } from "@/lib/security";
+import { PostLocationPicker } from "@/components/map/PostLocationPicker";
+import { PostLocationData } from "@/services/location/types";
 import { cn } from "@/lib/utils";
 
 function CreateContent() {
@@ -26,10 +28,20 @@ function CreateContent() {
   const { authLoading, role, currentUser, destinations, addUserPost, addUserReel } =
     useAppState();
 
+  const defaultDest = destinations[0];
   const [mode, setMode] = useState<"post" | "reel">(initialMode);
   const [destinationSlug, setDestinationSlug] = useState(
-    destinations[0]?.slug || ""
+    defaultDest?.slug || ""
   );
+  const [postLocation, setPostLocation] = useState<PostLocationData>(() => ({
+    destinationSlug: defaultDest?.slug || "tashkent-city-park",
+    latitude: defaultDest?.coordinates.lat ?? 41.3156,
+    longitude: defaultDest?.coordinates.lng ?? 69.2485,
+    placeName: defaultDest ? pick(defaultDest.name) : "Tashkent City Parki",
+    address: defaultDest ? pick(defaultDest.address) : "Toshkent",
+    locationSource: "catalog",
+    locationVerified: true,
+  }));
   const [caption, setCaption] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>(
@@ -151,7 +163,12 @@ function CreateContent() {
       setDone(true);
       setTimeout(() => router.push("/reels"), 700);
     } else {
-      const res = await addUserPost(destinationSlug, finalUrl, mod.sanitized);
+      const res = await addUserPost(
+        postLocation.destinationSlug || destinationSlug,
+        finalUrl,
+        mod.sanitized,
+        postLocation
+      );
       setUploading(false);
       if (!res.ok) {
         setError(res.error || "Postni saqlashda xatolik yuz berdi.");
@@ -280,20 +297,32 @@ function CreateContent() {
           </div>
         </div>
 
-        <label className="block space-y-1.5 text-xs">
-          <span className="opacity-75">{t.create.selectPlace}</span>
-          <select
-            value={destinationSlug}
-            onChange={(e) => setDestinationSlug(e.target.value)}
-            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
-          >
-            {destinations.map((d) => (
-              <option key={d.id} value={d.slug}>
-                {pick(d.name)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {mode === "post" ? (
+          <PostLocationPicker
+            value={postLocation}
+            onChange={(next) => {
+              setPostLocation(next);
+              if (next.destinationSlug && next.destinationSlug !== "custom-pin") {
+                setDestinationSlug(next.destinationSlug);
+              }
+            }}
+          />
+        ) : (
+          <label className="block space-y-1.5 text-xs">
+            <span className="opacity-75">{t.create.selectPlace}</span>
+            <select
+              value={destinationSlug}
+              onChange={(e) => setDestinationSlug(e.target.value)}
+              className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
+            >
+              {destinations.map((d) => (
+                <option key={d.id} value={d.slug}>
+                  {pick(d.name)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <label className="block space-y-1.5 text-xs">
           <span className="opacity-75">{t.create.captionLabel}</span>

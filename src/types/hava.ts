@@ -146,6 +146,12 @@ export interface PostItem {
   authorUsername: string;
   authorAvatar: string;
   destinationSlug: string;
+  latitude?: number;
+  longitude?: number;
+  placeName?: string;
+  address?: string;
+  locationSource?: "catalog" | "map_pick" | "search";
+  locationVerified?: boolean;
   imageUrl: string;
   caption: LocalizedText;
   likesCount: number;

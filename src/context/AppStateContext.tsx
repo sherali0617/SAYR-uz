@@ -38,6 +38,8 @@ import {
   sanitizePlainText,
 } from "@/lib/security";
 import { isVideoMediaUrl } from "@/lib/utils";
+import { PostLocationIntegration } from "@/services/location/PostLocationIntegration";
+import { PostLocationData } from "@/services/location/types";
 import {
   ActivityNotification,
   ChatMessage,
@@ -147,7 +149,8 @@ interface AppStateContextValue {
   addUserPost: (
     destinationSlug: string,
     imageUrl: string,
-    caption: string
+    caption: string,
+    location?: PostLocationData
   ) => Promise<{ ok: boolean; error?: string }>;
   deleteUserPost: (postId: string) => Promise<void>;
   addUserReel: (
@@ -998,6 +1001,22 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             authorUsername: prof?.username || "sayr_user",
             authorAvatar: prof?.avatar_url || "SU",
             destinationSlug: String(p.destination_slug),
+            latitude:
+              typeof p.latitude === "number" ? Number(p.latitude) : undefined,
+            longitude:
+              typeof p.longitude === "number" ? Number(p.longitude) : undefined,
+            placeName: p.place_name ? String(p.place_name) : undefined,
+            address: p.address ? String(p.address) : undefined,
+            locationSource:
+              p.location_source === "catalog" ||
+              p.location_source === "map_pick" ||
+              p.location_source === "search"
+                ? p.location_source
+                : undefined,
+            locationVerified:
+              typeof p.location_verified === "boolean"
+                ? p.location_verified
+                : undefined,
             imageUrl: String(p.image_url),
             caption: { uz: cap, ru: cap, en: cap },
             likesCount: Number(p.likes_count || 0),
@@ -2425,7 +2444,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const addUserPost = async (
     destinationSlug: string,
     imageUrl: string,
-    caption: string
+    caption: string,
+    location?: PostLocationData
   ): Promise<{ ok: boolean; error?: string }> => {
     if (!currentUser) return { ok: false, error: "Avval tizimga kiring." };
     const mod = moderateText(caption, { maxLength: 600 });
@@ -2434,6 +2454,39 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       triggerSafetyAlert(msg);
       return { ok: false, error: msg };
     }
+
+    let validatedLoc: PostLocationData | undefined;
+    if (location) {
+      const localCheck = PostLocationIntegration.buildPayload(location);
+      if (!localCheck.ok) {
+        triggerSafetyAlert(localCheck.error);
+        return { ok: false, error: localCheck.error };
+      }
+      validatedLoc = localCheck.data;
+
+      try {
+        const res = await fetch("/api/locations/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(validatedLoc),
+        });
+        const body = (await res.json()) as {
+          ok?: boolean;
+          data?: PostLocationData;
+          error?: string;
+        };
+        if (!res.ok || !body.ok || !body.data) {
+          const msg = body.error || "Joylashuv koordinatalari yaroqsiz.";
+          triggerSafetyAlert(msg);
+          return { ok: false, error: msg };
+        }
+        validatedLoc = body.data;
+      } catch {
+        // Offline / network fallback keeps validated localCheck.data + DB CHECK constraint protection
+      }
+    }
+
+    const effectiveSlug = validatedLoc?.destinationSlug || destinationSlug;
     const cleanCaption = mod.sanitized;
     const tempId = `post-${Date.now()}`;
     const newPost: PostItem = {
@@ -2442,7 +2495,13 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       authorName: currentUser.fullName,
       authorUsername: currentUser.username,
       authorAvatar: currentUser.avatarUrl,
-      destinationSlug,
+      destinationSlug: effectiveSlug,
+      latitude: validatedLoc?.latitude,
+      longitude: validatedLoc?.longitude,
+      placeName: validatedLoc?.placeName,
+      address: validatedLoc?.address,
+      locationSource: validatedLoc?.locationSource,
+      locationVerified: validatedLoc?.locationVerified,
       imageUrl,
       caption: { uz: cleanCaption, ru: cleanCaption, en: cleanCaption },
       likesCount: 0,
@@ -2474,16 +2533,42 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           error: "Profil bazada yaratilmadi. Qayta login qilib ko‘ring.",
         };
       }
-      const { data, error } = await supabase
+
+      const insertPayload: Record<string, unknown> = {
+        author_id: currentUser.id,
+        destination_slug: effectiveSlug,
+        image_url: imageUrl,
+        caption: cleanCaption,
+      };
+      if (validatedLoc) {
+        insertPayload.latitude = validatedLoc.latitude;
+        insertPayload.longitude = validatedLoc.longitude;
+        insertPayload.place_name = validatedLoc.placeName;
+        insertPayload.address = validatedLoc.address ?? null;
+        insertPayload.location_source = validatedLoc.locationSource;
+        insertPayload.location_verified = validatedLoc.locationVerified;
+      }
+
+      let { data, error } = await supabase
         .from("posts")
-        .insert({
-          author_id: currentUser.id,
-          destination_slug: destinationSlug,
-          image_url: imageUrl,
-          caption: cleanCaption,
-        })
+        .insert(insertPayload)
         .select("id")
         .single();
+
+      if (error && validatedLoc) {
+        // Fallback if 011_post_locations.sql hasn't been applied on DB yet
+        ({ data, error } = await supabase
+          .from("posts")
+          .insert({
+            author_id: currentUser.id,
+            destination_slug: effectiveSlug,
+            image_url: imageUrl,
+            caption: cleanCaption,
+          })
+          .select("id")
+          .single());
+      }
+
       if (error || !data?.id) {
         setRawPosts((prev) => prev.filter((p) => p.id !== tempId));
         const errMsg =
