@@ -18,6 +18,7 @@ import { CategorySlug } from "@/types/hava";
 export default function AdminDashboardPage() {
   const { t, pick } = useLanguage();
   const {
+    authLoading,
     role,
     destinations,
     reels,
@@ -35,6 +36,17 @@ export default function AdminDashboardPage() {
   const [category, setCategory] = useState<CategorySlug>("nature");
   const [altitudeMeters, setAltitudeMeters] = useState(1950);
   const [descUz, setDescUz] = useState("");
+
+  if (authLoading) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16">
+        <div className="hava-card rounded-3xl p-8 text-center space-y-3 animate-pulse">
+          <div className="mx-auto h-10 w-10 rounded-full bg-[var(--hava-ice-soft)]" />
+          <div className="mx-auto h-4 w-44 rounded-full bg-[var(--hava-border)]" />
+        </div>
+      </div>
+    );
+  }
 
   if (role !== "admin") {
     return (

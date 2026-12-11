@@ -23,7 +23,7 @@ function CreateContent() {
   const initialMode = searchParams.get("mode") === "reel" ? "reel" : "post";
 
   const { t, pick } = useLanguage();
-  const { role, currentUser, destinations, addUserPost, addUserReel } =
+  const { authLoading, role, currentUser, destinations, addUserPost, addUserReel } =
     useAppState();
 
   const [mode, setMode] = useState<"post" | "reel">(initialMode);
@@ -43,6 +43,18 @@ function CreateContent() {
   );
   const [uploading, setUploading] = useState(false);
   const [done, setDone] = useState(false);
+
+  if (authLoading) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16">
+        <div className="hava-card rounded-3xl p-8 text-center space-y-3 animate-pulse">
+          <div className="mx-auto h-10 w-10 rounded-full bg-[var(--hava-ice-soft)]" />
+          <div className="mx-auto h-4 w-44 rounded-full bg-[var(--hava-border)]" />
+          <div className="mx-auto h-3 w-64 rounded-full bg-[var(--hava-border)]/70" />
+        </div>
+      </div>
+    );
+  }
 
   if (role === "guest" || !currentUser) {
     return (

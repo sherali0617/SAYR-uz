@@ -28,6 +28,7 @@ type ProfileTab = "visited" | "posts" | "tours" | "saved" | "settings";
 export default function ProfilePage() {
   const { t, pick } = useLanguage();
   const {
+    authLoading,
     role,
     currentUser,
     destinations,
@@ -44,6 +45,18 @@ export default function ProfilePage() {
 
   const isOrganizer = currentUser?.accountType === "organizer";
   const [tab, setTab] = useState<ProfileTab>("visited");
+
+  if (authLoading) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-14">
+        <div className="hava-card rounded-3xl p-8 text-center space-y-3 animate-pulse">
+          <div className="mx-auto h-16 w-16 rounded-full bg-[var(--hava-ice-soft)]" />
+          <div className="mx-auto h-4 w-44 rounded-full bg-[var(--hava-border)]" />
+          <div className="mx-auto h-3 w-56 rounded-full bg-[var(--hava-border)]/70" />
+        </div>
+      </div>
+    );
+  }
 
   if (role === "guest" || !currentUser) {
     return (
@@ -98,7 +111,7 @@ export default function ProfilePage() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl px-3 py-6 sm:px-6 space-y-6">
+    <div className="mx-auto max-w-5xl min-w-0 px-3 py-6 sm:px-6 space-y-6">
       {/* Header Card */}
       <div className="hava-card rounded-3xl p-5 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -314,24 +327,24 @@ export default function ProfilePage() {
 
       {/* TAB 1: VISITED */}
       {tab === "visited" && (
-        <div className="hava-card rounded-3xl p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base sm:text-lg font-bold">
+        <div className="hava-card rounded-3xl p-4 sm:p-5 space-y-4 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <h2 className="text-base sm:text-lg font-bold min-w-0 truncate">
               {t.profile.visitedTitle}
             </h2>
-            <span className="font-num rounded-full bg-[var(--hava-ice-soft)] px-3 py-1 text-xs font-bold text-[var(--hava-ice)]">
+            <span className="font-num shrink-0 rounded-full bg-[var(--hava-ice-soft)] px-3 py-1 text-xs font-bold text-[var(--hava-ice)]">
               {visitedDests.length} / {destinations.length}
             </span>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2 min-w-0">
             {destinations.map((d) => {
               const visited = visitedDestinationIds.includes(d.id);
               return (
                 <div
                   key={d.id}
                   className={cn(
-                    "flex items-center justify-between gap-3 rounded-2xl p-3 border transition",
+                    "flex items-center justify-between gap-2.5 min-w-0 w-full overflow-hidden rounded-2xl p-2.5 sm:p-3 border transition",
                     visited
                       ? "bg-[var(--hava-ice-soft)]/70 border-[var(--hava-ice)]/35"
                       : "bg-[var(--hava-bg)] border-[var(--hava-border)]"
@@ -339,14 +352,14 @@ export default function ProfilePage() {
                 >
                   <Link
                     href={`/destinations/${d.slug}`}
-                    className="flex items-center gap-3 min-w-0 flex-1"
+                    className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1"
                   >
                     <img
                       src={d.coverImage}
                       alt=""
-                      className="h-12 w-12 shrink-0 rounded-xl object-cover"
+                      className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 rounded-xl object-cover"
                     />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="text-xs sm:text-sm font-bold truncate">
                         {pick(d.name)}
                       </div>
@@ -360,7 +373,7 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => toggleVisitedDestination(d.id)}
                     className={cn(
-                      "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold transition",
+                      "shrink-0 whitespace-nowrap rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-bold transition",
                       visited
                         ? "bg-[#1f5c47] text-white"
                         : "border border-[var(--hava-border)] hover:bg-[var(--hava-surface)]"

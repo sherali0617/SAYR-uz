@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -51,6 +51,7 @@ function ReelsContent() {
 
   const [videoTab, setVideoTab] = useState<"all" | "shorts" | "long">("all");
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const userScrolledRef = useRef(false);
   const [activeCommentReelId, setActiveCommentReelId] = useState<string | null>(
     null
   );
@@ -89,6 +90,22 @@ function ReelsContent() {
     }
     return base;
   }, [reels, startId, videoTab, landscapeIds]);
+
+  const firstReelId = orderedReels[0]?.id;
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || videoTab === "long" || userScrolledRef.current) return;
+    if (startId) {
+      const target = el.querySelector<HTMLElement>(
+        `[data-reel-id="${CSS.escape(startId)}"]`
+      );
+      if (target) {
+        el.scrollTo({ top: target.offsetTop, behavior: "instant" as ScrollBehavior });
+        return;
+      }
+    }
+    el.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  }, [firstReelId, startId, videoTab]);
 
   const triggerDoubleTapLike = (id: string) => {
     if (role === "guest") {
@@ -245,6 +262,9 @@ function ReelsContent() {
                       <img
                         src={video.thumbnailUrl}
                         alt={pick(video.destinationName)}
+                        onError={(e) => {
+                          e.currentTarget.src = "/images/amirsoy-winter.jpg";
+                        }}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
                       <div className="absolute inset-0 bg-[#071019]/35 flex items-center justify-center">
@@ -339,6 +359,12 @@ function ReelsContent() {
         /* VERTICAL 9:16 REELS PLAYER */
         <div
           ref={containerRef}
+          onWheel={() => {
+            userScrolledRef.current = true;
+          }}
+          onTouchStart={() => {
+            userScrolledRef.current = true;
+          }}
           style={{ overflowAnchor: "none" }}
           className="relative h-full w-full snap-y snap-mandatory overflow-y-scroll rounded-3xl border border-[var(--hava-border)] shadow-xl no-scrollbar"
         >
@@ -351,6 +377,7 @@ function ReelsContent() {
             return (
               <div
                 key={reel.id}
+                data-reel-id={reel.id}
                 onDoubleClick={() => triggerDoubleTapLike(reel.id)}
                 className="relative h-full w-full snap-start overflow-hidden bg-[#0b1622] select-none"
               >
@@ -400,6 +427,9 @@ function ReelsContent() {
                   <motion.img
                     src={reel.thumbnailUrl}
                     alt={pick(reel.destinationName)}
+                    onError={(e) => {
+                      e.currentTarget.src = "/images/amirsoy-winter.jpg";
+                    }}
                     animate={{ scale: [1, 1.05, 1] }}
                     transition={{
                       duration: 12,

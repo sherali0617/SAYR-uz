@@ -56,6 +56,7 @@ import {
 
 interface AppStateContextValue {
   supabaseConnected: boolean;
+  authLoading: boolean;
   role: UserRole;
   currentUser: UserProfile | null;
   destinations: Destination[];
@@ -204,6 +205,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const supabaseConnected = isSupabaseConfigured();
 
+  const [authLoading, setAuthLoading] = useState<boolean>(Boolean(supabase));
   const [role, setRole] = useState<UserRole>("guest");
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [destinations, setDestinations] =
@@ -447,189 +449,256 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     if (!supabase) return;
 
     const loadSupabaseSessionAndData = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
 
-      if (user) {
-        const [
-          { data: profile },
-          { data: adminRow },
-          { data: savedRows },
-          { data: visitedRows },
-          { data: likeRows },
-          { data: bookingRows },
-        ] = await Promise.all([
-          supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-          supabase
-            .from("admin_roles")
-            .select("role")
-            .eq("user_id", user.id)
-            .maybeSingle(),
-          supabase
-            .from("saved_destinations")
-            .select("destination_slug")
-            .eq("user_id", user.id),
-          supabase
-            .from("visited_destinations")
-            .select("destination_slug")
-            .eq("user_id", user.id),
-          supabase
-            .from("likes")
-            .select("target_type, target_id")
-            .eq("user_id", user.id),
-          supabase
-            .from("tour_bookings")
-            .select("tour_id")
-            .eq("user_id", user.id),
-        ]);
+        if (user) {
+          const [
+            { data: profile },
+            { data: adminRow },
+            { data: savedRows },
+            { data: visitedRows },
+            { data: likeRows },
+            { data: bookingRows },
+          ] = await Promise.all([
+            supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+            supabase
+              .from("admin_roles")
+              .select("role")
+              .eq("user_id", user.id)
+              .maybeSingle(),
+            supabase
+              .from("saved_destinations")
+              .select("destination_slug")
+              .eq("user_id", user.id),
+            supabase
+              .from("visited_destinations")
+              .select("destination_slug")
+              .eq("user_id", user.id),
+            supabase
+              .from("likes")
+              .select("target_type, target_id")
+              .eq("user_id", user.id),
+            supabase
+              .from("tour_bookings")
+              .select("tour_id")
+              .eq("user_id", user.id),
+          ]);
 
-        const meta = (user.user_metadata || {}) as Record<string, string>;
-        const googleName = meta.full_name || meta.name;
-        const googlePic = meta.avatar_url || meta.picture;
-        const resolvedUsername =
-          profile?.username ||
-          meta.username ||
-          user.email?.split("@")[0] ||
-          `traveler_${user.id.slice(0, 4)}`;
-        const resolvedFullName =
-          profile?.full_name || googleName || "SAYR Sayohatchi";
-        const resolvedAvatar =
-          profile?.avatar_url ||
-          googlePic ||
-          resolvedFullName[0].toUpperCase();
+          const meta = (user.user_metadata || {}) as Record<string, string>;
+          const googleName = meta.full_name || meta.name;
+          const googlePic = meta.avatar_url || meta.picture;
+          const resolvedUsername =
+            profile?.username ||
+            meta.username ||
+            user.email?.split("@")[0] ||
+            `traveler_${user.id.slice(0, 4)}`;
+          const resolvedFullName =
+            profile?.full_name || googleName || "SAYR Sayohatchi";
+          const resolvedAvatar =
+            profile?.avatar_url ||
+            googlePic ||
+            resolvedFullName[0].toUpperCase();
 
-        if (!profile) {
-          void ensureSupabaseProfile({
+          if (!profile) {
+            void ensureSupabaseProfile({
+              id: user.id,
+              username: resolvedUsername,
+              fullName: resolvedFullName,
+              avatarUrl: resolvedAvatar,
+            });
+          }
+
+          const isAdm = Boolean(adminRow);
+          let savedAccType: "traveler" | "organizer" =
+            profile?.account_type === "organizer" || meta.account_type === "organizer"
+              ? "organizer"
+              : "traveler";
+          try {
+            const localAcc = localStorage.getItem(`sayr_acc_type_${user.id}`);
+            if (
+              !profile?.account_type &&
+              (localAcc === "organizer" || localAcc === "traveler")
+            ) {
+              savedAccType = localAcc;
+            }
+          } catch {
+            // ignore
+          }
+          setRole(isAdm ? "admin" : "user");
+          setCurrentUser({
             id: user.id,
             username: resolvedUsername,
             fullName: resolvedFullName,
             avatarUrl: resolvedAvatar,
+            bio: {
+              uz: profile?.bio || DEMO_USER.bio.uz,
+              ru: profile?.bio || DEMO_USER.bio.ru,
+              en: profile?.bio || DEMO_USER.bio.en,
+            },
+            homeCity: profile?.home_city || "Toshkent",
+            travelNote: profile?.travel_note || "",
+            role: isAdm ? "admin" : "user",
+            accountType: savedAccType,
+            followersCount: profile?.followers_count ?? 0,
           });
-        }
 
-        const isAdm = Boolean(adminRow);
-        let savedAccType: "traveler" | "organizer" =
-          meta.account_type === "organizer" ? "organizer" : "traveler";
-        try {
-          const localAcc = localStorage.getItem(`sayr_acc_type_${user.id}`);
-          if (localAcc === "organizer" || localAcc === "traveler") {
-            savedAccType = localAcc;
+          if (savedRows) {
+            const savedIds = INITIAL_DESTINATIONS.filter((d) =>
+              savedRows.some((s) => s.destination_slug === d.slug)
+            ).map((d) => d.id);
+            setSavedDestinationIds(savedIds);
           }
-        } catch {
-          // ignore
-        }
-        setRole(isAdm ? "admin" : "user");
-        setCurrentUser({
-          id: user.id,
-          username: resolvedUsername,
-          fullName: resolvedFullName,
-          avatarUrl: resolvedAvatar,
-          bio: {
-            uz: profile?.bio || DEMO_USER.bio.uz,
-            ru: profile?.bio || DEMO_USER.bio.ru,
-            en: profile?.bio || DEMO_USER.bio.en,
-          },
-          homeCity: profile?.home_city || "Toshkent",
-          travelNote: profile?.travel_note || "",
-          role: isAdm ? "admin" : "user",
-          accountType: savedAccType,
-          followersCount: profile?.followers_count ?? 0,
-        });
-
-        if (savedRows) {
-          const savedIds = INITIAL_DESTINATIONS.filter((d) =>
-            savedRows.some((s) => s.destination_slug === d.slug)
-          ).map((d) => d.id);
-          setSavedDestinationIds(savedIds);
-        }
-        if (visitedRows) {
-          const visitedIds = INITIAL_DESTINATIONS.filter((d) =>
-            visitedRows.some((v) => v.destination_slug === d.slug)
-          ).map((d) => d.id);
-          setVisitedDestinationIds(visitedIds);
-        }
-        if (likeRows) {
-          setLikedPostIds(
-            likeRows
-              .filter((l) => l.target_type === "post")
-              .map((l) => String(l.target_id))
-          );
-          setLikedReelIds(
-            likeRows
-              .filter((l) => l.target_type === "reel")
-              .map((l) => String(l.target_id))
-          );
-        }
-        if (bookingRows) {
-          setBookedTourIds(bookingRows.map((b) => String(b.tour_id)));
-        }
-        try {
-          const localFollowed = localStorage.getItem(
-            `sayr_following_${user.id}`
-          );
-          if (localFollowed) {
-            setFollowingUsernames(JSON.parse(localFollowed) as string[]);
+          if (visitedRows) {
+            const visitedIds = INITIAL_DESTINATIONS.filter((d) =>
+              visitedRows.some((v) => v.destination_slug === d.slug)
+            ).map((d) => d.id);
+            setVisitedDestinationIds(visitedIds);
           }
-          const localPending = localStorage.getItem(
-            `sayr_pending_following_${user.id}`
-          );
-          if (localPending) {
-            setPendingFollowingUsernames(JSON.parse(localPending) as string[]);
-          }
-        } catch {
-          // ignore
-        }
-        void Promise.resolve(
-          supabase
-            .from("follows")
-            .select("following_username, status")
-            .eq("follower_id", user.id)
-        ).then(({ data: dbFollows }) => {
-          if (dbFollows && dbFollows.length > 0) {
-            const accepted = dbFollows
-              .filter((f) => (f.status ?? "accepted") === "accepted")
-              .map((f) => String(f.following_username));
-            const pending = dbFollows
-              .filter((f) => f.status === "pending")
-              .map((f) => String(f.following_username));
-            if (accepted.length > 0) {
-              setFollowingUsernames((prev) =>
-                Array.from(new Set([...prev, ...accepted]))
-              );
-            }
-            if (pending.length > 0) {
-              setPendingFollowingUsernames((prev) =>
-                Array.from(new Set([...prev, ...pending]))
-              );
-            }
-          }
-        });
-        if (isAdm) {
-          const { data: dbReports } = await supabase
-            .from("reports")
-            .select("*, profiles(username)")
-            .order("created_at", { ascending: false })
-            .limit(40);
-          if (dbReports && dbReports.length > 0) {
-            const mappedReports: ReportItem[] = dbReports.map(
-              (rep: Record<string, unknown>) => {
-                const prof = rep.profiles as Record<string, string> | null;
-                return {
-                  id: String(rep.id),
-                  targetType: rep.target_type as ReportItem["targetType"],
-                  targetId: String(rep.target_id),
-                  targetPreview: String(rep.target_preview || ""),
-                  reporterUsername: prof?.username || "sayr_user",
-                  reason: String(rep.reason || ""),
-                  status: (rep.status as ReportItem["status"]) || "pending",
-                  createdAt: "Yaqinda",
-                };
-              }
+          if (likeRows) {
+            setLikedPostIds(
+              likeRows
+                .filter((l) => l.target_type === "post")
+                .map((l) => String(l.target_id))
             );
-            setReports([...mappedReports, ...INITIAL_REPORTS]);
+            setLikedReelIds(
+              likeRows
+                .filter((l) => l.target_type === "reel")
+                .map((l) => String(l.target_id))
+            );
+          }
+          if (bookingRows) {
+            setBookedTourIds(bookingRows.map((b) => String(b.tour_id)));
+          }
+          try {
+            const localFollowed = localStorage.getItem(
+              `sayr_following_${user.id}`
+            );
+            if (localFollowed) {
+              setFollowingUsernames(JSON.parse(localFollowed) as string[]);
+            }
+            const localPending = localStorage.getItem(
+              `sayr_pending_following_${user.id}`
+            );
+            if (localPending) {
+              setPendingFollowingUsernames(JSON.parse(localPending) as string[]);
+            }
+          } catch {
+            // ignore
+          }
+          void (async () => {
+            const [{ data: dbFollows, error: followsErr }, { data: incomingRows }] =
+              await Promise.all([
+                supabase
+                  .from("follows")
+                  .select("following_username, status")
+                  .eq("follower_id", user.id),
+                supabase
+                  .from("follows")
+                  .select("follower_id, status")
+                  .eq("following_username", resolvedUsername),
+              ]);
+
+            if (!followsErr && dbFollows && dbFollows.length > 0) {
+              const accepted = dbFollows
+                .filter((f) => (f.status ?? "accepted") === "accepted")
+                .map((f) => String(f.following_username));
+              const pending = dbFollows
+                .filter((f) => f.status === "pending")
+                .map((f) => String(f.following_username));
+              if (accepted.length > 0) {
+                setFollowingUsernames((prev) =>
+                  Array.from(new Set([...prev, ...accepted]))
+                );
+              }
+              if (pending.length > 0) {
+                setPendingFollowingUsernames((prev) =>
+                  Array.from(new Set([...prev, ...pending]))
+                );
+              }
+            }
+
+            if (!followsErr && incomingRows && incomingRows.length > 0) {
+              const followerIds = incomingRows.map((r) => String(r.follower_id));
+              const { data: reqProfiles } = await supabase
+                .from("profiles")
+                .select("id, username, full_name, avatar_url, home_city")
+                .in("id", followerIds);
+
+              if (reqProfiles && reqProfiles.length > 0) {
+                const byId = new Map(
+                  reqProfiles.map((pr) => [String(pr.id), pr])
+                );
+                const acceptedFolls: string[] = [];
+                const pendingReqs: FollowRequestItem[] = [];
+
+                for (const row of incomingRows) {
+                  const prof = byId.get(String(row.follower_id));
+                  if (!prof?.username) continue;
+                  const uname = String(prof.username);
+                  if ((row.status ?? "accepted") === "accepted") {
+                    acceptedFolls.push(uname);
+                  } else if (row.status === "pending") {
+                    const fname = String(prof.full_name || uname);
+                    const av = String(prof.avatar_url || fname.slice(0, 2).toUpperCase());
+                    pendingReqs.push({
+                      username: uname,
+                      fullName: fname,
+                      avatar: av.startsWith("http")
+                        ? fname.slice(0, 2).toUpperCase()
+                        : av.slice(0, 2).toUpperCase(),
+                      city: String(prof.home_city || "O‘zbekiston"),
+                      createdAt: "Yaqinda",
+                    });
+                  }
+                }
+
+                if (acceptedFolls.length > 0) {
+                  setFollowerUsernames((prev) =>
+                    Array.from(new Set([...prev, ...acceptedFolls]))
+                  );
+                }
+                if (pendingReqs.length > 0) {
+                  setIncomingFollowRequests((prev) => {
+                    const existing = new Set(prev.map((r) => r.username));
+                    const fresh = pendingReqs.filter((r) => !existing.has(r.username));
+                    return fresh.length > 0 ? [...fresh, ...prev] : prev;
+                  });
+                }
+              }
+            }
+          })().catch(() => undefined);
+
+          if (isAdm) {
+            const { data: dbReports } = await supabase
+              .from("reports")
+              .select("*, profiles(username)")
+              .order("created_at", { ascending: false })
+              .limit(40);
+            if (dbReports && dbReports.length > 0) {
+              const mappedReports: ReportItem[] = dbReports.map(
+                (rep: Record<string, unknown>) => {
+                  const prof = rep.profiles as Record<string, string> | null;
+                  return {
+                    id: String(rep.id),
+                    targetType: rep.target_type as ReportItem["targetType"],
+                    targetId: String(rep.target_id),
+                    targetPreview: String(rep.target_preview || ""),
+                    reporterUsername: prof?.username || "sayr_user",
+                    reason: String(rep.reason || ""),
+                    status: (rep.status as ReportItem["status"]) || "pending",
+                    createdAt: "Yaqinda",
+                  };
+                }
+              );
+              setReports([...mappedReports, ...INITIAL_REPORTS]);
+            }
           }
         }
+      } finally {
+        setAuthLoading(false);
       }
 
       // Fetch real posts, reels, tours, comments, chat messages, and public user profiles
@@ -668,7 +737,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           .limit(60),
         supabase
           .from("profiles")
-          .select("id, username, full_name, avatar_url, home_city")
+          .select("*")
           .limit(40),
       ]);
 
@@ -687,7 +756,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
                 ? fname.slice(0, 2).toUpperCase()
                 : av.slice(0, 2).toUpperCase(),
               city: String(pr.home_city || "O‘zbekiston"),
-              roleTag: "traveler",
+              roleTag:
+                pr.account_type === "organizer" ? "organizer" : "traveler",
               isOnline: false,
               lastSeen: "SAYR a’zosi",
               roomId: `dm-${uname}`,
@@ -1405,18 +1475,25 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (supabase) {
-      await Promise.all([
+      const baseUpdate = {
+        full_name: cleanName,
+        bio: cleanBio,
+        home_city: cleanCity,
+        travel_note: cleanNote,
+      };
+      const [{ error: profErr }] = await Promise.all([
         supabase
           .from("profiles")
-          .update({
-            full_name: cleanName,
-            bio: cleanBio,
-            home_city: cleanCity,
-            travel_note: cleanNote,
-          })
+          .update({ ...baseUpdate, account_type: nextType })
           .eq("id", currentUser.id),
         supabase.auth.updateUser({ data: { account_type: nextType } }),
       ]);
+      if (profErr) {
+        await supabase
+          .from("profiles")
+          .update(baseUpdate)
+          .eq("id", currentUser.id);
+      }
     }
   };
 
@@ -2385,6 +2462,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     <AppStateContext.Provider
       value={{
         supabaseConnected,
+        authLoading,
         role,
         currentUser,
         destinations,

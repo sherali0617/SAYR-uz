@@ -24,6 +24,7 @@ export default function BusinessDashboardPage() {
   const router = useRouter();
   const { t, pick } = useLanguage();
   const {
+    authLoading,
     role,
     currentUser,
     tours,
@@ -41,6 +42,18 @@ export default function BusinessDashboardPage() {
   const [includes, setIncludes] = useState("Transport, Gid, Issiq choy");
   const [seatsTotal, setSeatsTotal] = useState(18);
   const [isPromoted, setIsPromoted] = useState(false);
+
+  if (authLoading) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16">
+        <div className="hava-card rounded-3xl p-8 text-center space-y-3 animate-pulse">
+          <div className="mx-auto h-10 w-10 rounded-full bg-[var(--hava-ice-soft)]" />
+          <div className="mx-auto h-4 w-48 rounded-full bg-[var(--hava-border)]" />
+          <div className="mx-auto h-3 w-60 rounded-full bg-[var(--hava-border)]/70" />
+        </div>
+      </div>
+    );
+  }
 
   if (role === "guest" || !currentUser) {
     return (
