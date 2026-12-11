@@ -37,6 +37,7 @@ import {
   moderateText,
   sanitizePlainText,
 } from "@/lib/security";
+import { isVideoMediaUrl } from "@/lib/utils";
 import {
   ActivityNotification,
   ChatMessage,
@@ -726,6 +727,15 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               INITIAL_DESTINATIONS.find(
                 (d) => d.slug === String(r.destination_slug)
               ) ?? INITIAL_DESTINATIONS[0];
+            const rawVideoUrl = String(r.video_url || "");
+            const rawThumbUrl = String(r.thumbnail_url || "");
+            const validVideoUrl = isVideoMediaUrl(rawVideoUrl)
+              ? rawVideoUrl
+              : undefined;
+            const resolvedThumb =
+              rawThumbUrl ||
+              (!validVideoUrl && rawVideoUrl ? rawVideoUrl : "") ||
+              dest.coverImage;
             return {
               id: String(r.id),
               authorId: String(r.author_id),
@@ -735,8 +745,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               destinationSlug: dest.slug,
               destinationName: dest.name,
               regionName: dest.region,
-              thumbnailUrl: String(r.thumbnail_url || dest.coverImage),
-              videoUrl: String(r.video_url || ""),
+              thumbnailUrl: resolvedThumb,
+              videoUrl: validVideoUrl,
               caption: { uz: cap, ru: cap, en: cap },
               likesCount: Number(r.likes_count || 0),
               commentsCount: Number(r.comments_count || 0),
@@ -857,8 +867,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       .on("broadcast", { event: "new_reel" }, ({ payload }) => {
         const incoming = payload as ReelItem | undefined;
         if (!incoming || !incoming.id) return;
+        const normalized: ReelItem = {
+          ...incoming,
+          videoUrl: isVideoMediaUrl(incoming.videoUrl)
+            ? incoming.videoUrl
+            : undefined,
+        };
         setRawReels((prev) =>
-          prev.some((r) => r.id === incoming.id) ? prev : [incoming, ...prev]
+          prev.some((r) => r.id === normalized.id) ? prev : [normalized, ...prev]
         );
       })
       .subscribe((status) => {
@@ -2129,7 +2145,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         .insert({
           author_id: currentUser.id,
           destination_slug: dest.slug,
-          video_url: mediaUrl,
+          video_url: isVideo ? mediaUrl : "",
           thumbnail_url: thumb,
           caption: cleanCaption,
         })

@@ -19,12 +19,14 @@ import {
   Send,
   Share2,
   Tv,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { UserAvatar } from "@/components/ui/UserAvatar";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn, formatNumber, isVideoMediaUrl } from "@/lib/utils";
 
 function ReelsContent() {
   const router = useRouter();
@@ -56,10 +58,17 @@ function ReelsContent() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [reportedId, setReportedId] = useState<string | null>(null);
   const [landscapeIds, setLandscapeIds] = useState<Record<string, boolean>>({});
+  const [failedVideoIds, setFailedVideoIds] = useState<Record<string, boolean>>(
+    {}
+  );
+  const [isMuted, setIsMuted] = useState(true);
   const [doubleTapReelId, setDoubleTapReelId] = useState<string | null>(null);
   const [activeLongVideoId, setActiveLongVideoId] = useState<string | null>(
     null
   );
+
+  const hasPlayableVideo = (url?: string, id?: string) =>
+    Boolean(url && isVideoMediaUrl(url) && !(id && failedVideoIds[id]));
 
   const orderedReels = useMemo(() => {
     const base = startId
@@ -73,7 +82,9 @@ function ReelsContent() {
       return base.filter((r) => !landscapeIds[r.id]);
     }
     if (videoTab === "long") {
-      const explicitLong = base.filter((r) => landscapeIds[r.id] || r.videoUrl);
+      const explicitLong = base.filter(
+        (r) => landscapeIds[r.id] || isVideoMediaUrl(r.videoUrl)
+      );
       return explicitLong.length > 0 ? explicitLong : base;
     }
     return base;
@@ -206,19 +217,26 @@ function ReelsContent() {
                 className="hava-card overflow-hidden rounded-2xl flex flex-col justify-between"
               >
                 <div className="relative aspect-video bg-[#0b1622] overflow-hidden">
-                  {video.videoUrl && isPlaying ? (
+                  {hasPlayableVideo(video.videoUrl, video.id) && isPlaying ? (
                     <video
                       src={video.videoUrl}
+                      poster={video.thumbnailUrl}
                       controls
                       autoPlay
                       playsInline
+                      onError={() =>
+                        setFailedVideoIds((prev) => ({
+                          ...prev,
+                          [video.id]: true,
+                        }))
+                      }
                       className="h-full w-full object-contain bg-black"
                     />
                   ) : (
                     <button
                       type="button"
                       onClick={() =>
-                        video.videoUrl
+                        hasPlayableVideo(video.videoUrl, video.id)
                           ? setActiveLongVideoId(video.id)
                           : router.push(`/reels?start=${video.id}`)
                       }
@@ -336,11 +354,12 @@ function ReelsContent() {
                 onDoubleClick={() => triggerDoubleTapLike(reel.id)}
                 className="relative h-full w-full snap-start overflow-hidden bg-[#0b1622] select-none"
               >
-                {reel.videoUrl ? (
+                {hasPlayableVideo(reel.videoUrl, reel.id) ? (
                   <>
                     {isLandscape && (
                       <video
                         src={reel.videoUrl}
+                        poster={reel.thumbnailUrl}
                         autoPlay
                         loop
                         muted
@@ -351,9 +370,10 @@ function ReelsContent() {
                     )}
                     <video
                       src={reel.videoUrl}
+                      poster={reel.thumbnailUrl}
                       autoPlay
                       loop
-                      muted
+                      muted={isMuted}
                       playsInline
                       onLoadedMetadata={(e) => {
                         const v = e.currentTarget;
@@ -364,6 +384,12 @@ function ReelsContent() {
                           }));
                         }
                       }}
+                      onError={() =>
+                        setFailedVideoIds((prev) => ({
+                          ...prev,
+                          [reel.id]: true,
+                        }))
+                      }
                       className={cn(
                         "relative z-10 h-full w-full",
                         isLandscape ? "object-contain" : "object-cover"
@@ -402,6 +428,20 @@ function ReelsContent() {
 
                 {/* Right Action Rail */}
                 <div className="absolute right-3 bottom-16 z-20 flex flex-col items-center gap-3.5 text-white">
+                  {hasPlayableVideo(reel.videoUrl, reel.id) && (
+                    <button
+                      type="button"
+                      onClick={() => setIsMuted((m) => !m)}
+                      aria-label={isMuted ? "Ovozni yoqish" : "Ovozni o‘chirish"}
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0b1622]/65 backdrop-blur-md hover:bg-[#0b1622]"
+                    >
+                      {isMuted ? (
+                        <VolumeX className="h-4 w-4" />
+                      ) : (
+                        <Volume2 className="h-4 w-4 text-[#8ec9b2]" />
+                      )}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleLike(reel.id)}

@@ -235,7 +235,9 @@ function CreateContent() {
             {verifiedFile && (
               <span className="inline-flex items-center gap-1 text-[var(--hava-ice)] font-semibold">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Xavfsiz fayl
+                {mode === "reel" && !isVideo
+                  ? "Foto-reel (jonli rasm)"
+                  : "Xavfsiz fayl"}
               </span>
             )}
           </div>
