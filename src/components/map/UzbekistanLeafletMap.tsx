@@ -124,7 +124,7 @@ export default function UzbekistanLeafletMap({
       if (errorCount >= 4) {
         if (!triedFallbackRef.current) {
           triedFallbackRef.current = true;
-          setProvider((cur) => MapService.getFallbackProvider(cur.id));
+          setProvider(MapService.getFallbackProvider());
         } else {
           setTilesLoading(false);
           setTileError(true);

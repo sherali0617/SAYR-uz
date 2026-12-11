@@ -106,11 +106,19 @@ export function StartRouteButton({
 
               <div className="space-y-2.5">
                 {options.map((opt) => (
-                  <button
+                  <a
                     key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      NavigationService.open(opt);
+                    href={opt.webUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => {
+                      const isMobile = /Android|iPhone|iPad|iPod/i.test(
+                        navigator.userAgent
+                      );
+                      if (isMobile && !opt.deepLinkUrl.startsWith("https://")) {
+                        e.preventDefault();
+                        NavigationService.open(opt);
+                      }
                       setOpen(false);
                     }}
                     className="w-full flex items-center justify-between gap-3 rounded-2xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-3.5 text-left hover:border-[var(--hava-ice)] transition"
@@ -123,7 +131,7 @@ export function StartRouteButton({
                       Ochish
                       <ExternalLink className="h-3 w-3" />
                     </span>
-                  </button>
+                  </a>
                 ))}
               </div>
 
