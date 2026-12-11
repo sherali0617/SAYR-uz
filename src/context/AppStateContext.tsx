@@ -133,6 +133,7 @@ interface AppStateContextValue {
     placeSlug?: string
   ) => boolean;
   createCollection: (title: string) => void;
+  deleteCollection: (collectionId: string) => void;
   toggleDestinationInCollection: (
     collectionId: string,
     destinationId: string
@@ -140,17 +141,20 @@ interface AppStateContextValue {
   addRecentSearch: (q: string) => void;
 
   // Real Uploads & Tours
+  updateAvatar: (avatarUrl: string) => Promise<void>;
   addUserPost: (
     destinationSlug: string,
     imageUrl: string,
     caption: string
   ) => Promise<{ ok: boolean; error?: string }>;
+  deleteUserPost: (postId: string) => Promise<void>;
   addUserReel: (
     destinationSlug: string,
     mediaUrl: string,
     caption: string,
     isVideo: boolean
   ) => Promise<{ ok: boolean; error?: string }>;
+  deleteUserReel: (reelId: string) => Promise<void>;
   addTour: (tour: {
     destinationSlug: string;
     title: string;
@@ -535,6 +539,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     const loadSupabaseSessionAndData = async () => {
       let userSavedSlugs: string[] | null = null;
       let userVisitedSlugs: string[] | null = null;
+      let userCollectionRows: { id: string; title: string; destination_slugs: string[] }[] | null = null;
       try {
         const {
           data: { user },
@@ -548,6 +553,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
             { data: visitedRows },
             { data: likeRows },
             { data: bookingRows },
+            { data: dbCollections, error: colErr },
           ] = await Promise.all([
             supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
             supabase
@@ -571,7 +577,21 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
               .from("tour_bookings")
               .select("tour_id")
               .eq("user_id", user.id),
+            supabase
+              .from("collections")
+              .select("id, title, destination_slugs")
+              .eq("user_id", user.id)
+              .order("created_at", { ascending: false }),
           ]);
+          if (!colErr && dbCollections) {
+            userCollectionRows = dbCollections.map((c) => ({
+              id: String(c.id),
+              title: String(c.title),
+              destination_slugs: Array.isArray(c.destination_slugs)
+                ? c.destination_slugs.map((s) => String(s))
+                : [],
+            }));
+          }
 
           const meta = (user.user_metadata || {}) as Record<string, string>;
           const googleName = meta.full_name || meta.name;
@@ -676,6 +696,31 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           } catch {
             // ignore
           }
+          void (async () => {
+            const { data: dbNotifs, error: notifErr } = await supabase
+              .from("notifications")
+              .select("*")
+              .ilike("recipient_username", resolvedUsername)
+              .order("created_at", { ascending: false })
+              .limit(30);
+            if (!notifErr && dbNotifs && dbNotifs.length > 0) {
+              const mappedNotifs: ActivityNotification[] = dbNotifs.map(
+                (n: Record<string, unknown>) => ({
+                  id: String(n.id),
+                  type: (n.type as ActivityNotification["type"]) || "invite",
+                  actorUsername: String(n.actor_username || "sayr_user"),
+                  actorAvatar: String(n.actor_avatar || "SU"),
+                  targetUsername: String(n.recipient_username || resolvedUsername),
+                  text: String(n.text || ""),
+                  href: String(n.href || "/"),
+                  createdAt: "Yaqinda",
+                  read: Boolean(n.read),
+                })
+              );
+              setNotifications(mappedNotifs);
+            }
+          })().catch(() => undefined);
+
           void (async () => {
             const [{ data: dbFollows, error: followsErr }, { data: incomingRows }] =
               await Promise.all([
@@ -876,6 +921,18 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         if (pickMatch) {
           setDailyPickIdState(pickMatch.id);
         }
+      }
+
+      if (userCollectionRows && userCollectionRows.length > 0) {
+        setCollections(
+          userCollectionRows.map((c) => ({
+            id: c.id,
+            title: c.title,
+            destinationIds: activeDestinations
+              .filter((d) => c.destination_slugs.includes(d.slug))
+              .map((d) => d.id),
+          }))
+        );
       }
 
       if (dbProfiles && dbProfiles.length > 0) {
@@ -1330,13 +1387,28 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   const markAllNotificationsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-  }, []);
+    if (supabase && currentUser) {
+      runDb(
+        supabase
+          .from("notifications")
+          .update({ read: true })
+          .ilike("recipient_username", currentUser.username)
+          .eq("read", false)
+      );
+    }
+  }, [supabase, currentUser]);
 
-  const markNotificationRead = useCallback((id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
-  }, []);
+  const markNotificationRead = useCallback(
+    (id: string) => {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+      );
+      if (supabase && isUuid(id)) {
+        runDb(supabase.from("notifications").update({ read: true }).eq("id", id));
+      }
+    },
+    [supabase]
+  );
 
   const emitSocialNotification = useCallback(
     (
@@ -1348,13 +1420,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       if (!currentUser || !targetUsername) return;
       if (targetUsername.toLowerCase() === currentUser.username.toLowerCase())
         return;
+      const actorAvatar = currentUser.avatarUrl.startsWith("http")
+        ? currentUser.fullName.slice(0, 2).toUpperCase()
+        : currentUser.avatarUrl.slice(0, 2).toUpperCase();
       const notif: ActivityNotification = {
         id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         type,
         actorUsername: currentUser.username,
-        actorAvatar: currentUser.avatarUrl.startsWith("http")
-          ? currentUser.fullName.slice(0, 2).toUpperCase()
-          : currentUser.avatarUrl.slice(0, 2).toUpperCase(),
+        actorAvatar,
         targetUsername,
         text,
         href,
@@ -1368,8 +1441,20 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           payload: notif,
         });
       }
+      if (supabase) {
+        runDb(
+          supabase.from("notifications").insert({
+            recipient_username: targetUsername,
+            actor_username: currentUser.username,
+            actor_avatar: actorAvatar,
+            type,
+            text: text.slice(0, 240),
+            href,
+          })
+        );
+      }
     },
-    [currentUser]
+    [currentUser, supabase]
   );
 
   const onlineCount = useMemo(
@@ -2151,6 +2236,19 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
           place_slug: placeSlug || null,
         })
       );
+      if (roomId.startsWith("dm:")) {
+        const parts = roomId.split(":");
+        const myKey = currentUser.username.toLowerCase();
+        const partner = parts.slice(1).find((p) => p.toLowerCase() !== myKey);
+        if (partner) {
+          emitSocialNotification(
+            "invite",
+            partner,
+            `sizga yozdi: "${cleanBody.slice(0, 46)}"`,
+            `/chat?to=${encodeURIComponent(currentUser.username)}`
+          );
+        }
+      }
     }
     return true;
   };
@@ -2175,28 +2273,114 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const createCollection = (title: string) => {
     const clean = sanitizePlainText(title, 60);
     if (!clean) return;
+    const tempId = `col-${Date.now()}`;
     setCollections((prev) => [
-      { id: `col-${Date.now()}`, title: clean, destinationIds: [] },
+      { id: tempId, title: clean, destinationIds: [] },
       ...prev,
     ]);
+    if (supabase && currentUser) {
+      void (async () => {
+        const { data } = await supabase
+          .from("collections")
+          .insert({
+            user_id: currentUser.id,
+            title: clean,
+            destination_slugs: [],
+          })
+          .select("id")
+          .single();
+        if (data?.id) {
+          setCollections((prev) =>
+            prev.map((c) => (c.id === tempId ? { ...c, id: String(data.id) } : c))
+          );
+        }
+      })().catch(() => undefined);
+    }
+  };
+
+  const deleteCollection = (collectionId: string) => {
+    setCollections((prev) => prev.filter((c) => c.id !== collectionId));
+    if (supabase && currentUser && isUuid(collectionId)) {
+      runDb(
+        supabase
+          .from("collections")
+          .delete()
+          .eq("id", collectionId)
+          .eq("user_id", currentUser.id)
+      );
+    }
   };
 
   const toggleDestinationInCollection = (
     collectionId: string,
     destinationId: string
   ) => {
+    const targetCol = collections.find((c) => c.id === collectionId);
+    const exists = targetCol?.destinationIds.includes(destinationId) ?? false;
+    const nextIds = targetCol
+      ? exists
+        ? targetCol.destinationIds.filter((id) => id !== destinationId)
+        : [...targetCol.destinationIds, destinationId]
+      : [];
+
     setCollections((prev) =>
-      prev.map((col) => {
-        if (col.id !== collectionId) return col;
-        const exists = col.destinationIds.includes(destinationId);
-        return {
-          ...col,
-          destinationIds: exists
-            ? col.destinationIds.filter((id) => id !== destinationId)
-            : [...col.destinationIds, destinationId],
-        };
-      })
+      prev.map((col) =>
+        col.id === collectionId ? { ...col, destinationIds: nextIds } : col
+      )
     );
+
+    if (supabase && currentUser && targetCol && isUuid(collectionId)) {
+      const slugs = destinations
+        .filter((d) => nextIds.includes(d.id))
+        .map((d) => d.slug);
+      runDb(
+        supabase
+          .from("collections")
+          .update({ destination_slugs: slugs })
+          .eq("id", collectionId)
+          .eq("user_id", currentUser.id)
+      );
+    }
+  };
+
+  const updateAvatar = async (avatarUrl: string) => {
+    if (!currentUser || !avatarUrl.trim()) return;
+    setCurrentUser((prev) =>
+      prev ? { ...prev, avatarUrl: avatarUrl.trim() } : prev
+    );
+    if (supabase) {
+      await Promise.all([
+        supabase
+          .from("profiles")
+          .update({ avatar_url: avatarUrl.trim() })
+          .eq("id", currentUser.id),
+        supabase.auth.updateUser({ data: { avatar_url: avatarUrl.trim() } }),
+      ]);
+    }
+  };
+
+  const deleteUserPost = async (postId: string) => {
+    if (!currentUser) return;
+    setRawPosts((prev) => prev.filter((p) => p.id !== postId));
+    if (supabase && isUuid(postId)) {
+      await supabase
+        .from("posts")
+        .delete()
+        .eq("id", postId)
+        .eq("author_id", currentUser.id);
+    }
+  };
+
+  const deleteUserReel = async (reelId: string) => {
+    if (!currentUser) return;
+    setRawReels((prev) => prev.filter((r) => r.id !== reelId));
+    if (supabase && isUuid(reelId)) {
+      await supabase
+        .from("reels")
+        .delete()
+        .eq("id", reelId)
+        .eq("author_id", currentUser.id);
+    }
   };
 
   const addRecentSearch = (q: string) => {
@@ -2758,10 +2942,14 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         sendChatMessage,
         inviteFriendToChat,
         createCollection,
+        deleteCollection,
         toggleDestinationInCollection,
         addRecentSearch,
+        updateAvatar,
         addUserPost,
+        deleteUserPost,
         addUserReel,
+        deleteUserReel,
         addTour,
         bookTour,
         togglePromoteTour,

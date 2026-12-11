@@ -34,6 +34,7 @@ function ChatContent() {
     searchParams.get("to") || searchParams.get("invite") || "";
   const targetUsername = rawTarget.trim().replace(/^@/, "");
   const initialRoomParam = searchParams.get("room") || "";
+  const initialPlanParam = searchParams.get("plan") || "";
 
   const { t, pick } = useLanguage();
   const {
@@ -51,9 +52,20 @@ function ChatContent() {
     chatMessages,
     destinations,
     tours,
+    collections,
     sendChatMessage,
     inviteFriendToChat,
   } = useAppState();
+
+  const initialPlan = collections.find((c) => c.id === initialPlanParam);
+  const initialPlanDests = initialPlan
+    ? destinations.filter((d) => initialPlan.destinationIds.includes(d.id))
+    : [];
+  const initialPlanMsg = initialPlan
+    ? `Sayohat rejam "${initialPlan.title}": ${
+        initialPlanDests.map((d) => pick(d.name)).join(" → ") || "Hali manzil tanlanmagan"
+      }. Birga boramizmi?`
+    : "";
 
   const [chatScope, setChatScope] = useState<"friends" | "groups">(
     initialRoomParam && !targetUsername ? "groups" : "friends"
@@ -69,8 +81,10 @@ function ChatContent() {
   const [mobileShowChat, setMobileShowChat] = useState(
     Boolean(targetUsername || initialRoomParam)
   );
-  const [message, setMessage] = useState("");
-  const [attachedSlug, setAttachedSlug] = useState("");
+  const [message, setMessage] = useState(initialPlanMsg);
+  const [attachedSlug, setAttachedSlug] = useState(
+    initialPlanDests[0]?.slug || ""
+  );
   const [replyTo, setReplyTo] = useState<{
     author: string;
     body: string;
@@ -799,6 +813,36 @@ function ChatContent() {
                       </option>
                     ))}
                   </select>
+
+                  {collections.length > 0 && (
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const col = collections.find(
+                          (item) => item.id === e.target.value
+                        );
+                        if (!col) return;
+                        const colDests = destinations.filter((d) =>
+                          col.destinationIds.includes(d.id)
+                        );
+                        if (colDests[0]) setAttachedSlug(colDests[0].slug);
+                        const names = colDests.map((d) => pick(d.name)).join(" → ");
+                        setMessage(
+                          `Sayohat rejam "${col.title}": ${
+                            names || "Hali manzil tanlanmagan"
+                          }. Birga boramizmi?`
+                        );
+                      }}
+                      className="max-w-[175px] rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3 py-1.5 text-[11px] outline-none"
+                    >
+                      <option value="">Reja biriktirish</option>
+                      {collections.map((col) => (
+                        <option key={col.id} value={col.id}>
+                          {col.title} ({col.destinationIds.length})
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
                 <div className="flex gap-2">

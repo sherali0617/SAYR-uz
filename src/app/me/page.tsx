@@ -6,24 +6,36 @@ import {
   Bookmark,
   Briefcase,
   Building2,
+  Camera,
   CheckCircle2,
   Compass,
+  FolderHeart,
   Grid,
   Heart,
+  Loader2,
   LogOut,
   MapPin,
+  MessageCircle,
   Plus,
   Settings,
   ShieldCheck,
+  Trash2,
   User,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
 import { DestinationCard } from "@/components/destinations/DestinationCard";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { uploadMediaToSupabase } from "@/lib/supabase/storage";
 import { cn } from "@/lib/utils";
 
-type ProfileTab = "visited" | "posts" | "tours" | "saved" | "settings";
+type ProfileTab =
+  | "visited"
+  | "collections"
+  | "posts"
+  | "tours"
+  | "saved"
+  | "settings";
 
 export default function ProfilePage() {
   const { t, pick } = useLanguage();
@@ -35,16 +47,24 @@ export default function ProfilePage() {
     posts,
     reels,
     tours,
+    collections,
     savedDestinationIds,
     visitedDestinationIds,
     followingUsernames,
     toggleVisitedDestination,
+    createCollection,
+    deleteCollection,
+    toggleDestinationInCollection,
+    deleteUserPost,
+    deleteUserReel,
+    updateAvatar,
     updateProfile,
     logout,
   } = useAppState();
 
   const isOrganizer = currentUser?.accountType === "organizer";
   const [tab, setTab] = useState<ProfileTab>("visited");
+  const [newColTitle, setNewColTitle] = useState("");
 
   if (authLoading) {
     return (
@@ -105,6 +125,7 @@ export default function ProfilePage() {
       ? [{ key: "tours" as const, label: "Mening turlarim", icon: Compass }]
       : []),
     { key: "visited", label: t.profile.tabs.visited, icon: MapPin },
+    { key: "collections", label: "Rejalarim", icon: FolderHeart },
     { key: "posts", label: t.profile.tabs.posts, icon: Grid },
     { key: "saved", label: t.profile.tabs.saved, icon: Bookmark },
     { key: "settings", label: t.profile.tabs.settings, icon: Settings },
@@ -395,6 +416,117 @@ export default function ProfilePage() {
         </div>
       )}
 
+      {/* TAB: COLLECTIONS (SAYOHAT REJALARIM) */}
+      {tab === "collections" && (
+        <div className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newColTitle.trim()) return;
+              createCollection(newColTitle);
+              setNewColTitle("");
+            }}
+            className="hava-card rounded-3xl p-4 sm:p-5 flex flex-wrap gap-2.5 items-center"
+          >
+            <input
+              type="text"
+              value={newColTitle}
+              onChange={(e) => setNewColTitle(e.target.value)}
+              placeholder="Yangi sayohat rejasi (masalan: Dam olish kunlari)"
+              className="flex-1 min-w-[200px] rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-2 text-xs sm:text-sm outline-none"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#1f5c47] px-5 py-2 text-xs font-bold text-white hover:bg-[#2b755b] transition"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Reja yaratish
+            </button>
+          </form>
+
+          {collections.length === 0 ? (
+            <div className="hava-card rounded-3xl p-8 text-center text-xs opacity-70">
+              Hali sayohat rejasi tuzilmagan. Yuqoridan yangi reja yarating yoki manzil sahifasidan qo‘shing.
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {collections.map((col) => {
+                const colDests = destinations.filter((d) =>
+                  col.destinationIds.includes(d.id)
+                );
+                return (
+                  <div
+                    key={col.id}
+                    className="hava-card rounded-3xl p-5 space-y-3 min-w-0"
+                  >
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <h3 className="text-sm sm:text-base font-bold truncate">
+                        {col.title}
+                      </h3>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Link
+                          href={`/chat?plan=${encodeURIComponent(col.id)}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#0b1622] px-3 py-1 text-[11px] font-bold text-white hover:opacity-90"
+                        >
+                          <MessageCircle className="h-3 w-3 text-[#8ec9b2]" />
+                          Ulashish
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => deleteCollection(col.id)}
+                          aria-label="Rejani o‘chirish"
+                          className="rounded-full p-1.5 text-rose-500 hover:bg-rose-500/10"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {colDests.length === 0 ? (
+                      <p className="text-xs opacity-65">
+                        Bu rejaga hali manzil qo‘shilmagan.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {colDests.map((d) => (
+                          <div
+                            key={d.id}
+                            className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-2 min-w-0"
+                          >
+                            <Link
+                              href={`/destinations/${d.slug}`}
+                              className="flex items-center gap-2.5 min-w-0 flex-1"
+                            >
+                              <img
+                                src={d.coverImage}
+                                alt=""
+                                className="h-9 w-9 rounded-lg object-cover shrink-0"
+                              />
+                              <span className="text-xs font-semibold truncate">
+                                {pick(d.name)}
+                              </span>
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                toggleDestinationInCollection(col.id, d.id)
+                              }
+                              className="shrink-0 text-[11px] opacity-60 hover:text-rose-500 px-2"
+                            >
+                              Olib tashlash
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* TAB 2: POSTS */}
       {tab === "posts" && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -406,6 +538,14 @@ export default function ProfilePage() {
                   alt=""
                   className="h-full w-full object-cover"
                 />
+                <button
+                  type="button"
+                  onClick={() => void deleteUserPost(p.id)}
+                  title="Postni o‘chirish"
+                  className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white hover:bg-rose-600 transition"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
               <div className="p-3 text-xs space-y-1">
                 <p className="line-clamp-2 opacity-85">{pick(p.caption)}</p>
@@ -417,21 +557,30 @@ export default function ProfilePage() {
             </div>
           ))}
           {userReels.map((r) => (
-            <Link
+            <div
               key={r.id}
-              href={`/reels?start=${r.id}`}
               className="relative aspect-square overflow-hidden rounded-2xl border border-[var(--hava-border)]"
             >
-              <img
-                src={r.thumbnailUrl}
-                alt=""
-                className="h-full w-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#071019]/85 to-transparent" />
-              <div className="absolute bottom-2.5 inset-x-2.5 text-white text-xs font-bold">
-                {pick(r.destinationName)}
-              </div>
-            </Link>
+              <Link href={`/reels?start=${r.id}`} className="block h-full w-full">
+                <img
+                  src={r.thumbnailUrl}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#071019]/85 to-transparent" />
+                <div className="absolute bottom-2.5 inset-x-2.5 text-white text-xs font-bold">
+                  {pick(r.destinationName)}
+                </div>
+              </Link>
+              <button
+                type="button"
+                onClick={() => void deleteUserReel(r.id)}
+                title="Videoni o‘chirish"
+                className="absolute top-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white hover:bg-rose-600 transition"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
           ))}
         </div>
       )}
@@ -449,11 +598,14 @@ export default function ProfilePage() {
       {tab === "settings" && (
         <ProfileSettingsForm
           key={currentUser.id}
+          userId={currentUser.id}
+          initialAvatar={currentUser.avatarUrl}
           initialName={currentUser.fullName}
           initialBio={pick(currentUser.bio)}
           initialCity={currentUser.homeCity}
           initialNote={currentUser.travelNote}
           initialAccountType={currentUser.accountType ?? "traveler"}
+          onAvatarUpload={updateAvatar}
           onSave={updateProfile}
         />
       )}
@@ -462,18 +614,24 @@ export default function ProfilePage() {
 }
 
 function ProfileSettingsForm({
+  userId,
+  initialAvatar,
   initialName,
   initialBio,
   initialCity,
   initialNote,
   initialAccountType,
+  onAvatarUpload,
   onSave,
 }: {
+  userId: string;
+  initialAvatar: string;
   initialName: string;
   initialBio: string;
   initialCity: string;
   initialNote: string;
   initialAccountType: "traveler" | "organizer";
+  onAvatarUpload: (avatarUrl: string) => Promise<void>;
   onSave: (
     fullName: string,
     bio: string,
@@ -483,6 +641,9 @@ function ProfileSettingsForm({
   ) => Promise<void>;
 }) {
   const { t } = useLanguage();
+  const [avatarPreview, setAvatarPreview] = useState(initialAvatar);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
   const [editName, setEditName] = useState(initialName);
   const [editBio, setEditBio] = useState(initialBio);
   const [editCity, setEditCity] = useState(initialCity);
@@ -491,6 +652,22 @@ function ProfileSettingsForm({
     initialAccountType
   );
   const [savedMsg, setSavedMsg] = useState(false);
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarError("");
+    setAvatarUploading(true);
+    const { url, error } = await uploadMediaToSupabase(file, userId, "avatars");
+    if (error || !url) {
+      setAvatarError(error || "Rasmni yuklab bo‘lmadi.");
+      setAvatarUploading(false);
+      return;
+    }
+    setAvatarPreview(url);
+    await onAvatarUpload(url);
+    setAvatarUploading(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -511,6 +688,40 @@ function ProfileSettingsForm({
       className="hava-card max-w-xl rounded-3xl p-6 space-y-4"
     >
       <h3 className="text-lg font-bold">{t.profile.editProfile}</h3>
+
+      {/* Avatar Upload */}
+      <div className="flex items-center gap-4">
+        <UserAvatar
+          avatar={avatarPreview}
+          name={editName || initialName}
+          sizeClass="h-14 w-14"
+          textClass="text-lg"
+        />
+        <div className="space-y-1">
+          <label className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hava-border)] bg-[var(--hava-bg)] px-4 py-2 text-xs font-bold cursor-pointer hover:border-[var(--hava-ice)] transition">
+            {avatarUploading ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Yuklanmoqda...
+              </>
+            ) : (
+              <>
+                <Camera className="h-3.5 w-3.5 text-[var(--hava-ice)]" />
+                Profil rasmini yangilash
+              </>
+            )}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleAvatarChange}
+              className="hidden"
+            />
+          </label>
+          {avatarError && (
+            <p className="text-[11px] text-rose-500">{avatarError}</p>
+          )}
+        </div>
+      </div>
 
       {/* Account Type Selector */}
       <div className="space-y-1.5 text-xs">
