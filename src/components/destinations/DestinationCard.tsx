@@ -35,7 +35,7 @@ export function DestinationCard({ destination }: { destination: Destination }) {
     <article className="hava-card rounded-2xl p-3 flex flex-col justify-between gap-3">
       <Link href={`/destinations/${destination.slug}`} className="space-y-3">
         <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900">
-          <img
+          <img loading="lazy"
             src={destination.coverImage}
             alt={pick(destination.name)}
             className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
@@ -93,6 +93,9 @@ export function DestinationCard({ destination }: { destination: Destination }) {
             <span className="font-num">{destination.altitudeMeters}m</span>
           </div>
         </div>
+      </Link>
+      <Link href={`/map?place=${encodeURIComponent(destination.slug)}`} className="flex items-center justify-center gap-2 rounded-full bg-[#12643e] py-3 text-sm font-bold text-white">
+        <MapPin size={16}/>{t.explore.viewOnMap}
       </Link>
     </article>
   );

@@ -13,7 +13,7 @@ import {
   Star,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { useAppState } from "@/context/AppStateContext";
+import { useAppState, useDestinationLookup } from "@/context/AppStateContext";
 import { REGIONS_LIST } from "@/data/mockData";
 import { computeDestinationRating } from "@/lib/search";
 import { GeolocationService } from "@/services/location/GeolocationService";
@@ -38,13 +38,24 @@ function MapContent() {
   const { t, locale, pick } = useLanguage();
   const { destinations, comments } = useAppState();
 
-  const [region, setRegion] = useState(searchParams.get("region") || "all");
-  const [category, setCategory] = useState<"all" | CategorySlug>(
-    (searchParams.get("category") as "all" | CategorySlug) || "all"
-  );
-  const [selected, setSelected] = useState<Destination | null>(
-    destinations[0] ?? null
-  );
+  const place = searchParams.get("place");
+  const { destination, status } = useDestinationLookup(place);
+  const region = searchParams.get("region") || "all";
+  const category = (searchParams.get("category") || "all") as CategorySlug | "all";
+  const [focusKey, refocus] = React.useReducer(n => n + 1, 0);
+  const mapPanel = React.useRef<HTMLDivElement>(null);
+
+  const updateQuery = (key: string, value: string) => {
+    const url = new URL(window.location.href);
+    if (key !== "place") url.searchParams.delete("place");
+    if (value === "all" && key !== "place") url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+    window.history.replaceState(null, "", url);
+  };
+  const selectPlace = (d: Destination) => {
+    if (d.slug === place) refocus();
+    else updateQuery("place", d.slug);
+  };
   const [userCoords, setUserCoords] = useState<{
     lat: number;
     lng: number;
@@ -53,7 +64,11 @@ function MapContent() {
   const [geoWarning, setGeoWarning] = useState<string>("");
 
   const filtered = useMemo(() => {
-    return destinations.filter((d) => {
+    if (status !== "ready") return [];
+    const available = destination && !destinations.includes(destination)
+      ? [destination, ...destinations] : destinations;
+    return available.filter((d) => {
+      if (d === destination) return true;
       if (region !== "all") {
         if (region === "international" && !d.isInternational) return false;
         if (region !== "international" && d.regionKey !== region) return false;
@@ -61,7 +76,16 @@ function MapContent() {
       if (category !== "all" && d.category !== category) return false;
       return true;
     });
-  }, [destinations, region, category]);
+  }, [destinations, region, category, destination, status]);
+
+  const selected = place === null ? filtered[0] : destination;
+  const valid = selected && LocationService.validateCoordinates(
+    selected.coordinates.lat, selected.coordinates.lng
+  ).valid;
+  const notice = status !== "ready" ? t.map[status]
+    : place !== null && !destination ? t.map.missing
+    : !filtered.length ? t.explore.emptyTitle
+    : !valid ? t.map.invalid : null;
 
   const requestLocation = async () => {
     setGeoWarning("");
@@ -79,7 +103,7 @@ function MapContent() {
     setLocStatus("");
     if (res.lowAccuracyWarning) {
       setGeoWarning(
-        "GPS aniqligi pastroq (bino ichida bo‘lishingiz mumkin). Natija taxminiy ko‘rsatildi."
+        t.map.accuracy
       );
     }
   };
@@ -89,7 +113,7 @@ function MapContent() {
     : { realRating: null, reviewsCount: 0 };
 
   const selectedDist =
-    selected && userCoords
+    selected && valid && userCoords
       ? LocationService.calculateDistanceKm(userCoords, selected.coordinates)
       : null;
 
@@ -107,7 +131,7 @@ function MapContent() {
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={region}
-            onChange={(e) => setRegion(e.target.value)}
+            onChange={(e) => updateQuery("region", e.target.value)}
             className="hava-card rounded-full px-4 py-2 text-xs font-semibold outline-none"
           >
             <option value="all">{t.explore.allRegions}</option>
@@ -121,7 +145,7 @@ function MapContent() {
           <select
             value={category}
             onChange={(e) =>
-              setCategory(e.target.value as "all" | CategorySlug)
+              updateQuery("category", e.target.value)
             }
             className="hava-card rounded-full px-4 py-2 text-xs font-semibold outline-none"
           >
@@ -147,6 +171,7 @@ function MapContent() {
         </div>
       </div>
 
+      {notice && <p role="status" className="hava-card rounded-2xl p-4 text-sm">{notice}</p>}
       {geoWarning && (
         <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
           {geoWarning}
@@ -155,11 +180,13 @@ function MapContent() {
 
       {/* Map + Selected Preview Card */}
       <div className="grid gap-6 lg:grid-cols-12 items-start">
-        <div className="lg:col-span-8 relative">
+        <div ref={mapPanel} className="lg:col-span-8 relative scroll-mt-20">
           <DynamicMap
             destinations={filtered}
             selectedId={selected?.id ?? null}
-            onSelect={(d) => setSelected(d)}
+            onSelect={selectPlace}
+            focusKey={place !== null ? focusKey : undefined}
+            heightClass="h-[42dvh] min-h-64 lg:h-[540px]"
             userCoords={userCoords}
           />
           <div className="absolute bottom-4 left-4 z-20 rounded-full bg-[#0b1622]/90 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md border border-white/15">
@@ -171,7 +198,7 @@ function MapContent() {
           {selected && (
             <div className="hava-card rounded-2xl overflow-hidden">
               <div className="relative h-48 bg-slate-900">
-                <img
+                <img loading="lazy"
                   src={selected.coverImage}
                   alt={pick(selected.name)}
                   className="h-full w-full object-cover"
@@ -243,12 +270,15 @@ function MapContent() {
           )}
 
           {/* Quick List of Visible Pins */}
-          <div className="hava-card rounded-2xl p-3 space-y-1.5 max-h-64 overflow-y-auto">
+          <div hidden={!filtered.length} className="hava-card rounded-2xl p-3 space-y-1.5 max-h-64 overflow-y-auto">
             {filtered.map((d) => (
               <button
                 key={d.id}
                 type="button"
-                onClick={() => setSelected(d)}
+                onClick={() => {
+                  selectPlace(d);
+                  mapPanel.current?.scrollIntoView({ block: "nearest" });
+                }}
                 className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition ${
                   selected?.id === d.id
                     ? "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)] font-bold"

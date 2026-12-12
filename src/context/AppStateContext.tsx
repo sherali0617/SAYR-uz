@@ -59,6 +59,7 @@ import {
 
 interface AppStateContextValue {
   supabaseConnected: boolean;
+  catalogStatus: "loading" | "ready" | "error";
   authLoading: boolean;
   role: UserRole;
   currentUser: UserProfile | null;
@@ -262,8 +263,8 @@ const mapDbDestination = (row: Record<string, unknown>): Destination => {
       : undefined,
     tags: Array.isArray(row.tags) ? row.tags.map((t) => String(t)) : [],
     coordinates: {
-      lat: Number(row.lat ?? 41.311),
-      lng: Number(row.lng ?? 69.279),
+      lat: Number(row.lat ?? NaN),
+      lng: Number(row.lng ?? NaN),
     },
     altitudeMeters: Number(row.altitude_meters ?? 500),
     winterTempC:
@@ -304,6 +305,9 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [authLoading, setAuthLoading] = useState<boolean>(Boolean(supabase));
   const [role, setRole] = useState<UserRole>("guest");
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [catalogStatus, setCatalogStatus] = useState<"loading" | "ready" | "error">(
+    supabase ? "loading" : "ready"
+  );
   const [destinations, setDestinations] =
     useState<Destination[]>(INITIAL_DESTINATIONS);
   const [dailyPickId, setDailyPickIdState] = useState<string>("dest-tashkent-city");
@@ -921,7 +925,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       ]);
 
       let activeDestinations = INITIAL_DESTINATIONS;
-      if (!destsErr && dbDestinations && dbDestinations.length > 0) {
+      setCatalogStatus(destsErr || !dbDestinations ? "error" : "ready");
+      if (!destsErr && dbDestinations) {
         const mappedDests = dbDestinations.map((row) =>
           mapDbDestination(row as Record<string, unknown>)
         );
@@ -1156,7 +1161,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    loadSupabaseSessionAndData();
+    loadSupabaseSessionAndData().catch(() => {
+      setAuthLoading(false);
+      setCatalogStatus(status => status === "loading" ? "error" : status);
+    });
   }, [supabase, ensureSupabaseProfile]);
 
   // Public Realtime Feed Sync (so newly uploaded posts & reels appear live for everyone)
@@ -3098,6 +3106,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     <AppStateContext.Provider
       value={{
         supabaseConnected,
+        catalogStatus,
         authLoading,
         role,
         currentUser,
@@ -3196,4 +3205,41 @@ export function useAppState() {
     throw new Error("useAppState must be used within AppStateProvider");
   }
   return ctx;
+}
+
+// A shared link can point outside the first page of the catalog.
+export function useDestinationLookup(slug: string | null) {
+  const { destinations, catalogStatus } = useAppState();
+  const cached = destinations.find(d => d.slug === slug);
+  const [lookup, setLookup] = useState<{
+    slug: string;
+    status: "ready" | "error";
+    destination?: Destination;
+  } | null>(null);
+  const fetchSlug = catalogStatus === "ready" && !cached && slug && isSupabaseConfigured() ? slug : null;
+
+  useEffect(() => {
+    if (!fetchSlug) return;
+    const client = createSupabaseBrowserClient();
+    if (!client) return;
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const result = await client.from("destinations").select("*").eq("slug", fetchSlug)
+          .abortSignal(controller.signal).maybeSingle();
+        if (controller.signal.aborted) return;
+        if (result.error) throw result.error;
+        setLookup({ slug: fetchSlug, status: "ready", destination: result.data ? mapDbDestination(result.data) : undefined });
+      } catch {
+        if (!controller.signal.aborted) setLookup({ slug: fetchSlug, status: "error" });
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [fetchSlug]);
+
+  if (catalogStatus !== "ready") return { status: catalogStatus, destination: undefined };
+  if (!fetchSlug) return { status: "ready" as const, destination: cached };
+  if (lookup?.slug === fetchSlug) return lookup;
+  return { status: "loading" as const, destination: undefined };
 }

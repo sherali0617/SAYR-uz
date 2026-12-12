@@ -86,6 +86,7 @@ function ExploreContent() {
     role,
     currentUser,
     destinations,
+    catalogStatus,
     reels,
     tours,
     bookedTourIds,
@@ -159,6 +160,7 @@ function ExploreContent() {
   };
 
   const searchResults = useMemo(() => {
+    if (catalogStatus !== "ready") return [];
     return searchDestinations(destinations, comments, {
       query,
       category,
@@ -171,6 +173,7 @@ function ExploreContent() {
       locale,
     });
   }, [
+    catalogStatus,
     destinations,
     comments,
     query,
@@ -338,6 +341,7 @@ function ExploreContent() {
         className="absolute right-1 top-1 grid size-11 place-items-center rounded-full text-white drop-shadow-md">
         <Heart className={savedDestinationIds.includes(dest.id) ? "fill-rose-500" : ""} />
       </button>
+      {!browsing && <Link href={`/map?place=${encodeURIComponent(dest.slug)}`} className="flex items-center justify-center gap-1 py-3 text-xs font-bold text-[var(--hava-ice)]"><MapPin size={14}/>{copy.viewOnMap}</Link>}
     </article>
   );
 
@@ -506,7 +510,7 @@ function ExploreContent() {
           {locStatus && <p role="status" className="absolute bottom-16 left-2 z-20 rounded-xl bg-[var(--hava-surface)] p-2 text-sm">{locStatus}</p>}
         </div>
 
-        {browsing && popular.length > 0 ? (
+        {catalogStatus !== "ready" ? <p role="status" className="hava-card rounded-2xl p-4">{t.map[catalogStatus]}</p> : browsing && popular.length > 0 ? (
           <>
             <section className="space-y-2">
               {sectionTitle(copy.popular, Flame)}
@@ -922,6 +926,9 @@ function ExploreContent() {
                 </Link>
               </div>
 
+              <Link href={`/map?place=${encodeURIComponent(activeModalDest.slug)}`} className="flex items-center justify-center gap-2 rounded-full bg-[#12643e] py-3 text-sm font-bold text-white">
+                <MapPin size={16}/>{copy.viewOnMap}
+              </Link>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                 <div className="rounded-2xl border border-[var(--hava-border)] p-3">
                   <div className="opacity-60 text-[10px]">Manzil</div>

@@ -21,6 +21,7 @@ interface MapProps {
   onPickCoords?: (coords: { lat: number; lng: number }) => void;
   initialCenter?: { lat: number; lng: number };
   fitResults?: boolean;
+  focusKey?: number;
   initialZoom?: number;
 }
 
@@ -35,6 +36,7 @@ export default function UzbekistanLeafletMap({
   onPickCoords,
   initialCenter,
   fitResults,
+  focusKey,
   initialZoom,
 }: MapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -171,7 +173,7 @@ export default function UzbekistanLeafletMap({
         iconAnchor: [11, 11],
       });
 
-      const marker = L.marker([check.lat, check.lng], { icon })
+      const marker = L.marker([check.lat, check.lng], { icon, title: pick(d.name) })
         .addTo(group)
         .bindTooltip(`${pick(d.name)} • ${pick(d.city)}`, {
           direction: "top",
@@ -183,7 +185,7 @@ export default function UzbekistanLeafletMap({
         if (pickMode && pickHandlerRef.current) {
           pickHandlerRef.current({ lat: check.lat, lng: check.lng });
         }
-        map.flyTo([check.lat, check.lng], Math.max(map.getZoom(), 10), {
+        if (focusKey === undefined) map.flyTo([check.lat, check.lng], Math.max(map.getZoom(), 10), {
           duration: 0.75,
         });
       });
@@ -243,7 +245,7 @@ export default function UzbekistanLeafletMap({
         }
       }
     }
-  }, [destinations, selectedId, userCoords, pickedCoords, pickMode, pick, onSelect]);
+  }, [destinations, selectedId, userCoords, pickedCoords, pickMode, pick, onSelect, focusKey]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -252,6 +254,15 @@ export default function UzbekistanLeafletMap({
     observer.observe(map.getContainer());
     return () => observer.disconnect();
   }, [fitResults]);
+
+  const target = focusKey === undefined ? undefined : destinations.find(d => d.id === selectedId);
+  useEffect(() => {
+    if (!target || !mapRef.current) return;
+    const { lat, lng } = target.coordinates;
+    if (LocationService.validateCoordinates(lat, lng).valid) {
+      mapRef.current.flyTo([lat, lng], 13, { duration: 0.75 });
+    }
+  }, [target, focusKey]);
 
   const previousView = useRef<{ center: L.LatLng; zoom: number } | null>(null);
   useEffect(() => {

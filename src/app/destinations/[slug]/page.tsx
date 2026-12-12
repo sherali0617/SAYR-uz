@@ -27,7 +27,7 @@ import {
   Tag,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { useAppState } from "@/context/AppStateContext";
+import { useAppState, useDestinationLookup } from "@/context/AppStateContext";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { StartRouteButton } from "@/components/map/StartRouteModal";
 import { GeolocationService } from "@/services/location/GeolocationService";
@@ -60,7 +60,7 @@ export default function DestinationDetailPage() {
     role,
   } = useAppState();
 
-  const destination = destinations.find((d) => d.slug === slug);
+  const { destination, status } = useDestinationLookup(slug);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [copied, setCopied] = useState(false);
   const [commentText, setCommentText] = useState("");
@@ -75,7 +75,7 @@ export default function DestinationDetailPage() {
   if (!destination) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center space-y-4">
-        <h1 className="font-display text-2xl font-bold">404</h1>
+        <h1 className="font-display text-2xl font-bold">{status === "ready" ? t.map.missing : t.map[status]}</h1>
         <Link
           href="/explore"
           className="inline-block rounded-full bg-[#0b1622] px-5 py-2 text-xs font-bold text-white"
@@ -262,7 +262,7 @@ export default function DestinationDetailPage() {
       {/* Photos & Hero Gallery */}
       <div className="space-y-3">
         <div className="relative h-[320px] sm:h-[460px] overflow-hidden rounded-3xl border border-[var(--hava-border)] bg-slate-900 shadow-lg">
-          <img
+          <img loading="lazy"
             src={gallery[activePhotoIdx]}
             alt={pick(destination.name)}
             className="h-full w-full object-cover"
@@ -466,6 +466,7 @@ export default function DestinationDetailPage() {
 
         {/* Right: Coordinates, External Navigation, Nearby, Videos */}
         <div className="lg:col-span-5 min-w-0 space-y-5">
+          {LocationService.validateCoordinates(lat, lng).valid ? (
           <div className="hava-card rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2">
@@ -510,6 +511,9 @@ export default function DestinationDetailPage() {
                 )}
               </div>
 
+              <Link href={`/map?place=${encodeURIComponent(destination.slug)}`} className="flex items-center justify-center gap-2 rounded-full border border-[var(--hava-border)] py-3 text-sm font-bold">
+                <MapPin size={16}/>{t.explore.viewOnMap}
+              </Link>
               <StartRouteButton
                 lat={lat}
                 lng={lng}
@@ -519,6 +523,7 @@ export default function DestinationDetailPage() {
             </div>
           </div>
 
+          ) : <p role="status">{t.map.invalid}</p>}
           {/* Nearby Places */}
           {nearbyPlaces.length > 0 && (
             <div className="hava-card rounded-2xl p-5 space-y-3">
@@ -533,7 +538,7 @@ export default function DestinationDetailPage() {
                     className="flex items-center justify-between gap-3 rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] p-2.5 hover:border-[var(--hava-ice)]/50 transition"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <img
+                      <img loading="lazy"
                         src={nb.coverImage}
                         alt=""
                         className="h-10 w-10 rounded-lg object-cover shrink-0"
@@ -571,7 +576,7 @@ export default function DestinationDetailPage() {
                     href={`/reels?start=${r.id}`}
                     className="relative aspect-[9/16] overflow-hidden rounded-xl group bg-slate-900"
                   >
-                    <img
+                    <img loading="lazy"
                       src={r.thumbnailUrl}
                       alt=""
                       className="h-full w-full object-cover group-hover:scale-105 transition"
@@ -600,7 +605,7 @@ export default function DestinationDetailPage() {
                 className="rounded-2xl border border-[var(--hava-border)] bg-[var(--hava-bg)] overflow-hidden"
               >
                 <div className="aspect-[4/3] overflow-hidden bg-slate-900">
-                  <img
+                  <img loading="lazy"
                     src={p.imageUrl}
                     alt={pick(p.caption)}
                     className="h-full w-full object-cover"

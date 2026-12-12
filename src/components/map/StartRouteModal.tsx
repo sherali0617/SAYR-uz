@@ -1,5 +1,6 @@
 "use client";
 
+import { useLanguage } from "@/context/LanguageContext";
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Copy, ExternalLink, MapPin, Navigation, X } from "lucide-react";
@@ -21,8 +22,9 @@ export function StartRouteButton({
   placeName,
   address,
   className = "",
-  label = "START ROUTE",
+  label,
 }: StartRouteButtonProps) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -56,7 +58,7 @@ export function StartRouteButton({
         }
       >
         <Navigation className="h-4 w-4" />
-        {label}
+        {label ?? t.map.start}
       </button>
 
       <AnimatePresence>
@@ -71,7 +73,7 @@ export function StartRouteButton({
             <motion.div
               role="dialog"
               aria-modal="true"
-              aria-label="Yo‘nalish ilovasini tanlash"
+              aria-label={t.map.choose}
               onClick={(e) => e.stopPropagation()}
               initial={{ y: 36, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -82,7 +84,7 @@ export function StartRouteButton({
                 <div className="min-w-0 space-y-1">
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--hava-ice)]">
                     <Navigation className="h-3.5 w-3.5" />
-                    Navigatorni tanlang
+                    {t.map.choose}
                   </div>
                   <h3 className="text-base sm:text-lg font-extrabold truncate">
                     {placeName}
@@ -97,7 +99,7 @@ export function StartRouteButton({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  aria-label="Yopish"
+                  aria-label={t.map.close}
                   className="rounded-full p-1.5 opacity-65 hover:opacity-100"
                 >
                   <X className="h-4 w-4" />
@@ -125,10 +127,9 @@ export function StartRouteButton({
                   >
                     <div className="min-w-0">
                       <div className="text-sm font-bold">{opt.label}</div>
-                      <div className="text-[11px] opacity-65">{opt.subtitle}</div>
                     </div>
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#0b1622] px-3 py-1.5 text-[11px] font-bold text-white shrink-0">
-                      Ochish
+                      {t.map.open}
                       <ExternalLink className="h-3 w-3" />
                     </span>
                   </a>
@@ -147,12 +148,12 @@ export function StartRouteButton({
                   {copied ? (
                     <>
                       <Check className="h-3.5 w-3.5" />
-                      Nusxalandi
+                      {t.map.copied}
                     </>
                   ) : (
                     <>
                       <Copy className="h-3.5 w-3.5" />
-                      Nusxalash
+                      {t.map.copy}
                     </>
                   )}
                 </button>
