@@ -1,10 +1,14 @@
 import { verifyMediaMagicBytes } from "@/lib/security";
 import { createSupabaseBrowserClient } from "./client";
 
+// Enable only after applying and testing 012_media.sql.
+export const mediaEnabled = process.env.NEXT_PUBLIC_SAYR_MEDIA_V2 === "true";
+
 export const bucket = "sayr-restricted";
 export type MediaKind = "private" | "story";
 
 export async function saveRestricted(file: File, kind: MediaKind, caption: string, userId: string) {
+  if (!mediaEnabled) throw new Error("Media unavailable");
   const client = createSupabaseBrowserClient();
   if (!client) throw new Error("Supabase");
   const magic = await verifyMediaMagicBytes(file);

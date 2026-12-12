@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
-import { saveRestricted } from "@/lib/supabase/restrictedMedia";
+import { mediaEnabled, saveRestricted } from "@/lib/supabase/restrictedMedia";
 import { uploadMediaToSupabase } from "@/lib/supabase/storage";
 import { moderateText, verifyMediaMagicBytes } from "@/lib/security";
 import { PostLocationPicker } from "@/components/map/PostLocationPicker";
@@ -24,7 +24,7 @@ function CreateContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requested = searchParams.get("mode");
-  const initialMode = requested === "story" || requested === "reel" ? requested : "post";
+  const initialMode = (mediaEnabled && requested === "story") || requested === "reel" ? requested : "post";
 
   const { t, pick, locale } = useLanguage();
   const { authLoading, supabaseConnected, role, currentUser, destinations, addUserPost, addUserReel } =
@@ -97,7 +97,7 @@ function CreateContent() {
     const file = files[0];
     if (!file) return;
     e.target.value = "";
-    const append = mode === "post" && !privatePost && !!selectedFile && !isVideo;
+    const append = mediaEnabled && mode === "post" && !privatePost && !!selectedFile && !isVideo;
     const count = files.length + (append ? 1 + extras.length : 0);
     if (count > 5) return setError(t.create.maxImages);
     setChecking(true);
@@ -107,7 +107,7 @@ function CreateContent() {
     const invalid = results.find(result => !result.ok || !result.kind);
     if (invalid) return setError(invalid.error || t.create.invalidFile);
     const magic = results[0];
-    if (files.length > 1 && (restricted || mode !== "post" || results.some(r => r.kind !== "image"))) {
+    if (files.length > 1 && (!mediaEnabled || restricted || mode !== "post" || results.some(r => r.kind !== "image"))) {
       return setError(t.create.maxImages);
     }
     if (append && magic.kind === "image") {
@@ -224,18 +224,18 @@ function CreateContent() {
         <div><h1 className="text-lg font-extrabold">{t.create.title}</h1>
         <p className="text-xs opacity-70">{t.create.subtitle}</p></div>
       </div>
-      <fieldset disabled={checking || uploading || done} className="hava-card grid grid-cols-4 rounded-full p-1 text-xs font-semibold">
+      <fieldset disabled={checking || uploading || done} className={cn("hava-card grid rounded-full p-1 text-xs font-semibold", mediaEnabled ? "grid-cols-4" : "grid-cols-3")}>
         <button aria-pressed={mode === "post"} onClick={() => { if (mode !== "post") { resetFile(); setPrivatePost(false); setMode("post"); } }}
           className={cn("sayr-mode",mode === "post" && "sayr-active")}><ImageIcon size={19}/>Post</button>
         <button aria-pressed={mode === "reel"} onClick={() => { if (mode !== "reel") { resetFile(); setPrivatePost(false); setMode("reel"); } }}
           className={cn("sayr-mode",mode === "reel" && "sayr-active")}><Film size={19}/>Reels</button>
-        <button aria-pressed={mode === "story"} onClick={() => { if (mode !== "story") { resetFile(); setPrivatePost(false); setMode("story"); } }}
-          className={cn("sayr-mode",mode === "story" && "sayr-active")}><CircleDashed size={19}/>Story</button>
+        {mediaEnabled && <button aria-pressed={mode === "story"} onClick={() => { if (mode !== "story") { resetFile(); setPrivatePost(false); setMode("story"); } }}
+          className={cn("sayr-mode",mode === "story" && "sayr-active")}><CircleDashed size={19}/>Story</button>}
         <button onClick={() => video.current?.click()} className="sayr-mode"><Video size={19}/>Video</button>
       </fieldset>
       <form onSubmit={handleSubmit}>
         <fieldset className="space-y-3 min-w-0" disabled={checking || uploading || done}>
-        <input hidden multiple={mode === "post" && !privatePost} ref={gallery} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={handleFileChange}/>
+        <input hidden multiple={mediaEnabled && mode === "post" && !privatePost} ref={gallery} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={handleFileChange}/>
         <input hidden ref={camera} type="file" accept="image/*" capture="environment" onChange={handleFileChange}/>
         <input hidden ref={video} type="file" accept="video/mp4,video/webm" onChange={handleFileChange}/>
         <div className="hava-card rounded-3xl p-3">
@@ -255,7 +255,7 @@ function CreateContent() {
           </p>
         )}
 
-        {mode === "post" && !privatePost && <p className="text-xs text-center">{t.create.maxImages}</p>}
+        {mediaEnabled && mode === "post" && !privatePost && <p className="text-xs text-center">{t.create.maxImages}</p>}
         {extras.length > 0 && <div className="grid grid-cols-4 gap-2">
           {extras.map((file,index) => <ExtraPhoto key={index} file={file} remove={() => setExtras(prev => prev.filter((_,i) => i !== index))}/>)}
         </div>}
@@ -342,7 +342,7 @@ function CreateContent() {
           </div>
         </div>
         {mode === "story" ? <p className="hava-card rounded-2xl p-4 text-sm">{t.create.storyHint}</p> :
-          mode === "post" && (
+          mediaEnabled && mode === "post" && (
             <label className="hava-card flex items-center gap-2 rounded-2xl p-4 text-sm">
               <Lock size={17}/>{t.create.audience}
               <select className="ml-auto bg-[var(--hava-surface)] rounded-full p-2" value={privatePost ? "private" : "public"}

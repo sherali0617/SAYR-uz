@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Lock, Plus, X, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { bucket, type MediaKind } from "@/lib/supabase/restrictedMedia";
+import { bucket, mediaEnabled, type MediaKind } from "@/lib/supabase/restrictedMedia";
 import { useAppState } from "@/context/AppStateContext";
 import { useLanguage } from "@/context/LanguageContext";
 
@@ -19,7 +19,7 @@ type Item = {
 
 export function RestrictedMedia({ kind }: { kind: MediaKind }) {
   const { currentUser, supabaseConnected } = useAppState();
-  if (!currentUser || !supabaseConnected) return null;
+  if (!mediaEnabled || !currentUser || !supabaseConnected) return null;
   return <Library key={currentUser.id} owner={currentUser.id} kind={kind}/>;
 }
 
