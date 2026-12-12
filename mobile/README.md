@@ -5,7 +5,7 @@ These are map test clients for the same hosted Next.js frontend. They need the u
 - The container adds SAYRNative/1 to its user agent. The button emits a user-activated sayr://maps link containing lat, lng and lang. No arbitrary intent, package name, site URL or script is accepted.
 - Android uses a scoped geo intent query and Intent.createChooser. Android controls the labels, icons, ordering and selection UI. Apps without a geo handler do not appear. With no handler the user can open Google Maps on the web.
 - iOS checks the four declared schemes and presents the available apps in a native action sheet. A web fallback is offered if no app is available.
-- Regular browsers keep the web chooser and its saved preference. Native clients ask on each tap.
+- Android browsers use geo links with a separate web menu. The OS may open the default handler directly. Other browsers keep the web chooser and its saved preference. Native clients ask on each tap.
 
 ## Android test build on Windows
 

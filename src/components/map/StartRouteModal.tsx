@@ -4,7 +4,7 @@ import type React from "react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Check, ChevronDown, Copy, ExternalLink, MapPin, Navigation, X } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { NavigationService, nativeMapLink } from "@/services/location/NavigationService";
+import { androidGeoLink, NavigationService, nativeMapLink } from "@/services/location/NavigationService";
 import type { NavigationLinkOption } from "@/services/location/types";
 
 const key = "sayr.navigation.provider";
@@ -51,7 +51,8 @@ export function StartRouteButton({ lat, lng, placeName, address, className, labe
   const mobile = platform === "ios" || platform === "android";
   const saved = useSyncExternalStore(subscribe, preference, () => null);
   const options = NavigationService.getOptions(lat, lng, platform === "ios" || platform === "mac");
-  const preferred = options.find(option => option.id === saved);
+  const geo = platform === "android" ? androidGeoLink(lat, lng) : null;
+  const preferred = geo ? undefined : options.find(option => option.id === saved);
   if (!options.length) return <span className="text-xs">{map.invalid}</span>;
 
   function show(event?: React.MouseEvent) {
@@ -62,6 +63,10 @@ export function StartRouteButton({ lat, lng, placeName, address, className, labe
   }
 
   function choose(option: NavigationLinkOption) {
+    if (geo) {
+      if (!option.deepLinkUrl) dialog.current?.close();
+      return;
+    }
     try {
       if (remember) localStorage.setItem(key, option.id);
       else localStorage.removeItem(key);
@@ -93,7 +98,15 @@ export function StartRouteButton({ lat, lng, placeName, address, className, labe
 
   return (
     <>
-      {preferred ? (
+      {geo ? (
+        <div className="flex min-w-0 items-center gap-1">
+          <a className={style} href={geo} onClick={event => event.stopPropagation()}>{text}</a>
+          <button type="button" onClick={show} aria-haspopup="dialog" aria-label={map.choose}
+            className="grid size-10 shrink-0 place-items-center rounded-full border border-[var(--hava-border)]">
+            <ChevronDown size={18}/>
+          </button>
+        </div>
+      ) : preferred ? (
         <div className="flex min-w-0 items-center gap-1">
           <a className={style} href={mobile && preferred.deepLinkUrl || preferred.webUrl}
             target={mobile ? "_self" : "_blank"} rel="noopener noreferrer"
@@ -139,10 +152,10 @@ export function StartRouteButton({ lat, lng, placeName, address, className, labe
             ))}
           </div>
           {mobile && <p className="text-xs opacity-75">{map.fallback}</p>}
-          <label className="flex items-center gap-2 py-1 text-sm">
+          {!geo && <label className="flex items-center gap-2 py-1 text-sm">
             <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} className="size-4 accent-emerald-700"/>
             {map.remember}
-          </label>
+          </label>}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hava-border)] pt-3 text-xs">
             <span ref={coords} className="select-all font-mono">{lat}, {lng}</span>
             <button type="button" onClick={copy} className="flex items-center gap-1 py-2 font-bold text-[var(--hava-ice)]" aria-live="polite">

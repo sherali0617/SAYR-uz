@@ -39,3 +39,11 @@ export function nativeMapLink(lat: number, lng: number, locale: "uz" | "ru" | "e
   });
   return "sayr://maps?" + query;
 }
+
+// No package name: Android resolves the user's compatible map apps.
+export function androidGeoLink(lat: number, lng: number) {
+  const point = LocationService.validateCoordinates(lat, lng);
+  if (!point.valid) return null;
+  const pair = [point.lat, point.lng].join(",");
+  return "geo:" + pair + "?q=" + pair;
+}

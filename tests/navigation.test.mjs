@@ -15,7 +15,7 @@ registerHooks({
     return next(specifier, context);
   },
 });
-const { nativeMapLink, getExternalNavigationOptions: options } = await import("../src/services/location/NavigationService.ts");
+const { androidGeoLink, nativeMapLink, getExternalNavigationOptions: options } = await import("../src/services/location/NavigationService.ts");
 const { validateCoordinates } = await import("../src/services/location/LocationService.ts");
 
 test("Reject missing, invalid and placeholder coordinates", () => {
@@ -44,4 +44,11 @@ test("Native handoff carries only validated coordinates and locale", () => {
   assert.equal(nativeMapLink(-12.12345678,0,"ru"), "sayr://maps?lat=-12.123457&lng=0&lang=ru");
   assert.equal(nativeMapLink(NaN,69,"en"), null);
   assert.equal(nativeMapLink(0,0,"uz"), null);
+});
+
+test("Android browser leaves geo handler selection to the phone", () => {
+  assert.equal(androidGeoLink(41.4847, 69.9369), "geo:41.4847,69.9369?q=41.4847,69.9369");
+  assert.equal(androidGeoLink(-33.865143, 151.2099), "geo:-33.865143,151.2099?q=-33.865143,151.2099");
+  assert.equal(androidGeoLink(0, 0), null);
+  assert.equal(androidGeoLink(91, 69), null);
 });
