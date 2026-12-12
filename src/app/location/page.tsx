@@ -7,7 +7,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   LocateFixed,
-  MapPin,
   ShieldCheck,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -39,7 +38,7 @@ function LocationDetailContent() {
   const rawName = searchParams.get("name");
   const rawAddr = searchParams.get("address");
 
-  const { locale, pick } = useLanguage();
+  const { t, locale, pick } = useLanguage();
   const { posts, destinations } = useAppState();
 
   const [userCoords, setUserCoords] = useState<{
@@ -86,11 +85,11 @@ function LocationDetailContent() {
     }
     setUserCoords({ lat: res.coords.lat, lng: res.coords.lng });
     setGeoStatus(
-      res.lowAccuracyWarning ? "Masofa taxminiy hisoblandi (GPS past)." : ""
+      res.lowAccuracyWarning ? t.map.accuracy : ""
     );
   };
 
-  if (!resolved) {
+  if (!resolved || !LocationService.validateCoordinates(resolved.lat, resolved.lng).valid) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center space-y-4">
         <div className="hava-card rounded-3xl p-8 space-y-3">
@@ -193,10 +192,7 @@ function LocationDetailContent() {
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold">
               {resolved.title}
             </h1>
-            <p className="text-xs sm:text-sm opacity-75 flex items-start gap-1.5">
-              <MapPin className="h-4 w-4 shrink-0 mt-0.5 text-[var(--hava-ice)]" />
-              <span>{resolved.address}</span>
-            </p>
+            <StartRouteButton lat={resolved.lat} lng={resolved.lng} placeName={resolved.title} address={resolved.address} label={resolved.address || t.map.location} className="flex items-center gap-1 text-left text-xs font-semibold text-[var(--hava-ice)] hover:underline" />
           </div>
 
           <div className="flex flex-col sm:items-end gap-2 shrink-0">

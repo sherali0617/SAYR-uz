@@ -46,12 +46,11 @@ export interface PostLocationData {
   locationVerified: boolean;
 }
 
-export type NavigationAppId = "yandex" | "twogis" | "osm";
+export type NavigationAppId = "yandex" | "twogis" | "google" | "apple" | "osm";
 
 export interface NavigationLinkOption {
   id: NavigationAppId;
   label: string;
-  subtitle: string;
   webUrl: string;
-  deepLinkUrl: string;
+  deepLinkUrl?: string;
 }

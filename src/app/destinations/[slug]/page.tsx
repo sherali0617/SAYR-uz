@@ -375,9 +375,7 @@ export default function DestinationDetailPage() {
                 <MapPin className="h-4 w-4" />
                 Manzil va Yo‘riqnoma
               </h2>
-              <p className="text-xs sm:text-sm font-semibold">
-                {pick(destination.address)}
-              </p>
+              <StartRouteButton {...destination.coordinates} placeName={pick(destination.name)} address={pick(destination.address)} label={pick(destination.address) || t.map.location} className="flex items-center gap-1 text-left text-xs font-semibold text-[var(--hava-ice)] hover:underline" />
               <p className="text-xs sm:text-sm opacity-75 leading-relaxed">
                 {pick(destination.directions)}
               </p>
@@ -511,8 +509,8 @@ export default function DestinationDetailPage() {
                 )}
               </div>
 
-              <Link href={`/map?place=${encodeURIComponent(destination.slug)}`} className="flex items-center justify-center gap-2 rounded-full border border-[var(--hava-border)] py-3 text-sm font-bold">
-                <MapPin size={16}/>{t.explore.viewOnMap}
+              <Link href={`/map?place=${encodeURIComponent(destination.slug)}`} className="block py-2 text-center text-xs font-bold text-[var(--hava-ice)]">
+                {t.map.preview}
               </Link>
               <StartRouteButton
                 lat={lat}

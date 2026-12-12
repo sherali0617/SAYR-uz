@@ -1,5 +1,7 @@
 "use client";
 
+import { StartRouteButton } from "@/components/map/StartRouteModal";
+
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -36,6 +38,7 @@ function ReelsContent() {
   const { t, pick } = useLanguage();
   const {
     reels,
+    destinations,
     tours,
     likedReelIds,
     followingUsernames,
@@ -369,6 +372,7 @@ function ReelsContent() {
           className="relative h-full w-full snap-y snap-mandatory overflow-y-scroll rounded-3xl border border-[var(--hava-border)] shadow-xl no-scrollbar"
         >
           {orderedReels.map((reel) => {
+            const place = destinations.find(d => d.slug === reel.destinationSlug);
             const isLiked = likedReelIds.includes(reel.id);
             const isLandscape = Boolean(landscapeIds[reel.id]);
             const matchingTour = tours.find(
@@ -614,6 +618,7 @@ function ReelsContent() {
                       <MapPin className="h-3 w-3 text-[#8ec9b2]" />
                       {pick(reel.destinationName)} • {t.reels.openPlace}
                     </Link>
+                    {place && <StartRouteButton {...place.coordinates} placeName={pick(place.name)} address={pick(place.address)} label={t.map.start} className="inline-flex items-center gap-1 rounded-full bg-emerald-800 px-3 py-2 text-xs font-bold text-white" />}
                     {matchingTour && (
                       <Link
                         href={`/tours?place=${encodeURIComponent(

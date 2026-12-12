@@ -54,7 +54,7 @@ export default function UzbekistanLeafletMap({
   const initialLat = initialCenter?.lat;
   const initialLng = initialCenter?.lng;
 
-  const { pick } = useLanguage();
+  const { pick, t } = useLanguage();
   const [provider, setProvider] = useState<MapTileProvider>(() =>
     MapService.getActiveProvider()
   );
@@ -120,13 +120,13 @@ export default function UzbekistanLeafletMap({
 
     layer.on("load", () => {
       setTilesLoading(false);
-      setTileError(false);
+      setTileError(errorCount >= 4);
     });
 
     layer.on("tileerror", () => {
       errorCount += 1;
       if (errorCount >= 4) {
-        if (!triedFallbackRef.current) {
+        if (!triedFallbackRef.current && provider.id !== MapService.getFallbackProvider().id) {
           triedFallbackRef.current = true;
           setProvider(MapService.getFallbackProvider());
         } else {
@@ -138,7 +138,12 @@ export default function UzbekistanLeafletMap({
 
     layer.addTo(map);
     tileLayerRef.current = layer;
-  }, [provider]);
+    return () => {
+      layer.off();
+      if (map.hasLayer(layer)) map.removeLayer(layer);
+      tileLayerRef.current = null;
+    };
+  }, [provider, initialLat, initialLng, initialZoom, pickMode]);
 
   useEffect(() => {
     const group = layerRef.current;
@@ -233,7 +238,7 @@ export default function UzbekistanLeafletMap({
         });
         L.marker([check.lat, check.lng], { icon: userIcon })
           .addTo(group)
-          .bindTooltip("Sizning joylashuvingiz", {
+          .bindTooltip(t.map.here, {
             direction: "top",
             offset: [0, -8],
           });
@@ -245,7 +250,7 @@ export default function UzbekistanLeafletMap({
         }
       }
     }
-  }, [destinations, selectedId, userCoords, pickedCoords, pickMode, pick, onSelect, focusKey]);
+  }, [destinations, selectedId, userCoords, pickedCoords, pickMode, pick, onSelect, focusKey, t.map.here, initialLat, initialLng, initialZoom]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -291,13 +296,14 @@ export default function UzbekistanLeafletMap({
     >
       <div
         ref={containerRef}
+        style={{ isolation: "isolate" }}
         className={`h-full w-full ${pickMode ? "cursor-crosshair" : ""}`}
       />
 
       {tilesLoading && !tileError && (
         <div className="pointer-events-none absolute top-3 right-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-[#0b1622]/85 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
           <Loader2 className="h-3 w-3 animate-spin text-[#8ec9b2]" />
-          Xarita yuklanmoqda...
+          {t.map.tiles}
         </div>
       )}
 
@@ -305,19 +311,19 @@ export default function UzbekistanLeafletMap({
         <div className="absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#0b1622]/92 px-3.5 py-2.5 text-xs text-white backdrop-blur-md border border-white/15">
           <span className="inline-flex items-center gap-1.5">
             <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
-            Xarita qatlami yuklanmadi. Tarmoqni tekshiring.
+            {t.map.tileError}
           </span>
           <button
             type="button"
             onClick={() => {
               triedFallbackRef.current = false;
               setTileError(false);
-              setProvider(MapService.getActiveProvider());
+              setProvider({ ...MapService.getActiveProvider() });
             }}
             className="inline-flex items-center gap-1 rounded-full bg-[#1f5c47] px-3 py-1 text-[11px] font-bold text-white"
           >
             <RefreshCw className="h-3 w-3" />
-            Qayta yuklash
+            {t.map.retry}
           </button>
         </div>
       )}

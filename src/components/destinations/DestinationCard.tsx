@@ -1,5 +1,7 @@
 "use client";
 
+import { StartRouteButton } from "@/components/map/StartRouteModal";
+
 import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -94,9 +96,7 @@ export function DestinationCard({ destination }: { destination: Destination }) {
           </div>
         </div>
       </Link>
-      <Link href={`/map?place=${encodeURIComponent(destination.slug)}`} className="flex items-center justify-center gap-2 rounded-full bg-[#12643e] py-3 text-sm font-bold text-white">
-        <MapPin size={16}/>{t.explore.viewOnMap}
-      </Link>
+      <StartRouteButton {...destination.coordinates} placeName={pick(destination.name)} address={pick(destination.address)} label={t.explore.viewOnMap} className="flex w-full items-center justify-center gap-2 rounded-full bg-[#12643e] py-3 text-sm font-bold text-white" />
     </article>
   );
 }

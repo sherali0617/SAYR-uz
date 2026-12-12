@@ -1,5 +1,7 @@
 "use client";
 
+import { StartRouteButton } from "@/components/map/StartRouteModal";
+
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -47,7 +49,7 @@ const UzbekistanMap = dynamic(
     ssr: false,
     loading: () => (
       <div className="hava-card h-[29dvh] rounded-2xl flex items-center justify-center text-sm opacity-65">
-        Xarita yuklanmoqda...
+        <progress/>
       </div>
     ),
   }
@@ -127,7 +129,7 @@ function ExploreContent() {
   useEffect(() => {
     if (!activeModalDest) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setActiveModalDest(null);
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) setActiveModalDest(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -341,7 +343,7 @@ function ExploreContent() {
         className="absolute right-1 top-1 grid size-11 place-items-center rounded-full text-white drop-shadow-md">
         <Heart className={savedDestinationIds.includes(dest.id) ? "fill-rose-500" : ""} />
       </button>
-      {!browsing && <Link href={`/map?place=${encodeURIComponent(dest.slug)}`} className="flex items-center justify-center gap-1 py-3 text-xs font-bold text-[var(--hava-ice)]"><MapPin size={14}/>{copy.viewOnMap}</Link>}
+      {!browsing && <StartRouteButton {...dest.coordinates} placeName={pick(dest.name)} address={pick(dest.address)} label={copy.viewOnMap} className="flex w-full items-center justify-center gap-1 py-3 text-xs font-bold text-[var(--hava-ice)]" />}
     </article>
   );
 
@@ -926,14 +928,12 @@ function ExploreContent() {
                 </Link>
               </div>
 
-              <Link href={`/map?place=${encodeURIComponent(activeModalDest.slug)}`} className="flex items-center justify-center gap-2 rounded-full bg-[#12643e] py-3 text-sm font-bold text-white">
-                <MapPin size={16}/>{copy.viewOnMap}
-              </Link>
+              <StartRouteButton {...activeModalDest.coordinates} placeName={pick(activeModalDest.name)} address={pick(activeModalDest.address)} label={t.map.start} className="flex w-full items-center justify-center gap-2 rounded-full bg-[#12643e] py-3 text-sm font-bold text-white" />
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                 <div className="rounded-2xl border border-[var(--hava-border)] p-3">
                   <div className="opacity-60 text-[10px]">Manzil</div>
                   <div className="font-semibold line-clamp-2">
-                    {pick(activeModalDest.address)}
+                    <StartRouteButton {...activeModalDest.coordinates} placeName={pick(activeModalDest.name)} address={pick(activeModalDest.address)} label={pick(activeModalDest.address) || t.map.location} className="flex w-full items-center gap-1 text-left text-[var(--hava-ice)]"/>
                   </div>
                 </div>
                 <div className="rounded-2xl border border-[var(--hava-border)] p-3">

@@ -27,7 +27,7 @@ const DynamicMap = dynamic(
     ssr: false,
     loading: () => (
       <div className="hava-card h-[540px] w-full rounded-2xl flex items-center justify-center text-sm opacity-75">
-        Xarita yuklanmoqda...
+        <progress/>
       </div>
     ),
   }
@@ -222,7 +222,7 @@ function MapContent() {
 
                 <div className="text-xs opacity-75 space-y-1">
                   <div>
-                    <strong>Manzil:</strong> {pick(selected.address)}
+                    <StartRouteButton {...selected.coordinates} placeName={pick(selected.name)} address={pick(selected.address)} label={pick(selected.address) || t.map.location} className="flex items-center gap-1 text-left text-xs font-semibold text-[var(--hava-ice)] hover:underline" />
                   </div>
                   {selected.openingHours && (
                     <div className="flex items-center gap-1">
@@ -241,7 +241,7 @@ function MapContent() {
                     <Star className="h-3 w-3 fill-[#8c6d3b] text-[#8c6d3b]" />
                     {selectedStats.realRating !== null
                       ? `${selectedStats.realRating.toFixed(1)} (${selectedStats.reviewsCount})`
-                      : "Sharh yo‘q"}
+                      : t.map.noReviews}
                   </span>
                   {selectedDist !== null && (
                     <span className="rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-1 font-bold text-[var(--hava-ice)]">

@@ -1,5 +1,7 @@
 "use client";
 
+import { StartRouteButton } from "@/components/map/StartRouteModal";
+
 import { PostGallery } from "@/components/PostGallery";
 
 import React, { useEffect, useState } from "react";
@@ -85,7 +87,7 @@ export default function HomePage() {
   useEffect(() => {
     if (!activeStory) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setActiveStory(null);
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) setActiveStory(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -159,7 +161,7 @@ export default function HomePage() {
           <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"/>
           <div className="relative flex flex-col items-start justify-between min-h-[clamp(225px,32vh,420px)] p-5 sm:p-8">
             <div className="flex w-full items-center justify-between">
-              <span className="inline-flex items-center gap-1 rounded-full bg-black/35 px-3 py-2 text-xs backdrop-blur-sm"><MapPin size={14}/>{pick(featured.city)}</span>
+              <StartRouteButton {...featured.coordinates} placeName={pick(featured.name)} address={pick(featured.address)} label={pick(featured.city)} className="inline-flex items-center gap-1 rounded-full bg-black/35 px-3 py-2 text-xs backdrop-blur-sm" />
               <button aria-label={t.destination.save} aria-pressed={savedDestinationIds.includes(featured.id)} onClick={() => handleSaveDest(featured.id)} className="grid size-10 place-items-center rounded-full bg-black/25">
                 <Bookmark className={savedDestinationIds.includes(featured.id) ? "fill-white" : ""} size={21}/>
               </button>
@@ -340,15 +342,10 @@ export default function HomePage() {
                             )}
                           </div>
                           {resolvedLocation && (
-                            <Link
-                              href={locationHref}
-                              className="text-[11px] text-[var(--hava-ice)] hover:underline flex items-center gap-0.5 truncate"
-                            >
-                              <MapPin className="h-3 w-3 shrink-0" />
-                              <span className="truncate">
-                                {resolvedLocation.title}
-                              </span>
-                            </Link>
+                            <StartRouteButton lat={resolvedLocation.lat} lng={resolvedLocation.lng}
+                              placeName={resolvedLocation.title} address={resolvedLocation.address}
+                              label={resolvedLocation.title}
+                              className="flex min-w-0 items-center gap-1 text-[11px] text-[var(--hava-ice)] hover:underline" />
                           )}
                         </div>
                       </div>
@@ -716,6 +713,7 @@ export default function HomePage() {
                 <p className="text-xs opacity-85 line-clamp-3">
                   {pick(activeStory.description)}
                 </p>
+                <StartRouteButton {...activeStory.coordinates} placeName={pick(activeStory.name)} address={pick(activeStory.address)} label={t.map.start} className="flex items-center gap-2 rounded-full bg-emerald-800 px-4 py-2 text-sm font-bold text-white" />
                 <Link
                   href={`/destinations/${activeStory.slug}`}
                   onClick={() => setActiveStory(null)}

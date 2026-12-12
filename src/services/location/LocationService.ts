@@ -1,7 +1,7 @@
 import { sanitizePlainText } from "@/lib/security";
 import { haversineKm } from "@/lib/search";
-import { Locale } from "@/types/hava";
-import { Coordinates } from "./types";
+import type { Locale } from "@/types/hava";
+import type { Coordinates } from "./types";
 
 export interface CoordinateValidationResult {
   valid: boolean;
@@ -17,8 +17,10 @@ export function validateCoordinates(
   rawLat: unknown,
   rawLng: unknown
 ): CoordinateValidationResult {
-  const lat = typeof rawLat === "number" ? rawLat : Number(rawLat);
-  const lng = typeof rawLng === "number" ? rawLng : Number(rawLng);
+  const parse = (value: unknown) => typeof value === "number" ? value :
+    typeof value === "string" && value.trim() ? Number(value) : NaN;
+  const lat = parse(rawLat);
+  const lng = parse(rawLng);
 
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
     return { valid: false, lat: 0, lng: 0, error: "Koordinatalar son bo‘lishi kerak." };

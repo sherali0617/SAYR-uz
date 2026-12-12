@@ -1,5 +1,7 @@
 "use client";
 
+import { StartRouteButton } from "@/components/map/StartRouteModal";
+
 import { RestrictedMedia } from "@/components/RestrictedMedia";
 
 import React, { Suspense, useMemo, useState } from "react";
@@ -10,7 +12,6 @@ import {
   Check,
   Compass,
   Copy,
-  MapPin,
 
   SquarePen,
   Search,
@@ -660,18 +661,7 @@ function ChatContent() {
                       </p>
                       {linkedPlace && (
                         <div className="flex flex-wrap gap-1.5">
-                          <Link
-                            href={`/destinations/${linkedPlace.slug}`}
-                            className={cn(
-                              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold",
-                              isMe
-                                ? "bg-white/15 text-[#8ec9b2]"
-                                : "bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]"
-                            )}
-                          >
-                            <MapPin className="h-3 w-3" />
-                            {pick(linkedPlace.name)}
-                          </Link>
+                          <StartRouteButton {...linkedPlace.coordinates} placeName={pick(linkedPlace.name)} address={pick(linkedPlace.address)} label={pick(linkedPlace.name)} className="inline-flex items-center gap-1 rounded-full bg-[var(--hava-ice-soft)] px-2.5 py-2 text-[11px] font-bold" />
                           <Link
                             href={`/tours?place=${encodeURIComponent(
                               linkedPlace.slug
