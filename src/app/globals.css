@@ -214,3 +214,5 @@ html[data-theme="night"] .sayr-landscape { opacity: .22 }
   background:var(--hava-glass); padding:14px 12px; border-radius:22px;
 }
 .sayr-threads [role="button"]:hover,.sayr-threads > div > button:hover { background:var(--hava-surface) }
+
+@media (max-width: 500px) { .grid-cols-4 > .sayr-mode { flex-direction: column; padding: 10px 4px } }

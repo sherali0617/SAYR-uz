@@ -1,7 +1,12 @@
 "use client";
 
+import { RestrictedMedia } from "@/components/RestrictedMedia";
+
+import { PostGallery } from "@/components/PostGallery";
+
 import React, { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Bookmark,
   Briefcase,
@@ -38,6 +43,11 @@ type ProfileTab =
   | "settings";
 
 export default function ProfilePage() {
+  return <React.Suspense fallback={<progress/>}><ProfileContent/></React.Suspense>;
+}
+
+function ProfileContent() {
+  const params = useSearchParams();
   const { t, pick } = useLanguage();
   const {
     authLoading,
@@ -65,7 +75,7 @@ export default function ProfilePage() {
   } = useAppState();
 
   const isOrganizer = currentUser?.accountType === "organizer";
-  const [tab, setTab] = useState<ProfileTab>("visited");
+  const [tab, setTab] = useState<ProfileTab>(params.get("tab") === "posts" ? "posts" : "visited");
   const [newColTitle, setNewColTitle] = useState("");
 
   if (authLoading) {
@@ -586,14 +596,11 @@ export default function ProfilePage() {
       {/* TAB 2: POSTS */}
       {tab === "posts" && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <RestrictedMedia kind="private"/>
           {userPosts.map((p) => (
             <div key={p.id} className="hava-card overflow-hidden rounded-2xl">
               <div className="relative aspect-square overflow-hidden">
-                <img
-                  src={p.imageUrl}
-                  alt=""
-                  className="h-full w-full object-cover"
-                />
+                <PostGallery cover={p.imageUrl} extras={p.galleryUrls} alt={pick(p.caption)} />
                 <button
                   type="button"
                   onClick={() => void deleteUserPost(p.id)}

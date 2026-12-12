@@ -1,5 +1,7 @@
 "use client";
 
+import { PostGallery } from "@/components/PostGallery";
+
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -375,16 +377,7 @@ export default function HomePage() {
                       onDoubleClick={() => triggerDoubleTapLike(post.id)}
                       className="relative aspect-[4/3] overflow-hidden bg-slate-900 select-none"
                     >
-                      <Link
-                        href={locationHref}
-                        className="block h-full w-full"
-                      >
-                        <img
-                          src={post.imageUrl}
-                          alt={pick(post.caption)}
-                          className="h-full w-full object-cover transition-transform duration-500 hover:scale-105"
-                        />
-                      </Link>
+                      <PostGallery cover={post.imageUrl} extras={post.galleryUrls} alt={pick(post.caption)} href={locationHref} />
                       <AnimatePresence>
                         {doubleTapPostId === post.id && (
                           <motion.div

@@ -153,6 +153,7 @@ export interface PostItem {
   locationSource?: "catalog" | "map_pick" | "search";
   locationVerified?: boolean;
   imageUrl: string;
+  galleryUrls?: string[];
   caption: LocalizedText;
   likesCount: number;
   commentsCount?: number;

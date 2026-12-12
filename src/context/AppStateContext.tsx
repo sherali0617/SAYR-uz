@@ -151,7 +151,8 @@ interface AppStateContextValue {
     destinationSlug: string,
     imageUrl: string,
     caption: string,
-    location?: PostLocationData
+    location?: PostLocationData,
+    galleryUrls?: string[]
   ) => Promise<{ ok: boolean; error?: string }>;
   deleteUserPost: (postId: string) => Promise<void>;
   addUserReel: (
@@ -1023,6 +1024,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
                 ? p.location_verified
                 : undefined,
             imageUrl: String(p.image_url),
+            galleryUrls: Array.isArray(p.gallery_urls) ? p.gallery_urls.map(String) : [],
             caption: { uz: cap, ru: cap, en: cap },
             likesCount: Number(p.likes_count || 0),
             commentsCount: Number(p.comments_count || 0),
@@ -2453,7 +2455,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     destinationSlug: string,
     imageUrl: string,
     caption: string,
-    location?: PostLocationData
+    location?: PostLocationData,
+    galleryUrls?: string[]
   ): Promise<{ ok: boolean; error?: string }> => {
     if (!currentUser) return { ok: false, error: "Avval tizimga kiring." };
     const mod = moderateText(caption, { maxLength: 600 });
@@ -2511,6 +2514,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       locationSource: validatedLoc?.locationSource,
       locationVerified: validatedLoc?.locationVerified,
       imageUrl,
+      galleryUrls,
       caption: { uz: cleanCaption, ru: cleanCaption, en: cleanCaption },
       likesCount: 0,
       commentsCount: 0,
@@ -2546,6 +2550,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         author_id: currentUser.id,
         destination_slug: effectiveSlug,
         image_url: imageUrl,
+        ...(galleryUrls?.length ? { gallery_urls: galleryUrls } : {}),
         caption: cleanCaption,
       };
       if (validatedLoc) {
@@ -2563,7 +2568,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         .select("id")
         .single();
 
-      if (error && validatedLoc) {
+      if (error?.code === "PGRST204" && validatedLoc && !galleryUrls?.length) {
         // Fallback if 011_post_locations.sql hasn't been applied on DB yet
         ({ data, error } = await supabase
           .from("posts")

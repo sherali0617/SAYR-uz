@@ -9,10 +9,11 @@ import {
   Image as ImageIcon,
   Loader2,
   ShieldCheck,
-  Camera, Hash, ImagePlus, MapPin, PencilLine, X, Video,
+  Camera, CircleDashed, Lock, Hash, ImagePlus, MapPin, PencilLine, X, Video,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
+import { saveRestricted } from "@/lib/supabase/restrictedMedia";
 import { uploadMediaToSupabase } from "@/lib/supabase/storage";
 import { moderateText, verifyMediaMagicBytes } from "@/lib/security";
 import { PostLocationPicker } from "@/components/map/PostLocationPicker";
@@ -22,14 +23,19 @@ import { cn } from "@/lib/utils";
 function CreateContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialMode = searchParams.get("mode") === "reel" ? "reel" : "post";
+  const requested = searchParams.get("mode");
+  const initialMode = requested === "story" || requested === "reel" ? requested : "post";
 
   const { t, pick, locale } = useLanguage();
-  const { authLoading, role, currentUser, destinations, addUserPost, addUserReel } =
+  const { authLoading, supabaseConnected, role, currentUser, destinations, addUserPost, addUserReel } =
     useAppState();
 
   const defaultDest = destinations[0];
-  const [mode, setMode] = useState<"post" | "reel">(initialMode);
+  const [mode, setMode] = useState<"post" | "reel" | "story">(initialMode);
+  const [privatePost, setPrivatePost] = useState(false);
+  const [extras, setExtras] = useState<File[]>([]);
+  const [checking, setChecking] = useState(false);
+  const restricted = mode === "story" || privatePost;
   const [destinationSlug, setDestinationSlug] = useState(
     defaultDest?.slug || ""
   );
@@ -64,6 +70,7 @@ function CreateContent() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
   const resetFile = () => {
+    setExtras([]);
     setSelectedFile(null);
     setPreviewUrl("");
     setVerifiedFile(false);
@@ -86,16 +93,28 @@ function CreateContent() {
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setError("");
 
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []);
+    const file = files[0];
     if (!file) return;
     e.target.value = "";
-
-    const magic = await verifyMediaMagicBytes(file);
-    if (!magic.ok || !magic.kind) {
-      setError(magic.error || t.create.invalidFile);
+    const append = mode === "post" && !privatePost && !!selectedFile && !isVideo;
+    const count = files.length + (append ? 1 + extras.length : 0);
+    if (count > 5) return setError(t.create.maxImages);
+    setChecking(true);
+    const results = await Promise.all(files.map(verifyMediaMagicBytes))
+      .catch(() => null).finally(() => setChecking(false));
+    if (!results) return setError(t.create.invalidFile);
+    const invalid = results.find(result => !result.ok || !result.kind);
+    if (invalid) return setError(invalid.error || t.create.invalidFile);
+    const magic = results[0];
+    if (files.length > 1 && (restricted || mode !== "post" || results.some(r => r.kind !== "image"))) {
+      return setError(t.create.maxImages);
+    }
+    if (append && magic.kind === "image") {
+      setExtras(prev => [...prev, ...files]);
       return;
     }
-
+    setExtras(files.slice(1));
     const objUrl = URL.createObjectURL(file);
     setSelectedFile(file);
     setIsVideo(magic.kind === "video");
@@ -103,7 +122,7 @@ function CreateContent() {
     setPreviewUrl(objUrl);
 
     if (magic.kind === "video") {
-      setMode("reel");
+      if (!restricted) setMode("reel");
       const vid = document.createElement("video");
       vid.preload = "metadata";
       vid.onloadedmetadata = () => {
@@ -122,7 +141,7 @@ function CreateContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (guest) { router.push("/auth"); return; }
-    if (uploading || done) return;
+    if (checking || uploading || done) return;
     if (!selectedFile || !verifiedFile) { setError(t.create.selectMedia); return; }
     if (!caption.trim()) { captionField.current?.focus(); return; }
     setError("");
@@ -133,51 +152,68 @@ function CreateContent() {
       return;
     }
 
+    if (restricted && !supabaseConnected) return setError(t.create.needsDb);
     setUploading(true);
+    try {
+      if (restricted) {
+        await saveRestricted(selectedFile, mode === "story" ? "story" : "private", mod.sanitized, currentUser.id);
+        setDone(true);
+        router.push(mode === "story" ? "/chat" : "/me?tab=posts");
+        return;
+      }
+      const galleryUrls: string[] = [];
+      for (const file of extras) {
+        const result = await uploadMediaToSupabase(file, currentUser.id, "posts");
+        if (!result.url || result.error) throw new Error("Upload failed");
+        galleryUrls.push(result.url);
+      }
+      let finalUrl = previewUrl;
+      if (selectedFile) {
+        const { url, error: uploadErr } = await uploadMediaToSupabase(
+          selectedFile,
+          currentUser.id,
+          mode === "reel" ? "reels" : "posts"
+        );
+        if (uploadErr || !url) {
+          setError(uploadErr || t.create.invalidFile);
+          setUploading(false);
+          return;
+        }
+        finalUrl = url;
+      }
 
-    let finalUrl = previewUrl;
-    if (selectedFile) {
-      const { url, error: uploadErr } = await uploadMediaToSupabase(
-        selectedFile,
-        currentUser.id,
-        mode === "reel" ? "reels" : "posts"
-      );
-      if (uploadErr || !url) {
-        setError(uploadErr || t.create.invalidFile);
-        setUploading(false);
-        return;
+      if (mode === "reel") {
+        const res = await addUserReel(
+          destinationSlug,
+          finalUrl,
+          mod.sanitized,
+          isVideo
+        );
+        if (!res.ok) {
+          setError(res.error || "Videoni saqlashda xatolik yuz berdi.");
+          return;
+        }
+        setDone(true);
+        setTimeout(() => router.push("/reels"), 700);
+      } else {
+        const res = await addUserPost(
+          postLocation.destinationSlug || destinationSlug,
+          finalUrl,
+          mod.sanitized,
+          postLocation,
+          galleryUrls
+        );
+        if (!res.ok) {
+          setError(res.error || "Postni saqlashda xatolik yuz berdi.");
+          return;
+        }
+        setDone(true);
+        setTimeout(() => router.push("/"), 700);
       }
-      finalUrl = url;
-    }
-
-    if (mode === "reel") {
-      const res = await addUserReel(
-        destinationSlug,
-        finalUrl,
-        mod.sanitized,
-        isVideo
-      );
+    } catch {
+      setError(t.create.mediaError);
+    } finally {
       setUploading(false);
-      if (!res.ok) {
-        setError(res.error || "Videoni saqlashda xatolik yuz berdi.");
-        return;
-      }
-      setDone(true);
-      setTimeout(() => router.push("/reels"), 700);
-    } else {
-      const res = await addUserPost(
-        postLocation.destinationSlug || destinationSlug,
-        finalUrl,
-        mod.sanitized,
-        postLocation
-      );
-      setUploading(false);
-      if (!res.ok) {
-        setError(res.error || "Postni saqlashda xatolik yuz berdi.");
-        return;
-      }
-      setDone(true);
-      setTimeout(() => router.push("/"), 700);
     }
   };
 
@@ -188,15 +224,18 @@ function CreateContent() {
         <div><h1 className="text-lg font-extrabold">{t.create.title}</h1>
         <p className="text-xs opacity-70">{t.create.subtitle}</p></div>
       </div>
-      <div className="hava-card grid grid-cols-3 rounded-full p-1 text-xs font-semibold">
-        <button aria-pressed={mode === "post"} onClick={() => { if (isVideo) resetFile(); setMode("post"); }}
+      <fieldset disabled={checking || uploading || done} className="hava-card grid grid-cols-4 rounded-full p-1 text-xs font-semibold">
+        <button aria-pressed={mode === "post"} onClick={() => { if (mode !== "post") { resetFile(); setPrivatePost(false); setMode("post"); } }}
           className={cn("sayr-mode",mode === "post" && "sayr-active")}><ImageIcon size={19}/>Post</button>
-        <button aria-pressed={mode === "reel"} onClick={() => setMode("reel")}
+        <button aria-pressed={mode === "reel"} onClick={() => { if (mode !== "reel") { resetFile(); setPrivatePost(false); setMode("reel"); } }}
           className={cn("sayr-mode",mode === "reel" && "sayr-active")}><Film size={19}/>Reels</button>
+        <button aria-pressed={mode === "story"} onClick={() => { if (mode !== "story") { resetFile(); setPrivatePost(false); setMode("story"); } }}
+          className={cn("sayr-mode",mode === "story" && "sayr-active")}><CircleDashed size={19}/>Story</button>
         <button onClick={() => video.current?.click()} className="sayr-mode"><Video size={19}/>Video</button>
-      </div>
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <input hidden ref={gallery} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={handleFileChange}/>
+      </fieldset>
+      <form onSubmit={handleSubmit}>
+        <fieldset className="space-y-3 min-w-0" disabled={checking || uploading || done}>
+        <input hidden multiple={mode === "post" && !privatePost} ref={gallery} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={handleFileChange}/>
         <input hidden ref={camera} type="file" accept="image/*" capture="environment" onChange={handleFileChange}/>
         <input hidden ref={video} type="file" accept="video/mp4,video/webm" onChange={handleFileChange}/>
         <div className="hava-card rounded-3xl p-3">
@@ -216,6 +255,10 @@ function CreateContent() {
           </p>
         )}
 
+        {mode === "post" && !privatePost && <p className="text-xs text-center">{t.create.maxImages}</p>}
+        {extras.length > 0 && <div className="grid grid-cols-4 gap-2">
+          {extras.map((file,index) => <ExtraPhoto key={index} file={file} remove={() => setExtras(prev => prev.filter((_,i) => i !== index))}/>)}
+        </div>}
         {selectedFile && <div className="hava-card rounded-3xl p-3">
           <button type="button" aria-label={t.explore.resetFilters} onClick={resetFile} className="ml-auto block p-2"><X size={18}/></button>
         <div className="space-y-2">
@@ -298,7 +341,22 @@ function CreateContent() {
             <span>{caption.length}/600</span>
           </div>
         </div>
-        <details className="hava-card rounded-3xl p-4">
+        {mode === "story" ? <p className="hava-card rounded-2xl p-4 text-sm">{t.create.storyHint}</p> :
+          mode === "post" && (
+            <label className="hava-card flex items-center gap-2 rounded-2xl p-4 text-sm">
+              <Lock size={17}/>{t.create.audience}
+              <select className="ml-auto bg-[var(--hava-surface)] rounded-full p-2" value={privatePost ? "private" : "public"}
+                onChange={e => {
+                  if (extras.length || isVideo) resetFile();
+                  setPrivatePost(e.target.value === "private");
+                }}>
+                <option value="public">{t.categories.all}</option>
+                <option value="private">{t.create.onlyMe}</option>
+              </select>
+            </label>
+          )}
+        {restricted && !supabaseConnected && <p role="status" className="hava-card rounded-xl p-3 text-sm">{t.create.needsDb}</p>}
+        {!restricted && <details className="hava-card rounded-3xl p-4">
           <summary className="cursor-pointer text-sm font-semibold"><MapPin className="inline mr-2" size={17}/>{t.create.selectPlace}</summary>
           <div className="mt-3">
         {mode === "post" ? (
@@ -328,11 +386,11 @@ function CreateContent() {
           </label>
         )}
           </div>
-        </details>
+        </details>}
         {guest ? <Link className="sayr-mode sayr-active text-sm font-bold" href="/auth">{t.profile.goLogin}</Link> : (
         <button
           type="submit"
-          disabled={uploading || done}
+          disabled={checking || uploading || done || (restricted && !supabaseConnected)}
           className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#1f5c47] py-3 text-sm font-bold text-white hover:bg-[#2b755b] transition disabled:opacity-60"
         >
           {uploading ? (
@@ -349,6 +407,7 @@ function CreateContent() {
             t.create.publish
           )}
         </button>)}
+        </fieldset>
       </form>
     </div>
   );
@@ -362,4 +421,18 @@ export default function CreatePage() {
       <CreateContent />
     </Suspense>
   );
+}
+
+function ExtraPhoto({file, remove}: {file: File; remove: () => void}) {
+  const ref = React.useRef<HTMLImageElement>(null);
+  const { t } = useLanguage();
+  React.useEffect(() => {
+    const url = URL.createObjectURL(file);
+    if (ref.current) ref.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return <button type="button" className="relative" aria-label={t.create.removeMedia} onClick={remove}>
+    <img ref={ref} alt={file.name} className="aspect-square rounded-xl object-cover"/>
+    <X className="absolute top-1 right-1 rounded-full bg-black/70 text-white" size={18}/>
+  </button>;
 }

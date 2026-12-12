@@ -1,5 +1,7 @@
 "use client";
 
+import { RestrictedMedia } from "@/components/RestrictedMedia";
+
 import React, { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -230,6 +232,7 @@ function ChatContent() {
                 className={cn("rounded-full py-2.5", scope === key && "bg-[#08733e] text-white")}>{tabs[key]}</button>
             ))}
           </div>
+          <RestrictedMedia kind="story"/>
           {searchOpen && <>
               <div className="relative">
                 <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
