@@ -20,6 +20,7 @@ interface MapProps {
   pickedCoords?: { lat: number; lng: number } | null;
   onPickCoords?: (coords: { lat: number; lng: number }) => void;
   initialCenter?: { lat: number; lng: number };
+  fitResults?: boolean;
   initialZoom?: number;
 }
 
@@ -33,6 +34,7 @@ export default function UzbekistanLeafletMap({
   pickedCoords = null,
   onPickCoords,
   initialCenter,
+  fitResults,
   initialZoom,
 }: MapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -242,6 +244,35 @@ export default function UzbekistanLeafletMap({
       }
     }
   }, [destinations, selectedId, userCoords, pickedCoords, pickMode, pick, onSelect]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || fitResults === undefined) return;
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [fitResults]);
+
+  const previousView = useRef<{ center: L.LatLng; zoom: number } | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || fitResults === undefined) return;
+    if (!fitResults) {
+      if (previousView.current && !userCoords) {
+        const { center, zoom } = previousView.current;
+        map.setView(center, zoom);
+      }
+      previousView.current = null;
+      return;
+    }
+    previousView.current ??= { center: map.getCenter(), zoom: map.getZoom() };
+    const bounds = L.latLngBounds([]);
+    for (const { coordinates } of destinations) {
+      const point = LocationService.validateCoordinates(coordinates.lat, coordinates.lng);
+      if (point.valid) bounds.extend([point.lat, point.lng]);
+    }
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [32, 40], maxZoom: 13 });
+  }, [fitResults, destinations, userCoords]);
 
   return (
     <div

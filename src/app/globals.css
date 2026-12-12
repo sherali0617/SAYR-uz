@@ -129,3 +129,88 @@ html[data-theme="night"] .leaflet-tile-pane {
   border: 1px solid rgba(111, 179, 153, 0.28);
   border-radius: 16px !important;
 }
+
+/* Shared scenery and mobile navigation */
+.sayr-landscape {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, #cce6ff 0%, transparent 33%), url('/images/amirsoy-winter.jpg') center / cover;
+}
+.sayr-landscape::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent, var(--hava-bg) 90%),
+    linear-gradient(to right, transparent, var(--hava-bg) 20% 80%, transparent);
+  opacity: .8;
+}
+html[data-theme="night"] .sayr-landscape { opacity: .22 }
+.sayr-shell > main { position: relative }
+.sayr-shell[data-scenic=true] .hava-card {
+  background: var(--hava-glass);
+  border-color: var(--hava-glass-border);
+  box-shadow: 0 6px 24px #132d4510;
+}
+.sayr-dock {
+  inset-inline: 10px;
+  bottom: max(10px,env(safe-area-inset-bottom));
+  margin: auto;
+  max-width: 510px;
+  padding: 3px 6px;
+  border-radius: 36px;
+  border: 1px solid var(--hava-glass-border);
+  background: var(--hava-glass);
+  backdrop-filter: blur(22px);
+  box-shadow: 0 6px 30px #102a4929;
+}
+.sayr-dock a[aria-current]::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  width: 30px;
+  height: 3px;
+  border-radius: 8px;
+  background: currentColor;
+}
+.sayr-dock a[href="/create"] { opacity: 1 }
+.sayr-dock a[href="/create"] span:first-child {
+  margin-top: -21px;
+  width: 49px;
+  height: 49px;
+  background: linear-gradient(145deg,#0e9e50,#00552d);
+  color: white;
+  box-shadow: 0 5px 12px #00432e35;
+}
+.sayr-dock a[href="/create"] svg { width: 28px; height: 28px }
+@media (max-width: 767px) {
+  .sayr-shell > header { background: var(--hava-glass); color: var(--hava-text); border: 0; backdrop-filter: blur(20px) }
+  .sayr-shell[data-scenic=true] > header { position: relative; background: transparent; backdrop-filter: none }
+  .sayr-shell > header > div > div:last-child > :is(button,a),
+  .sayr-shell > header button[aria-label="Bildirishnomalar"] { color: inherit; padding: 0; width: 32px; border: none; background: transparent }
+  .sayr-shell > header button svg { color: inherit }
+  .sayr-shell > header button[aria-label="Bildirishnomalar"] > svg { width: 22px; height: 22px }
+  .sayr-shell > header :is(a[href="/create"],a[href="/chat"]) { display: none }
+  .sayr-shell > header > div { padding: 14px 16px 6px }
+  .sayr-shell > header a[href="/me"] { justify-content: center }
+  .sayr-shell main > div { padding-top: 10px }
+  .sayr-shell[data-scenic=true] main h2 { letter-spacing: -.025em }
+}
+@media (max-width: 365px) { .sayr-brand span { display:none } }
+
+.sayr-search,.sayr-filter {
+  display:flex; align-items:center; justify-content:center;
+  height:48px; border-radius:32px; background:var(--hava-glass);
+  box-shadow:0 3px 14px #13385410;
+}
+.sayr-search { flex:1; min-width:0; gap:12px; padding-inline:16px; color:var(--hava-muted) }
+.sayr-search input { min-width:0; flex:1; color:var(--hava-text); outline:none }
+.sayr-search:focus-within { outline:2px solid var(--hava-ice) }
+.sayr-filter { width:48px }
+
+.sayr-mode { display:flex; align-items:center; justify-content:center; gap:6px; border-radius:28px; padding:14px 6px }
+.sayr-active { background:linear-gradient(120deg,#078346,#005832); color:white }
+.sayr-threads > div > button,.sayr-threads [role="button"] {
+  background:var(--hava-glass); padding:14px 12px; border-radius:22px;
+}
+.sayr-threads [role="button"]:hover,.sayr-threads > div > button:hover { background:var(--hava-surface) }

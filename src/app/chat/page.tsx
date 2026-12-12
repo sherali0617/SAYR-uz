@@ -9,15 +9,15 @@ import {
   Compass,
   Copy,
   MapPin,
-  MessageCircle,
-  Phone,
+
+  SquarePen,
   Search,
   Send,
   Share2,
   UserCheck,
   UserPlus,
   Users,
-  Video,
+
   X,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -36,12 +36,12 @@ function ChatContent() {
   const initialRoomParam = searchParams.get("room") || "";
   const initialPlanParam = searchParams.get("plan") || "";
 
-  const { t, pick } = useLanguage();
+  const { t, pick, locale } = useLanguage();
   const {
     role,
     currentUser,
     friends,
-    onlineCount,
+
     followingUsernames,
     pendingFollowingUsernames,
     incomingFollowRequests,
@@ -195,76 +195,46 @@ function ChatContent() {
     }
   };
 
-  return (
-    <div className="mx-auto max-w-6xl px-3 py-5 sm:px-6 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold flex items-center gap-2.5">
-            <MessageCircle className="h-6 w-6 text-[var(--hava-ice)]" />
-            {t.chat.title}
-          </h1>
-          <p className="text-xs sm:text-sm opacity-70">{t.chat.subtitle}</p>
-        </div>
+  const [scope, setScope] = useState<"all" | "friends" | "groups">("all");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const rooms = chatRooms.filter(room => pick(room.title).toLowerCase().includes(friendQuery.trim().toLowerCase()));
+  const openContact = (username: string) => {
+    setChatScope("friends");
+    setSelectedUsername(username);
+    setMobileShowChat(true);
+  };
+  const tabs = {
+    all: t.categories.all,
+    friends: locale === "uz" ? "Shaxsiy" : locale === "ru" ? "Личные" : "Private",
+    groups: locale === "uz" ? "Guruhlar" : locale === "ru" ? "Группы" : "Groups",
+  };
 
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full bg-[var(--hava-ice-soft)] px-3 py-1.5 text-xs font-bold text-[var(--hava-ice)] border border-[var(--hava-ice)]/25">
-            <span className="h-2 w-2 rounded-full bg-[#4ea885] animate-pulse" />
-            {onlineCount} onlayn
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowInviteModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0b1622] px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-90 transition"
-          >
-            <UserPlus className="h-3.5 w-3.5 text-[#8ec9b2]" />
-            Do‘st chaqirish
-          </button>
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-5 sm:px-6 space-y-4">
+      <div className={cn("items-center justify-between gap-2", mobileShowChat ? "hidden md:flex" : "flex")}>
+        <h1 className="text-2xl font-extrabold">Chat</h1>
+        <div className="flex gap-2">
+          <button aria-label={t.explore.title} aria-expanded={searchOpen}
+            onClick={() => { setSearchOpen(!searchOpen); setFriendQuery(""); setFriendFilter("all"); }}
+            className="grid size-10 place-items-center rounded-full bg-[var(--hava-glass)]"><Search size={20}/></button>
+          <button aria-label="Do‘st chaqirish" onClick={() => setShowInviteModal(true)}
+            className="grid size-10 place-items-center rounded-full bg-[var(--hava-glass)]"><SquarePen size={20}/></button>
         </div>
       </div>
-
-      <div className="hava-card grid w-full overflow-hidden rounded-3xl md:grid-cols-12 min-h-[68vh]">
-        {/* Left Friends Search & Groups Sidebar */}
-        <div
-          className={cn(
-            "md:col-span-4 min-w-0 border-r border-[var(--hava-border)] p-3 space-y-3",
-            mobileShowChat ? "hidden md:block" : "block"
-          )}
-        >
-          <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[var(--hava-bg)] p-1 text-xs font-bold">
-            <button
-              type="button"
-              onClick={() => setChatScope("friends")}
-              className={cn(
-                "rounded-xl py-2 transition flex items-center justify-center gap-1.5",
-                chatScope === "friends"
-                  ? "bg-[#0b1622] text-white shadow-sm"
-                  : "opacity-70 hover:opacity-100"
-              )}
-            >
-              <span className="h-2 w-2 rounded-full bg-[#4ea885]" />
-              Do‘stlar ({onlineCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setChatScope("groups")}
-              className={cn(
-                "rounded-xl py-2 transition flex items-center justify-center gap-1.5",
-                chatScope === "groups"
-                  ? "bg-[#0b1622] text-white shadow-sm"
-                  : "opacity-70 hover:opacity-100"
-              )}
-            >
-              <Users className="h-3.5 w-3.5" />
-              Guruhlar
-            </button>
+      <div className="grid w-full gap-4 md:grid-cols-12 min-h-[65vh]">
+        <div className={cn("md:col-span-4 min-w-0 space-y-3", mobileShowChat ? "hidden md:block" : "block")}>
+          <div className="grid grid-cols-3 rounded-full bg-[var(--hava-glass)] p-1 text-xs font-bold">
+            {(["all","friends","groups"] as const).map(key => (
+              <button key={key} aria-pressed={scope === key}
+                onClick={() => { setScope(key); if (key !== "all") setChatScope(key); }}
+                className={cn("rounded-full py-2.5", scope === key && "bg-[#08733e] text-white")}>{tabs[key]}</button>
+            ))}
           </div>
-
-          {chatScope === "friends" ? (
-            <div className="space-y-2.5">
+          {searchOpen && <>
               <div className="relative">
                 <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 opacity-50" />
                 <input
-                  type="search"
+                  autoFocus type="search"
                   value={friendQuery}
                   onChange={(e) => setFriendQuery(e.target.value)}
                   placeholder="Ism, @username yoki shahar..."
@@ -296,6 +266,66 @@ function ChatContent() {
                   </button>
                 ))}
               </div>
+          </>}
+          {scope !== "groups" && (
+            <div className="flex gap-3 overflow-x-auto no-scrollbar py-1">
+              {visibleFriends.slice(0,10).map(friend => (
+                <button key={friend.id} onClick={() => openContact(friend.username)} className="w-16 shrink-0 text-center">
+                  <span className="inline-flex rounded-full border-2 border-emerald-600 bg-white p-0.5">
+                    <UserAvatar avatar={friend.avatar} name={friend.fullName} sizeClass="size-14"/>
+                  </span>
+                  <span className="block truncate text-xs font-semibold">{friend.fullName.split(" ")[0]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="sayr-threads space-y-1.5">
+          {scope !== "friends" && (
+            <div className="space-y-1.5">
+              {rooms.map((room) => {
+                const active = chatScope === "groups" && room.id === activeRoom?.id;
+                const lastMsg = chatMessages
+                  .filter((m) => m.roomId === room.id)
+                  .slice(-1)[0];
+                return (
+                  <button
+                    key={room.id}
+                    type="button"
+                    onClick={() => {
+                      setChatScope("groups");
+                      setActiveRoomId(room.id);
+                      setMobileShowChat(true);
+                    }}
+                    className={cn(
+                      "w-full flex items-start gap-3 rounded-2xl p-3 text-left transition border",
+                      active
+                        ? "bg-[var(--hava-ice-soft)] border-[var(--hava-ice)]/30"
+                        : "border-transparent hover:bg-[var(--hava-bg)]"
+                    )}
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--hava-bg)] text-xl">
+                      {room.badge}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs sm:text-sm font-bold truncate">
+                          {pick(room.title)}
+                        </span>
+                        <span className="font-num text-[10px] opacity-65 shrink-0 flex items-center gap-0.5">
+                          <Users className="h-3 w-3" />
+                          {room.membersCount}
+                        </span>
+                      </div>
+                      <p className="text-[11px] opacity-70 truncate">
+                        {lastMsg ? lastMsg.body : pick(room.subtitle)}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {scope !== "groups" && (<div className="space-y-2">
 
               {incomingFollowRequests.length > 0 && (
                 <div className="rounded-2xl border border-[var(--hava-ice)]/30 bg-[var(--hava-ice-soft)]/50 p-2.5 space-y-2">
@@ -338,14 +368,14 @@ function ChatContent() {
                 </div>
               )}
 
-              <div className="space-y-1.5 max-h-[46vh] overflow-y-auto no-scrollbar">
-                {visibleFriends.length === 0 ? (
+              <div className="space-y-1.5  no-scrollbar">
+                {visibleFriends.length === 0 && (scope === "friends" || !rooms.length) ? (
                   <p className="py-6 text-center text-xs opacity-60">
                     Foydalanuvchi topilmadi
                   </p>
                 ) : (
                   visibleFriends.map((friend) => {
-                    const active = friend.username === activeFriend?.username;
+                    const active = chatScope === "friends" && friend.username === activeFriend?.username;
                     const isFollowing = followingUsernames.includes(
                       friend.username
                     );
@@ -359,14 +389,14 @@ function ChatContent() {
                       <div
                         key={friend.id}
                         onClick={() => {
-                          setSelectedUsername(friend.username);
+                          setChatScope("friends"); setSelectedUsername(friend.username);
                           setMobileShowChat(true);
                         }}
                         role="button"
                         tabIndex={0}
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
-                            setSelectedUsername(friend.username);
+                            setChatScope("friends"); setSelectedUsername(friend.username);
                             setMobileShowChat(true);
                           }
                         }}
@@ -440,56 +470,15 @@ function ChatContent() {
                 )}
               </div>
             </div>
-          ) : (
-            <div className="space-y-1.5">
-              {chatRooms.map((room) => {
-                const active = room.id === activeRoom?.id;
-                const lastMsg = chatMessages
-                  .filter((m) => m.roomId === room.id)
-                  .slice(-1)[0];
-                return (
-                  <button
-                    key={room.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveRoomId(room.id);
-                      setMobileShowChat(true);
-                    }}
-                    className={cn(
-                      "w-full flex items-start gap-3 rounded-2xl p-3 text-left transition border",
-                      active
-                        ? "bg-[var(--hava-ice-soft)] border-[var(--hava-ice)]/30"
-                        : "border-transparent hover:bg-[var(--hava-bg)]"
-                    )}
-                  >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--hava-bg)] text-xl">
-                      {room.badge}
-                    </span>
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs sm:text-sm font-bold truncate">
-                          {pick(room.title)}
-                        </span>
-                        <span className="font-num text-[10px] opacity-65 shrink-0 flex items-center gap-0.5">
-                          <Users className="h-3 w-3" />
-                          {room.membersCount}
-                        </span>
-                      </div>
-                      <p className="text-[11px] opacity-70 truncate">
-                        {lastMsg ? lastMsg.body : pick(room.subtitle)}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
           )}
+          {scope === "groups" && !rooms.length && <p className="hava-card rounded-2xl p-4">{t.explore.emptyTitle}</p>}
+          </div>
         </div>
 
         {/* Right Chat Thread */}
         <div
           className={cn(
-            "md:col-span-8 min-w-0 flex flex-col justify-between",
+            "hava-card overflow-hidden rounded-3xl md:col-span-8 min-w-0 flex flex-col justify-between",
             mobileShowChat ? "flex" : "hidden md:flex"
           )}
         >
@@ -603,27 +592,6 @@ function ChatContent() {
                 </button>
               )}
 
-              <div
-                title="Ovozli va video qo‘ng‘iroq keyingi bosqichda qo‘shiladi"
-                className="hidden sm:flex items-center gap-1"
-              >
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Ovozli qo'ng'iroq tez kunda"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--hava-border)] opacity-40 cursor-not-allowed"
-                >
-                  <Phone className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Video qo'ng'iroq tez kunda"
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--hava-border)] opacity-40 cursor-not-allowed"
-                >
-                  <Video className="h-3.5 w-3.5" />
-                </button>
-              </div>
             </div>
           </div>
 

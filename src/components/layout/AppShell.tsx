@@ -7,7 +7,7 @@ import {
   Briefcase,
   Compass,
   Film,
-  Heart,
+  Heart, Bell, MountainSnow,
   Home,
   Map as MapIcon,
   MessageCircle,
@@ -76,23 +76,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setLocale(LOCALES[(idx + 1) % LOCALES.length].code);
   };
 
+  const scenic = ["/", "/explore", "/create", "/chat"].includes(pathname);
+  const mobileNav = [
+    { href: "/", label: "Home", icon: Home },
+    { href: "/explore", label: locale === "uz" ? "Kashf" : t.nav.explore, icon: Compass },
+    { href: "/create", label: locale === "uz" ? "Yaratish" : t.nav.create, icon: Plus },
+    { href: "/reels", label: "Reels", icon: Film },
+    { href: "/chat", label: locale === "ru" ? "Чат" : "Chat", icon: MessageCircle },
+  ];
+
   const isReelsPage = pathname === "/reels";
   const isOrganizer = currentUser?.accountType === "organizer";
 
   return (
-    <div className="relative min-h-screen flex flex-col overflow-x-clip">
-      <AuroraBackdrop />
-      <WinterSnowCanvas />
+    <div data-scenic={scenic} className="sayr-shell relative min-h-screen flex flex-col overflow-x-clip">
+      {scenic ? <div className="sayr-landscape" aria-hidden /> : <AuroraBackdrop />}
+      {!scenic && <WinterSnowCanvas />}
 
       {/* EDITORIAL TOP HEADER */}
       <header className="sticky top-0 z-40 border-b border-[var(--hava-border)] bg-[#0b1622] text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
           {/* Brand */}
           <Link href="/" className="flex items-center gap-2 shrink-0 group">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1f5c47] text-white transition-transform group-hover:scale-105">
+            <div className="sayr-brand md:hidden flex items-center gap-2">
+              <MountainSnow size={36} strokeWidth={2.6} className="text-[var(--hava-ice)]"/>
+              <div><strong className="block text-xl font-extrabold tracking-tight">Sayr.uz</strong>
+              <span className="block text-[9px] font-medium">{locale === "uz" ? "Kashf et. Dam ol. Bahramand bo‘l." : locale === "ru" ? "Открывай. Отдыхай. Наслаждайся." : "Explore. Relax. Enjoy."}</span></div>
+            </div>
+            <span className="hidden md:flex h-8 w-8 items-center justify-center rounded-lg bg-[#1f5c47] text-white transition-transform group-hover:scale-105">
               <Compass className="h-4 w-4" />
             </span>
-            <span className="font-display text-base lg:text-lg font-extrabold tracking-tight">
+            <span className="hidden md:block font-display text-base lg:text-lg font-extrabold tracking-tight">
               SAYR<span className="text-[#6fb399] hidden lg:inline">.UZ</span>
             </span>
           </Link>
@@ -145,6 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* Subtle Snow Toggle */}
             <button
               type="button"
+              hidden={scenic}
               onClick={() => setSnowEnabled(!snowEnabled)}
               title={snowEnabled ? t.controls.snowOn : t.controls.snowOff}
               aria-label={snowEnabled ? t.controls.snowOn : t.controls.snowOff}
@@ -184,7 +199,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {locale.toUpperCase()}
             </button>
 
-            <div className="hidden sm:block">
+            <div className="hidden md:block">
               <MusicCapsule />
             </div>
 
@@ -202,7 +217,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     : "border-white/15 bg-white/[0.06] text-white hover:bg-white/15"
                 )}
               >
-                <Heart
+                <Bell
                   className={cn(
                     "h-3.5 w-3.5",
                     unreadNotificationsCount > 0 && !notifOpen && "text-[#8ec9b2]"
@@ -395,15 +410,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {/* Auth / Account */}
             {role === "guest" ? (
               <Link
-                href="/auth"
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/20 px-2.5 lg:px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10 transition shrink-0"
+                href="/auth" aria-label={t.nav.login}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 px-2.5 lg:px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10 transition shrink-0"
               >
-                {t.nav.login}
+                <User className="md:hidden" size={20}/><span className="hidden md:inline">{t.nav.login}</span>
               </Link>
             ) : (
               <Link
-                href="/me"
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] pl-1 pr-2.5 lg:pr-3 py-1 text-xs font-semibold text-white hover:bg-white/15 transition shrink-0"
+                href="/me" aria-label={t.nav.profile}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] pl-1 pr-2.5 lg:pr-3 py-1 text-xs font-semibold text-white hover:bg-white/15 transition shrink-0"
               >
                 <UserAvatar
                   avatar={currentUser?.avatarUrl}
@@ -411,7 +426,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   sizeClass="h-6 w-6"
                   textClass="text-[10px]"
                 />
-                <span className="max-w-[90px] truncate">@{currentUser?.username}</span>
+                <span className="hidden lg:block max-w-[90px] truncate">@{currentUser?.username}</span>
               </Link>
             )}
           </div>
@@ -437,7 +452,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main Content */}
-      <main className={cn("flex-1 w-full min-w-0", !isReelsPage && "pb-24 md:pb-12")}>
+      <main className={cn("flex-1 w-full min-w-0", !isReelsPage && "pb-28 md:pb-12")}>
         {children}
       </main>
 
@@ -485,16 +500,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* MOBILE BOTTOM NAVIGATION: Home, Search, Map, Videos, Profile */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[var(--hava-border)] bg-[var(--hava-surface)]/95 backdrop-blur-md"
+        className="sayr-dock md:hidden fixed z-40"
       >
         <div className="grid grid-cols-5 h-16 max-w-lg mx-auto">
-          {mainNav.map((item) => {
+          {mobileNav.map((item) => {
             const Icon = item.icon;
             const active = isNavActive(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex flex-col items-center justify-center gap-1 text-[10px] font-semibold transition",
                   active
@@ -508,7 +524,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     active && "bg-[var(--hava-ice-soft)]"
                   )}
                 >
-                  <Icon className="h-[18px] w-[18px]" />
+                  <Icon className="size-[22px]" />
                 </span>
                 <span className="truncate max-w-[68px]">{item.label}</span>
               </Link>

@@ -9,7 +9,7 @@ import {
   Image as ImageIcon,
   Loader2,
   ShieldCheck,
-  UploadCloud,
+  Camera, Hash, ImagePlus, MapPin, PencilLine, X, Video,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAppState } from "@/context/AppStateContext";
@@ -24,7 +24,7 @@ function CreateContent() {
   const searchParams = useSearchParams();
   const initialMode = searchParams.get("mode") === "reel" ? "reel" : "post";
 
-  const { t, pick } = useLanguage();
+  const { t, pick, locale } = useLanguage();
   const { authLoading, role, currentUser, destinations, addUserPost, addUserReel } =
     useAppState();
 
@@ -45,7 +45,7 @@ function CreateContent() {
   const [caption, setCaption] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>(
-    "/images/tashkent-city-winter.jpg"
+    ""
   );
   const [isVideo, setIsVideo] = useState(false);
   const [error, setError] = useState("");
@@ -55,6 +55,21 @@ function CreateContent() {
   );
   const [uploading, setUploading] = useState(false);
   const [done, setDone] = useState(false);
+  const gallery = React.useRef<HTMLInputElement>(null);
+  const camera = React.useRef<HTMLInputElement>(null);
+  const video = React.useRef<HTMLInputElement>(null);
+  const captionField = React.useRef<HTMLTextAreaElement>(null);
+  const guest = role === "guest" || !currentUser;
+  React.useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+  const resetFile = () => {
+    setSelectedFile(null);
+    setPreviewUrl("");
+    setVerifiedFile(false);
+    setIsVideo(false);
+    setError("");
+  };
 
   if (authLoading) {
     return (
@@ -68,28 +83,12 @@ function CreateContent() {
     );
   }
 
-  if (role === "guest" || !currentUser) {
-    return (
-      <div className="mx-auto max-w-lg px-4 py-16">
-        <div className="hava-card rounded-3xl p-8 text-center space-y-4">
-          <h1 className="text-2xl font-bold">{t.create.title}</h1>
-          <p className="text-sm opacity-75">{t.profile.guestDesc}</p>
-          <Link
-            href="/auth"
-            className="inline-flex rounded-full bg-[#0b1622] px-6 py-2.5 text-xs font-bold text-white"
-          >
-            {t.profile.goLogin}
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     setError("");
-    setVerifiedFile(false);
+
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
 
     const magic = await verifyMediaMagicBytes(file);
     if (!magic.ok || !magic.kind) {
@@ -122,7 +121,10 @@ function CreateContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!caption.trim() || uploading) return;
+    if (guest) { router.push("/auth"); return; }
+    if (uploading || done) return;
+    if (!selectedFile || !verifiedFile) { setError(t.create.selectMedia); return; }
+    if (!caption.trim()) { captionField.current?.focus(); return; }
     setError("");
 
     const mod = moderateText(caption, { maxLength: 600 });
@@ -180,62 +182,42 @@ function CreateContent() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6 space-y-6">
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold">{t.create.title}</h1>
-        <p className="text-xs sm:text-sm opacity-75 mt-1">{t.create.subtitle}</p>
+    <div className="mx-auto max-w-xl px-4 py-5 space-y-3">
+      <div className="hava-card flex items-center gap-3 rounded-3xl p-4">
+        <PencilLine className="text-[var(--hava-ice)]"/>
+        <div><h1 className="text-lg font-extrabold">{t.create.title}</h1>
+        <p className="text-xs opacity-70">{t.create.subtitle}</p></div>
       </div>
-
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => setMode("post")}
-          className={cn(
-            "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold border",
-            mode === "post"
-              ? "bg-[#0b1622] text-white border-[#0b1622]"
-              : "hava-card opacity-75"
-          )}
-        >
-          <ImageIcon className="h-4 w-4" />
-          {t.create.typePost}
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("reel")}
-          className={cn(
-            "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold border",
-            mode === "reel"
-              ? "bg-[#1f5c47] text-white border-[#1f5c47]"
-              : "hava-card opacity-75"
-          )}
-        >
-          <Film className="h-4 w-4" />
-          {t.create.typeReel}
-        </button>
+      <div className="hava-card grid grid-cols-3 rounded-full p-1 text-xs font-semibold">
+        <button aria-pressed={mode === "post"} onClick={() => { if (isVideo) resetFile(); setMode("post"); }}
+          className={cn("sayr-mode",mode === "post" && "sayr-active")}><ImageIcon size={19}/>Post</button>
+        <button aria-pressed={mode === "reel"} onClick={() => setMode("reel")}
+          className={cn("sayr-mode",mode === "reel" && "sayr-active")}><Film size={19}/>Reels</button>
+        <button onClick={() => video.current?.click()} className="sayr-mode"><Video size={19}/>Video</button>
       </div>
-
-      <form
-        onSubmit={handleSubmit}
-        className="hava-card rounded-3xl p-5 sm:p-6 space-y-5"
-      >
-        <label className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[var(--hava-ice)]/45 bg-[var(--hava-bg)] p-6 text-center cursor-pointer hover:border-[var(--hava-ice)] transition">
-          <UploadCloud className="h-8 w-8 text-[var(--hava-ice)]" />
-          <span className="text-xs font-semibold">{t.create.selectMedia}</span>
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-        </label>
-
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <input hidden ref={gallery} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={handleFileChange}/>
+        <input hidden ref={camera} type="file" accept="image/*" capture="environment" onChange={handleFileChange}/>
+        <input hidden ref={video} type="file" accept="video/mp4,video/webm" onChange={handleFileChange}/>
+        <div className="hava-card rounded-3xl p-3">
+          <div className="rounded-2xl border border-dashed border-[var(--hava-ice)]/40 p-3">
+            <button type="button" className="flex w-full flex-col items-center gap-2 py-4 text-sm font-bold" onClick={() => gallery.current?.click()}>
+              <ImagePlus size={34} className="text-[var(--hava-ice)]"/>{t.create.selectMedia}
+            </button>
+            <div className="grid grid-cols-2 gap-2 text-sm font-semibold">
+              <button type="button" className="sayr-mode bg-[var(--hava-bg)]" onClick={() => gallery.current?.click()}><ImageIcon size={17}/>{locale === "uz" ? "Galereya" : locale === "ru" ? "Галерея" : "Gallery"}</button>
+              <button type="button" className="sayr-mode bg-[var(--hava-bg)]" onClick={() => camera.current?.click()}><Camera size={17}/>{locale === "uz" ? "Kamera" : locale === "ru" ? "Камера" : "Camera"}</button>
+            </div>
+          </div>
+        </div>
         {error && (
           <p className="rounded-xl bg-rose-500/15 px-3 py-2 text-xs text-rose-500 font-semibold">
             {error}
           </p>
         )}
 
+        {selectedFile && <div className="hava-card rounded-3xl p-3">
+          <button type="button" aria-label={t.explore.resetFilters} onClick={resetFile} className="ml-auto block p-2"><X size={18}/></button>
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div className="flex items-center gap-1.5">
@@ -296,7 +278,29 @@ function CreateContent() {
             )}
           </div>
         </div>
-
+        </div>}
+        <div className="hava-card rounded-3xl p-4">
+        <label className="block space-y-1.5 text-xs">
+          <span className="opacity-75">{t.create.captionLabel}</span>
+          <textarea
+            ref={captionField} maxLength={600} rows={2}
+            required={!guest}
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
+          />
+        </label>
+          <div className="flex items-center justify-between mt-2 text-xs">
+            <button type="button" className="flex items-center gap-1 font-bold" onClick={() => {
+              setCaption(value => (value + (value ? " #" : "#")).slice(0,600));
+              captionField.current?.focus();
+            }}><Hash size={15}/>Hashtag</button>
+            <span>{caption.length}/600</span>
+          </div>
+        </div>
+        <details className="hava-card rounded-3xl p-4">
+          <summary className="cursor-pointer text-sm font-semibold"><MapPin className="inline mr-2" size={17}/>{t.create.selectPlace}</summary>
+          <div className="mt-3">
         {mode === "post" ? (
           <PostLocationPicker
             value={postLocation}
@@ -323,21 +327,12 @@ function CreateContent() {
             </select>
           </label>
         )}
-
-        <label className="block space-y-1.5 text-xs">
-          <span className="opacity-75">{t.create.captionLabel}</span>
-          <textarea
-            rows={3}
-            required
-            value={caption}
-            onChange={(e) => setCaption(e.target.value)}
-            className="w-full rounded-xl border border-[var(--hava-border)] bg-[var(--hava-bg)] px-3.5 py-2.5 text-sm outline-none"
-          />
-        </label>
-
+          </div>
+        </details>
+        {guest ? <Link className="sayr-mode sayr-active text-sm font-bold" href="/auth">{t.profile.goLogin}</Link> : (
         <button
           type="submit"
-          disabled={uploading}
+          disabled={uploading || done}
           className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#1f5c47] py-3 text-sm font-bold text-white hover:bg-[#2b755b] transition disabled:opacity-60"
         >
           {uploading ? (
@@ -353,7 +348,7 @@ function CreateContent() {
           ) : (
             t.create.publish
           )}
-        </button>
+        </button>)}
       </form>
     </div>
   );

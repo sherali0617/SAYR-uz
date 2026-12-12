@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ArrowUpRight,
   Bookmark,
   Check,
   Compass,
@@ -14,11 +13,9 @@ import {
   MapPin,
   MessageCircle,
   Play,
-  Plus,
   Send,
   Share2,
-  Snowflake,
-  Sparkles,
+  Search, SlidersHorizontal, ArrowRight, Star,
   X,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -26,6 +23,7 @@ import { useAppState } from "@/context/AppStateContext";
 import { HavaAiConcierge } from "@/components/ai/HavaAiConcierge";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { DestinationService } from "@/services/location/DestinationService";
+import { computeDestinationRating } from "@/lib/search";
 import { Destination } from "@/types/hava";
 import { cn, formatNumber } from "@/lib/utils";
 
@@ -134,257 +132,77 @@ export default function HomePage() {
     }
   };
 
+  const [slide, setSlide] = useState(0);
+  const banners = dailyPick ? [dailyPick, ...destinations.filter(d => d.id !== dailyPick.id)].slice(0, 5) : [];
+  const featured = banners[slide] ?? dailyPick;
+  const popular = destinations.map(dest => ({
+    dest, ...computeDestinationRating(dest.id, comments, dest.slug),
+  })).sort((a,b) => b.reviewsCount - a.reviewsCount ||
+    Number(!!b.dest.isTashkentTop) - Number(!!a.dest.isTashkentTop)).slice(0, 8);
+
   return (
-    <div className="mx-auto max-w-7xl px-3 pt-5 sm:px-6 space-y-8">
-      {/* 1. EDITORIAL HERO BANNER */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#0b1622] text-white shadow-xl border border-white/10">
-        <img
-          src="/images/amirsoy-winter.jpg"
-          alt="Uzbekistan Mountain Landscape"
-          className="absolute inset-0 h-full w-full object-cover opacity-55"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#071019] via-[#0b1622]/70 to-[#0b1622]/25" />
+    <div className="mx-auto max-w-5xl px-4 pt-5 sm:px-6 space-y-5">
+      <h1 className="sr-only">Sayr.uz</h1>
+      <form action="/explore" className="flex gap-2">
+        <label className="sayr-search">
+          <Search size={21} />
+          <input name="q" type="search" aria-label={t.explore.title} placeholder={t.explore.searchPlaceholder} />
+        </label>
+        <Link href="/explore?filters=1" aria-label={t.explore.filters} className="sayr-filter"><SlidersHorizontal size={22}/></Link>
+      </form>
 
-        <div className="relative z-10 p-6 sm:p-10 lg:p-12 space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#8ec9b2] backdrop-blur-sm">
-            <Compass className="h-3.5 w-3.5" />
-            <span>SAYR • O‘zbekiston</span>
-          </div>
-
-          <h1 className="max-w-2xl text-3xl sm:text-5xl lg:text-[50px] font-extrabold leading-[1.08] tracking-tight">
-            {locale === "uz" ? (
-              <>
-                O‘zbekiston manzillari,{" "}
-                <span className="text-[#8ec9b2]">to‘g‘ridan-to‘g‘ri</span> kashf
-                eting
-              </>
-            ) : locale === "ru" ? (
-              <>
-                Откройте Узбекистан,{" "}
-                <span className="text-[#8ec9b2]">напрямую</span> к лучшим
-                маршрутам
-              </>
-            ) : (
-              <>
-                Uzbekistan travel,{" "}
-                <span className="text-[#8ec9b2]">curated</span> straight to the
-                destination
-              </>
-            )}
-          </h1>
-
-          <div className="flex flex-wrap items-center gap-4">
-            <Link
-              href="/explore"
-              className="inline-flex items-center gap-3 rounded-full bg-white pl-5 pr-1.5 py-1.5 text-sm font-bold text-[#0b1622] shadow-md hover:bg-[#f6f8f7] transition"
-            >
-              <span>{t.home.heroPrimaryCta}</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1f5c47] text-white">
-                <ArrowUpRight className="h-4 w-4" />
-              </span>
-            </Link>
-
-            <Link
-              href="/tours"
-              className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-white/15 transition"
-            >
-              <span>{t.home.heroSecondaryCta}</span>
-              <Plus className="h-3.5 w-3.5 text-[#8ec9b2]" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-t border-white/15 pt-5 text-xs">
-            <div>
-              <div className="font-num text-xl sm:text-2xl font-bold text-white">
-                {destinations.length}
-              </div>
-              <div className="text-white/65">{t.explore.resultsCount}</div>
+      {featured && (
+        <section className="relative overflow-hidden rounded-[26px] text-white shadow-lg bg-slate-900">
+          <img src={featured.coverImage} alt="" className="absolute inset-0 size-full object-cover"/>
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"/>
+          <div className="relative flex flex-col items-start justify-between min-h-[clamp(225px,32vh,420px)] p-5 sm:p-8">
+            <div className="flex w-full items-center justify-between">
+              <span className="inline-flex items-center gap-1 rounded-full bg-black/35 px-3 py-2 text-xs backdrop-blur-sm"><MapPin size={14}/>{pick(featured.city)}</span>
+              <button aria-label={t.destination.save} aria-pressed={savedDestinationIds.includes(featured.id)} onClick={() => handleSaveDest(featured.id)} className="grid size-10 place-items-center rounded-full bg-black/25">
+                <Bookmark className={savedDestinationIds.includes(featured.id) ? "fill-white" : ""} size={21}/>
+              </button>
             </div>
-            <div>
-              <div className="font-num text-xl sm:text-2xl font-bold text-[#8ec9b2]">
-                {reels.length}
-              </div>
-              <div className="text-white/65">{t.nav.reels}</div>
-            </div>
-            <div>
-              <div className="font-num text-xl sm:text-2xl font-bold text-white">
-                {tours.length}
-              </div>
-              <div className="text-white/65">{t.nav.tours}</div>
-            </div>
-            <div>
-              <div className="font-num text-xl sm:text-2xl font-bold text-[#8ec9b2]">
-                8
-              </div>
-              <div className="text-white/65">{t.home.categoriesTitle}</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. DESTINATION STORIES RAIL */}
-      <section className="hava-card rounded-2xl p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-xs font-bold uppercase tracking-wider opacity-65">
-            {t.home.storiesTitle}
-          </h2>
-          <Link
-            href="/reels"
-            className="text-xs font-semibold text-[var(--hava-ice)] hover:underline flex items-center gap-1"
-          >
-            <Film className="h-3.5 w-3.5" />
-            {t.home.openReels}
-          </Link>
-        </div>
-
-        <div className="flex items-center gap-4 overflow-x-auto no-scrollbar pb-1">
-          {destinations.map((dest) => (
-            <button
-              key={dest.id}
-              type="button"
-              onClick={() => setActiveStory(dest)}
-              className="flex shrink-0 flex-col items-center gap-1.5 group w-[72px]"
-            >
-              <div className="rounded-full border-2 border-[var(--hava-ice)] p-[2px] transition-transform group-hover:scale-105">
-                <div className="h-14 w-14 overflow-hidden rounded-full bg-slate-900">
-                  <img
-                    src={dest.coverImage}
-                    alt={pick(dest.name)}
-                    className="h-full w-full object-cover"
-                  />
+            <div className="mt-6 w-full">
+              <h2 className="max-w-lg text-2xl sm:text-4xl font-extrabold leading-tight">{pick(featured.name)}</h2>
+              <p className="mt-1 truncate max-w-md text-sm">{pick(featured.description)}</p>
+              <div className="mt-4 flex items-center justify-between">
+                <Link className="flex items-center gap-2 rounded-full bg-white px-4 py-2.5 font-bold text-slate-950 text-sm" href={`/destinations/${featured.slug}`}>{t.home.exploreBtn}<ArrowRight size={16}/></Link>
+                <div className="flex">
+                  {banners.map((d,i) => (
+                    <button key={d.id} aria-label={pick(d.name)} aria-pressed={featured.id === d.id} className="grid h-10 w-6 place-items-center" onClick={() => setSlide(i)}>
+                      <span className={cn("rounded-full h-2", featured.id === d.id ? "bg-white w-5" : "bg-white/60 w-2")}/>
+                    </button>
+                  ))}
                 </div>
               </div>
-              <span className="w-full truncate text-center text-[11px] font-medium opacity-85">
-                {pick(dest.name).split(" ")[0]}
-              </span>
-            </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-extrabold">{t.explore.popular}</h2>
+          <Link href="/explore?view=list" className="flex items-center gap-1 text-xs font-bold">{t.categories.all}<ArrowRight size={16}/></Link>
+        </div>
+        <div className="grid grid-flow-col auto-cols-[32%] gap-2 overflow-x-auto no-scrollbar sm:auto-cols-[22%]">
+          {popular.map(({dest,realRating}) => (
+            <article key={dest.id} className="relative overflow-hidden rounded-2xl bg-[var(--hava-glass)]">
+              <button onClick={() => setActiveStory(dest)} className="block w-full text-left">
+                <div className="relative aspect-[1.15]">
+                  <img loading="lazy" className="size-full rounded-2xl object-cover" src={dest.coverImage} alt=""/>
+                  {realRating !== null && <span className="absolute bottom-1 left-1 flex items-center gap-1 rounded-full bg-black/55 px-2 text-xs text-white"><Star className="fill-yellow-400 text-yellow-400" size={12}/>{realRating.toFixed(1)}</span>}
+                </div>
+                <strong className="line-clamp-2 min-h-10 px-2 pt-2 text-[13px] leading-4">{pick(dest.name)}</strong>
+                <span className="flex items-center gap-1 px-2 pb-3 text-xs"><MapPin size={12}/><span className="truncate">{pick(dest.city)}</span></span>
+              </button>
+              <button className="absolute top-0 right-0 grid size-10 place-items-center text-white drop-shadow-md" aria-label={t.destination.save} aria-pressed={savedDestinationIds.includes(dest.id)} onClick={() => handleSaveDest(dest.id)}>
+                <Heart size={20} className={savedDestinationIds.includes(dest.id) ? "fill-rose-500" : ""}/>
+              </button>
+            </article>
           ))}
         </div>
       </section>
-
-      {/* 3. SAYR AI CONCIERGE */}
-      <HavaAiConcierge />
-
-      {/* 4. CURATED TOURS STRIP */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
-            <Compass className="h-4 w-4 text-[var(--hava-ice)]" />
-            {t.nav.tours}
-          </h2>
-          <Link
-            href="/tours"
-            className="text-xs font-semibold text-[var(--hava-ice)] hover:underline"
-          >
-            {t.home.viewAll} →
-          </Link>
-        </div>
-
-        <div className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1">
-          {tours.slice(0, 5).map((tour) => (
-            <Link
-              key={tour.id}
-              href="/tours"
-              className="hava-card shrink-0 w-[264px] sm:w-[290px] overflow-hidden rounded-2xl flex flex-col"
-            >
-              <div className="relative h-36 overflow-hidden bg-slate-900">
-                <img
-                  src={tour.coverImage}
-                  alt={pick(tour.title)}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#071019]/85 via-transparent to-transparent" />
-                {tour.isPromoted && (
-                  <span className="absolute top-2.5 left-2.5 rounded-full bg-[#1f5c47] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                    TOP
-                  </span>
-                )}
-                <span className="font-num absolute bottom-2.5 left-3 text-xs font-bold text-white">
-                  {tour.priceUzs.toLocaleString("ru-RU")} so‘m
-                </span>
-              </div>
-              <div className="p-3.5 space-y-1.5">
-                <div className="text-xs sm:text-sm font-bold line-clamp-1">
-                  {pick(tour.title)}
-                </div>
-                <div className="text-[11px] opacity-65 flex items-center justify-between">
-                  <span>{tour.departureDate}</span>
-                  <span className="font-num font-semibold text-[var(--hava-ice)]">
-                    {tour.seatsLeft} {t.tours.seatsLeft}
-                  </span>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* 5. ASYMMETRIC FEATURE CARDS */}
-      <section className="grid gap-4 md:grid-cols-2">
-        <div className="hava-navy-panel rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-6 border border-white/10">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-[#8ec9b2]">
-                <Sparkles className="h-3 w-3" />
-                {t.home.todayBadge}
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold">
-                {pick(dailyPick.name)}
-              </h2>
-              <p className="text-xs sm:text-sm text-white/75 line-clamp-2">
-                {pick(dailyPick.description)}
-              </p>
-            </div>
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-[#8ec9b2]">
-              <Snowflake className="h-5 w-5" />
-            </span>
-          </div>
-
-          <Link
-            href={`/destinations/${dailyPick.slug}`}
-            className="inline-flex w-fit items-center gap-2 rounded-full bg-[#1f5c47] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#2b755b] transition"
-          >
-            <span>{t.home.exploreBtn}</span>
-            <ArrowUpRight className="h-4 w-4" />
-          </Link>
-        </div>
-
-        <div className="hava-card rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-6">
-          <div className="flex items-start justify-between gap-4">
-            <div className="space-y-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--hava-ice-soft)] px-3 py-1 text-[11px] font-bold text-[var(--hava-ice)]">
-                {t.explore.tashkentBadge}
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-bold">
-                {t.explore.title} & {t.nav.map}
-              </h2>
-              <p className="text-xs sm:text-sm opacity-70 line-clamp-2">
-                {t.explore.subtitle}
-              </p>
-            </div>
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--hava-ice-soft)] text-[var(--hava-ice)]">
-              <MapPin className="h-5 w-5" />
-            </span>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href="/explore?category=parks"
-              className="inline-flex items-center gap-2 rounded-full bg-[#0b1622] px-5 py-2.5 text-xs font-bold text-white hover:opacity-90 transition"
-            >
-              <span>{t.categories.parks}</span>
-              <ArrowUpRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/map"
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--hava-border)] px-5 py-2.5 text-xs font-bold hover:bg-[var(--hava-bg)] transition"
-            >
-              <span>{t.nav.map}</span>
-            </Link>
-          </div>
-        </div>
-      </section>
-
       {/* 6. EDITORIAL DISCOVERY FEED + TELEMETRY SIDEBAR */}
       <section className="grid gap-6 lg:grid-cols-12 items-start">
         <div className="lg:col-span-8 space-y-5">
@@ -802,6 +620,63 @@ export default function HomePage() {
             </div>
           </div>
         </aside>
+      </section>
+
+      {/* 3. SAYR AI CONCIERGE */}
+      <HavaAiConcierge />
+
+      {/* 4. CURATED TOURS STRIP */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-base sm:text-lg font-bold flex items-center gap-2">
+            <Compass className="h-4 w-4 text-[var(--hava-ice)]" />
+            {t.nav.tours}
+          </h2>
+          <Link
+            href="/tours"
+            className="text-xs font-semibold text-[var(--hava-ice)] hover:underline"
+          >
+            {t.home.viewAll} →
+          </Link>
+        </div>
+
+        <div className="flex gap-3.5 overflow-x-auto no-scrollbar pb-1">
+          {tours.slice(0, 5).map((tour) => (
+            <Link
+              key={tour.id}
+              href="/tours"
+              className="hava-card shrink-0 w-[264px] sm:w-[290px] overflow-hidden rounded-2xl flex flex-col"
+            >
+              <div className="relative h-36 overflow-hidden bg-slate-900">
+                <img
+                  src={tour.coverImage}
+                  alt={pick(tour.title)}
+                  className="h-full w-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#071019]/85 via-transparent to-transparent" />
+                {tour.isPromoted && (
+                  <span className="absolute top-2.5 left-2.5 rounded-full bg-[#1f5c47] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                    TOP
+                  </span>
+                )}
+                <span className="font-num absolute bottom-2.5 left-3 text-xs font-bold text-white">
+                  {tour.priceUzs.toLocaleString("ru-RU")} so‘m
+                </span>
+              </div>
+              <div className="p-3.5 space-y-1.5">
+                <div className="text-xs sm:text-sm font-bold line-clamp-1">
+                  {pick(tour.title)}
+                </div>
+                <div className="text-[11px] opacity-65 flex items-center justify-between">
+                  <span>{tour.departureDate}</span>
+                  <span className="font-num font-semibold text-[var(--hava-ice)]">
+                    {tour.seatsLeft} {t.tours.seatsLeft}
+                  </span>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
       </section>
 
       {/* STORY MODAL */}
