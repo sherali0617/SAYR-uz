@@ -4,7 +4,7 @@ import type React from "react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Check, ChevronDown, Copy, ExternalLink, MapPin, Navigation, X } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
-import { NavigationService } from "@/services/location/NavigationService";
+import { NavigationService, nativeMapLink } from "@/services/location/NavigationService";
 import type { NavigationLinkOption } from "@/services/location/types";
 
 const key = "sayr.navigation.provider";
@@ -24,6 +24,7 @@ function preference() {
 }
 
 function device() {
+  if (/\bSAYRNative\/1\b/.test(navigator.userAgent)) return "native";
   if (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "ios";
   if (/Mac/.test(navigator.platform)) return "mac";
@@ -40,7 +41,7 @@ interface Props {
 }
 
 export function StartRouteButton({ lat, lng, placeName, address, className, label }: Props) {
-  const { t: { map } } = useLanguage();
+  const { t: { map }, locale } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const coords = useRef<HTMLSpanElement>(null);
   const [copyState, setCopyState] = useState<"copy" | "copied" | "manual">("copy");
@@ -81,6 +82,15 @@ export function StartRouteButton({ lat, lng, placeName, address, className, labe
 
   const style = className || "flex w-full items-center justify-center gap-2 rounded-full bg-[#12643e] px-4 py-3 text-sm font-bold text-white";
   const text = <><Navigation size={15} className="shrink-0"/><span className={label === address ? "line-clamp-2" : "truncate"}>{label ?? map.start}</span></>;
+  if (platform === "native") {
+    const href = nativeMapLink(lat, lng, locale);
+    return href ? (
+      <a href={href} className={style} onClick={event => event.stopPropagation()}>
+        {text}
+      </a>
+    ) : <span className="text-xs">{map.invalid}</span>;
+  }
+
   return (
     <>
       {preferred ? (

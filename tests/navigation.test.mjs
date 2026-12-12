@@ -15,7 +15,7 @@ registerHooks({
     return next(specifier, context);
   },
 });
-const { getExternalNavigationOptions: options } = await import("../src/services/location/NavigationService.ts");
+const { nativeMapLink, getExternalNavigationOptions: options } = await import("../src/services/location/NavigationService.ts");
 const { validateCoordinates } = await import("../src/services/location/LocationService.ts");
 
 test("Reject missing, invalid and placeholder coordinates", () => {
@@ -37,4 +37,11 @@ test("Use destination only and correct coordinate order for every provider", () 
   assert.equal(links.get("twogis").deepLinkUrl,"dgis://2gis.ru/routeSearch/rsType/car/to/69.9369,41.4847");
   assert.equal(new URL(links.get("twogis").webUrl).pathname, "/geo/69.9369,41.4847");
   assert.ok(options(41,69).every(o => o.id !== "apple" && o.webUrl.startsWith("https://")));
+});
+
+test("Native handoff carries only validated coordinates and locale", () => {
+  assert.equal(nativeMapLink(41.4847,69.9369,"uz"), "sayr://maps?lat=41.4847&lng=69.9369&lang=uz");
+  assert.equal(nativeMapLink(-12.12345678,0,"ru"), "sayr://maps?lat=-12.123457&lng=0&lang=ru");
+  assert.equal(nativeMapLink(NaN,69,"en"), null);
+  assert.equal(nativeMapLink(0,0,"uz"), null);
 });

@@ -30,3 +30,12 @@ export function getExternalNavigationOptions(
 }
 
 export const NavigationService = { getOptions: getExternalNavigationOptions };
+
+export function nativeMapLink(lat: number, lng: number, locale: "uz" | "ru" | "en") {
+  const point = LocationService.validateCoordinates(lat, lng);
+  if (!point.valid) return null;
+  const query = new URLSearchParams({
+    lat: String(point.lat), lng: String(point.lng), lang: locale,
+  });
+  return "sayr://maps?" + query;
+}
